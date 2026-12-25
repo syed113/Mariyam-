@@ -947,7 +947,14 @@ export const AiHubAdminPage: React.FC = () => {
                         </TableRow>
                       </TableHead>
                       <TableBody>
-                        {filteredHubs.map((hub) => (
+                        {filteredHubs.length === 0 ? (
+                          <TableRow>
+                            <TableCell colSpan={9} align="center" sx={{ py: 4, color: '#6A655F', fontSize: '0.84rem' }}>
+                              No beauty or barber hubs match the current filter. Use Add Hub or Bulk CSV Import to populate the network.
+                            </TableCell>
+                          </TableRow>
+                        ) : (
+                        filteredHubs.map((hub) => (
                           <TableRow key={hub.id} hover>
                             <TableCell sx={{ fontSize: '0.78rem', fontWeight: 700, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
                               {hub.hubCode}
@@ -994,7 +1001,8 @@ export const AiHubAdminPage: React.FC = () => {
                               </Tooltip>
                             </TableCell>
                           </TableRow>
-                        ))}
+                        ))
+                        )}
                       </TableBody>
                     </Table>
                   </TableContainer>
@@ -1051,7 +1059,14 @@ export const AiHubAdminPage: React.FC = () => {
                         </TableRow>
                       </TableHead>
                       <TableBody>
-                        {batches.map((b) => (
+                        {batches.length === 0 ? (
+                          <TableRow>
+                            <TableCell colSpan={9} align="center" sx={{ py: 4, color: '#6A655F', fontSize: '0.84rem' }}>
+                              No POV capture batches logged yet. Click Log Capture Batch to record your first session.
+                            </TableCell>
+                          </TableRow>
+                        ) : (
+                        batches.map((b) => (
                           <TableRow key={b.id} hover>
                             <TableCell sx={{ fontSize: '0.78rem', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
                               <Box sx={{ fontWeight: 700 }}>{b.batchCode}</Box>
@@ -1100,7 +1115,8 @@ export const AiHubAdminPage: React.FC = () => {
                               </TextField>
                             </TableCell>
                           </TableRow>
-                        ))}
+                        ))
+                        )}
                       </TableBody>
                     </Table>
                   </TableContainer>
@@ -1128,7 +1144,14 @@ export const AiHubAdminPage: React.FC = () => {
                         </TableRow>
                       </TableHead>
                       <TableBody>
-                        {inquiries.map((inq) => (
+                        {inquiries.length === 0 ? (
+                          <TableRow>
+                            <TableCell colSpan={8} align="center" sx={{ py: 4, color: '#6A655F', fontSize: '0.84rem' }}>
+                              No vendor inquiries received yet. Incoming briefs from /ai-hub appear here automatically.
+                            </TableCell>
+                          </TableRow>
+                        ) : (
+                        inquiries.map((inq) => (
                           <TableRow key={inq.id} hover>
                             <TableCell sx={{ fontSize: '0.78rem' }}>
                               <Box sx={{ fontWeight: 700 }}>{inq.companyName}</Box>
@@ -1169,7 +1192,8 @@ export const AiHubAdminPage: React.FC = () => {
                               </Tooltip>
                             </TableCell>
                           </TableRow>
-                        ))}
+                        ))
+                        )}
                       </TableBody>
                     </Table>
                   </TableContainer>
@@ -1218,7 +1242,14 @@ export const AiHubAdminPage: React.FC = () => {
                         </TableRow>
                       </TableHead>
                       <TableBody>
-                        {consents.map((c) => (
+                        {consents.length === 0 ? (
+                          <TableRow>
+                            <TableCell colSpan={8} align="center" sx={{ py: 4, color: '#6A655F', fontSize: '0.84rem' }}>
+                              No DPDP consent entries recorded yet. Submissions from /ai-hub/consent are logged here append-only.
+                            </TableCell>
+                          </TableRow>
+                        ) : (
+                        consents.map((c) => (
                           <TableRow key={c.id} hover>
                             <TableCell sx={{ fontSize: '0.77rem', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
                               <Box>{c.receiptCode}</Box>
@@ -1255,7 +1286,8 @@ export const AiHubAdminPage: React.FC = () => {
                                   : 'Revocation Entry'}
                             </TableCell>
                           </TableRow>
-                        ))}
+                        ))
+                        )}
                       </TableBody>
                     </Table>
                   </TableContainer>

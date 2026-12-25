@@ -585,7 +585,7 @@ export function appendConsentGrant(
   const language = cleanText(raw.language, 4) as ConsentLanguage;
   const role = cleanText(raw.role, 24) as ConsentRole;
   const purpose = cleanText(raw.purpose, 24) as ConsentPurpose;
-  const noticeVersion = cleanText(raw.noticeVersion, 32) || CONSENT_NOTICE_VERSION;
+  const noticeVersion = CONSENT_NOTICE_VERSION;
   const explicitConsent = raw.explicitConsent === true;
   const fullName = cleanText(raw.fullName, 120);
   const sessionRefRaw = cleanText(raw.sessionRef, 120);
@@ -598,7 +598,7 @@ export function appendConsentGrant(
   const matchedHub = beautyHubs.find((h) => h.hubCode.toUpperCase() === hubCode);
   if (!matchedHub) return { ok: false, error: 'Hub Code not found. Please verify the shop QR code.' };
 
-  const receiptCode = `DPDP-2026-${pad(1001 + consentRecords.length, 4)}`;
+  const receiptCode = `DPDP-${new Date().getFullYear()}-${pad(1001 + consentRecords.length, 4)}`;
   const recordedAt = new Date().toISOString();
 
   const record: InternalConsentRecord = {
@@ -675,7 +675,11 @@ export function appendConsentRevocation(
     beautyHubs.find((h) => h.hubCode === hubCodeInput) ||
     beautyHubs[0];
 
-  const receiptCode = `DPDP-2026-${pad(1001 + consentRecords.length, 4)}`;
+  if (!matchedHub) {
+    return { ok: false, error: 'No matching hub record exists for this revocation request.' };
+  }
+
+  const receiptCode = `DPDP-${new Date().getFullYear()}-${pad(1001 + consentRecords.length, 4)}`;
   const recordedAt = new Date().toISOString();
 
   const revokeEntry: InternalConsentRecord = {
@@ -803,6 +807,12 @@ export function createAdminHub(
   if (!TRADE_CATEGORIES.includes(tradeType)) return { ok: false, status: 400, error: 'Invalid trade category.' };
   if (!Number.isInteger(chairCount) || chairCount < 1 || chairCount > 200) {
     return { ok: false, status: 400, error: 'Chair count must be between 1 and 200.' };
+  }
+  if (!Number.isFinite(dailyAvgFootfall) || dailyAvgFootfall < 0 || dailyAvgFootfall > 2000) {
+    return { ok: false, status: 400, error: 'Daily average footfall must be between 0 and 2000.' };
+  }
+  if (!Number.isInteger(staffInterestedCount) || staffInterestedCount < 1 || staffInterestedCount > 200) {
+    return { ok: false, status: 400, error: 'Interested staff count must be between 1 and 200.' };
   }
   if (!HUB_STAGES.includes(stage)) return { ok: false, status: 400, error: 'Invalid hub stage.' };
   if (!WIFI_OPTIONS.includes(wifiStatus)) return { ok: false, status: 400, error: 'Invalid Wi-Fi status.' };

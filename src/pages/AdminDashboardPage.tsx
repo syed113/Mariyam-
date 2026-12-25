@@ -39,8 +39,8 @@ import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import { useStore } from '../context/StoreContext';
 import { formatCurrency } from '../utils/format';
-import { Product, Department, UserRole, Order } from '../types';
-import { validateBulkImport, commitBulkImport } from '../server/adminService';
+import { Product, Department, Order } from '../types';
+import { fetchHubAuthStatus, loginHubAdmin, setupHubAdminKey } from '../services/aiHubClient';
 
 export const AdminDashboardPage: React.FC = () => {
   const {
@@ -55,10 +55,16 @@ export const AdminDashboardPage: React.FC = () => {
     updateTicketStatus,
     auditLogs,
     currentUser,
-    loginAsRole,
   } = useStore();
 
   const [activeTab, setActiveTab] = useState(0);
+  // Server-verified bearer token kept strictly in React memory (never persisted to storage)
+  const [adminToken, setAdminToken] = useState<string | null>(null);
+  const [adminPasscode, setAdminPasscode] = useState('');
+  const [adminAuthError, setAdminAuthError] = useState<string | null>(null);
+  const [adminNeedsSetup, setAdminNeedsSetup] = useState(false);
+  const [stockDialog, setStockDialog] = useState<{ productId: string; hub: 'bengaluru' | 'bhopal'; value: string } | null>(null);
+  const [bulkError, setBulkError] = useState<string | null>(null);
 
   // Add Product Dialog State
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -189,26 +195,87 @@ export const AdminDashboardPage: React.FC = () => {
     });
   };
 
-  // Bulk validation
-  const handleValidateBulk = () => {
+  const ensureAdminAuthStatus = async () => {
     try {
-      const parsed = JSON.parse(bulkInputText);
-      const report = validateBulkImport(Array.isArray(parsed) ? parsed : [parsed]);
-      setBulkReport(report);
-      setBulkSuccessMessage(null);
-    } catch (err: any) {
-      alert(`Invalid JSON format: ${err.message}`);
+      const status = await fetchHubAuthStatus();
+      setAdminNeedsSetup(status.needsSetup);
+    } catch {
+      // Leave current state unchanged.
     }
   };
 
-  // Bulk commit
-  const handleCommitBulk = () => {
-    if (!bulkReport) return;
+  const handleAdminUnlock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAdminAuthError(null);
+    try {
+      const res = adminNeedsSetup
+        ? await setupHubAdminKey(adminPasscode)
+        : await loginHubAdmin(adminPasscode);
+      setAdminToken(res.token);
+      setAdminPasscode('');
+      setAdminNeedsSetup(false);
+    } catch (err) {
+      setAdminAuthError(err instanceof Error ? err.message : 'Invalid passcode.');
+    }
+  };
+
+  // Bulk validation via protected server endpoint
+  const handleValidateBulk = async () => {
+    setBulkError(null);
+    setBulkSuccessMessage(null);
+    if (!adminToken) {
+      await ensureAdminAuthStatus();
+      setBulkError('Sign in with your admin passcode below to validate bulk imports on the server.');
+      return;
+    }
+    try {
+      const parsed = JSON.parse(bulkInputText);
+      const rows = Array.isArray(parsed) ? parsed : [parsed];
+      const res = await fetch('/api/admin/bulk-import/validate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ rows }),
+      });
+      const payload = await res.json();
+      if (!res.ok) {
+        setBulkError(payload?.error || 'Bulk validation failed.');
+        return;
+      }
+      setBulkReport(payload);
+    } catch (err: unknown) {
+      setBulkError(`Invalid JSON format: ${err instanceof Error ? err.message : 'Parse error'}`);
+    }
+  };
+
+  // Bulk commit via protected server endpoint
+  const handleCommitBulk = async () => {
+    if (!bulkReport || !adminToken) return;
+    setBulkError(null);
     const validRows = bulkReport.rows.filter((r: any) => r.status === 'valid' || r.status === 'warning');
-    const committed = commitBulkImport(validRows, currentUser.email);
-    committed.forEach((p) => addProduct(p));
-    setBulkSuccessMessage(`Successfully added ${committed.length} validated products into the active catalog.`);
-    setBulkReport(null);
+    try {
+      const res = await fetch('/api/admin/bulk-import/commit', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ validRows }),
+      });
+      const payload = await res.json();
+      if (!res.ok) {
+        setBulkError(payload?.error || 'Bulk commit failed.');
+        return;
+      }
+      const committed: Product[] = Array.isArray(payload?.products) ? payload.products : [];
+      committed.forEach((p) => addProduct(p));
+      setBulkSuccessMessage(`Successfully added ${committed.length} validated products into the active catalog.`);
+      setBulkReport(null);
+    } catch (err: unknown) {
+      setBulkError(err instanceof Error ? err.message : 'Unable to commit products.');
+    }
   };
 
   // Totals for overview
@@ -255,7 +322,7 @@ export const AdminDashboardPage: React.FC = () => {
             </Typography>
           </Box>
 
-          {/* Role Switcher Toolbar */}
+          {/* Server-Verified Operator Status */}
           <Paper
             sx={{
               p: 1.5,
@@ -269,28 +336,17 @@ export const AdminDashboardPage: React.FC = () => {
           >
             <Box>
               <Typography variant="caption" sx={{ color: '#888', display: 'block', fontWeight: 600 }}>
-                Logged In Operator
+                Session Operator
               </Typography>
               <Typography variant="body2" sx={{ fontWeight: 700, color: '#1a1a1a' }}>
-                {currentUser.name} ({currentUser.role})
+                {currentUser.name} ({adminToken ? 'Server Verified' : 'Sign in for Server Ops'})
               </Typography>
             </Box>
-
-            <FormControl size="small" sx={{ minWidth: 160 }}>
-              <InputLabel id="role-select-label">Switch Role</InputLabel>
-              <Select
-                labelId="role-select-label"
-                value={currentUser.role}
-                label="Switch Role"
-                onChange={(e) => loginAsRole(e.target.value as UserRole)}
-              >
-                <MenuItem value="superadmin">Super Admin</MenuItem>
-                <MenuItem value="catalog_manager">Catalog Manager</MenuItem>
-                <MenuItem value="order_manager">Order Manager</MenuItem>
-                <MenuItem value="support_agent">Support Agent</MenuItem>
-                <MenuItem value="customer">Customer View</MenuItem>
-              </Select>
-            </FormControl>
+            {adminToken && (
+              <Button size="small" variant="outlined" onClick={() => setAdminToken(null)}>
+                Lock
+              </Button>
+            )}
           </Paper>
         </Box>
 
@@ -614,12 +670,13 @@ export const AdminDashboardPage: React.FC = () => {
                           <Button
                             size="small"
                             variant="outlined"
-                            onClick={() => {
-                              const newBlr = prompt('New stock for Bengaluru Hub:', String(item.bengaluru));
-                              if (newBlr !== null && !isNaN(Number(newBlr))) {
-                                updateWarehouseStockCount(item.productId, { bengaluru: Number(newBlr) });
-                              }
-                            }}
+                            onClick={() =>
+                              setStockDialog({
+                                productId: item.productId,
+                                hub: 'bengaluru',
+                                value: String(item.bengaluru),
+                              })
+                            }
                           >
                             Update BLR
                           </Button>
@@ -627,12 +684,13 @@ export const AdminDashboardPage: React.FC = () => {
                             size="small"
                             variant="outlined"
                             sx={{ ml: 1 }}
-                            onClick={() => {
-                              const newBpl = prompt('New stock for Bhopal Hub:', String(item.bhopal));
-                              if (newBpl !== null && !isNaN(Number(newBpl))) {
-                                updateWarehouseStockCount(item.productId, { bhopal: Number(newBpl) });
-                              }
-                            }}
+                            onClick={() =>
+                              setStockDialog({
+                                productId: item.productId,
+                                hub: 'bhopal',
+                                value: String(item.bhopal),
+                              })
+                            }
                           >
                             Update BPL
                           </Button>
@@ -804,10 +862,42 @@ export const AdminDashboardPage: React.FC = () => {
               Validate schema conformity, duplicate SKUs, required MRPs, and pricing before committing to the live catalog.
             </Typography>
 
+            {bulkError && (
+              <Alert severity="error" sx={{ mb: 2 }}>
+                {bulkError}
+              </Alert>
+            )}
+
             {bulkSuccessMessage && (
               <Alert severity="success" sx={{ mb: 3 }}>
                 {bulkSuccessMessage}
               </Alert>
+            )}
+
+            {!adminToken && (
+              <Box
+                component="form"
+                onSubmit={handleAdminUnlock}
+                sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, alignItems: 'center', mb: 3, p: 2, bgcolor: '#FAF8F5', borderRadius: 2 }}
+              >
+                <TextField
+                  size="small"
+                  type="password"
+                  label={adminNeedsSetup ? 'Set Admin Passcode' : 'Admin Passcode'}
+                  value={adminPasscode}
+                  onChange={(e) => setAdminPasscode(e.target.value)}
+                  required
+                  sx={{ minWidth: 240, bgcolor: '#fff' }}
+                />
+                <Button type="submit" variant="outlined" size="small" sx={{ fontWeight: 700 }}>
+                  {adminNeedsSetup ? 'Claim & Unlock' : 'Unlock Server Ops'}
+                </Button>
+                {adminAuthError && (
+                  <Typography variant="caption" sx={{ color: '#d32f2f', width: '100%' }}>
+                    {adminAuthError}
+                  </Typography>
+                )}
+              </Box>
             )}
 
             <TextField
@@ -1068,6 +1158,43 @@ export const AdminDashboardPage: React.FC = () => {
               }}
             >
               Mark as Resolved
+            </Button>
+          </DialogActions>
+        </Dialog>
+
+        {/* WAREHOUSE STOCK ADJUSTMENT DIALOG */}
+        <Dialog open={Boolean(stockDialog)} onClose={() => setStockDialog(null)} maxWidth="xs" fullWidth>
+          <DialogTitle sx={{ fontWeight: 700 }}>
+            Update {stockDialog?.hub === 'bengaluru' ? 'Bengaluru' : 'Bhopal'} Hub Stock
+          </DialogTitle>
+          <DialogContent dividers>
+            <TextField
+              label="Units Available"
+              type="number"
+              inputProps={{ min: 0 }}
+              fullWidth
+              value={stockDialog?.value ?? ''}
+              onChange={(e) =>
+                setStockDialog((prev) => (prev ? { ...prev, value: e.target.value } : null))
+              }
+            />
+          </DialogContent>
+          <DialogActions sx={{ p: 2 }}>
+            <Button onClick={() => setStockDialog(null)}>Cancel</Button>
+            <Button
+              variant="contained"
+              onClick={() => {
+                if (stockDialog) {
+                  const next = Math.max(0, Math.floor(Number(stockDialog.value) || 0));
+                  updateWarehouseStockCount(
+                    stockDialog.productId,
+                    stockDialog.hub === 'bengaluru' ? { bengaluru: next } : { bhopal: next }
+                  );
+                  setStockDialog(null);
+                }
+              }}
+            >
+              Save Stock
             </Button>
           </DialogActions>
         </Dialog>

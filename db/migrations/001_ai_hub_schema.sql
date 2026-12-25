@@ -2,9 +2,19 @@
 -- Mariyam Maquillage - Bhopal AI Hub & Vendor Operations Schema
 -- Migration: 001_ai_hub_schema.sql
 -- Target: PostgreSQL 14+ (Neon / Supabase / Cloud SQL compatible)
+-- Idempotent: Safe to re-run on a fresh or existing database.
 -- =====================================================================
 
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+
+-- Helper trigger for maintaining updated_at on mutable tables (never applied to consent_logs)
+CREATE OR REPLACE FUNCTION set_row_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN
+  NEW.updated_at = NOW();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
 
 -- 1. Participating Barbershops, Salons, Makeup Studios, Spas & Skilled Workers
 CREATE TABLE IF NOT EXISTS beauty_hubs (
@@ -32,9 +42,21 @@ CREATE TABLE IF NOT EXISTS beauty_hubs (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Idempotent column upgrades for older deployments
+ALTER TABLE beauty_hubs ADD COLUMN IF NOT EXISTS daily_avg_footfall INTEGER NOT NULL DEFAULT 15;
+ALTER TABLE beauty_hubs ADD COLUMN IF NOT EXISTS wifi_status VARCHAR(32) NOT NULL DEFAULT 'Yes - Good Wi-Fi';
+ALTER TABLE beauty_hubs ADD COLUMN IF NOT EXISTS staff_interested_count INTEGER NOT NULL DEFAULT 2;
+ALTER TABLE beauty_hubs ADD COLUMN IF NOT EXISTS notes TEXT;
+
 CREATE INDEX IF NOT EXISTS idx_beauty_hubs_stage ON beauty_hubs(stage);
 CREATE INDEX IF NOT EXISTS idx_beauty_hubs_locality ON beauty_hubs(locality);
 CREATE INDEX IF NOT EXISTS idx_beauty_hubs_trade_type ON beauty_hubs(trade_type);
+
+DROP TRIGGER IF EXISTS trg_beauty_hubs_updated_at ON beauty_hubs;
+CREATE TRIGGER trg_beauty_hubs_updated_at
+  BEFORE UPDATE ON beauty_hubs
+  FOR EACH ROW
+  EXECUTE FUNCTION set_row_updated_at();
 
 -- 2. Direct Vendor & AI Buyer Inquiries (CRM Deal Pipeline)
 CREATE TABLE IF NOT EXISTS vendor_inquiries (
@@ -65,8 +87,21 @@ CREATE TABLE IF NOT EXISTS vendor_inquiries (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Idempotent column upgrades for older deployments
+ALTER TABLE vendor_inquiries ADD COLUMN IF NOT EXISTS assigned_hub_ids UUID[] NOT NULL DEFAULT '{}';
+ALTER TABLE vendor_inquiries ADD COLUMN IF NOT EXISTS quoted_rate_inr NUMERIC(10, 2);
+ALTER TABLE vendor_inquiries ADD COLUMN IF NOT EXISTS deal_value_inr NUMERIC(12, 2);
+ALTER TABLE vendor_inquiries ADD COLUMN IF NOT EXISTS expected_timeline VARCHAR(80);
+ALTER TABLE vendor_inquiries ADD COLUMN IF NOT EXISTS project_notes TEXT;
+
 CREATE INDEX IF NOT EXISTS idx_vendor_inquiries_status ON vendor_inquiries(status);
 CREATE INDEX IF NOT EXISTS idx_vendor_inquiries_created_at ON vendor_inquiries(created_at DESC);
+
+DROP TRIGGER IF EXISTS trg_vendor_inquiries_updated_at ON vendor_inquiries;
+CREATE TRIGGER trg_vendor_inquiries_updated_at
+  BEFORE UPDATE ON vendor_inquiries
+  FOR EACH ROW
+  EXECUTE FUNCTION set_row_updated_at();
 
 -- 3. AI Training & POV Capture Batches (Payout & Margin Ledger)
 CREATE TABLE IF NOT EXISTS capture_batches (
@@ -94,10 +129,23 @@ CREATE TABLE IF NOT EXISTS capture_batches (
     CHECK (approved_hours <= recorded_hours)
 );
 
+-- Idempotent column upgrades for older deployments
+ALTER TABLE capture_batches ADD COLUMN IF NOT EXISTS vendor_name VARCHAR(160) NOT NULL DEFAULT 'Unknown Vendor';
+ALTER TABLE capture_batches ADD COLUMN IF NOT EXISTS worker_rate_inr NUMERIC(10, 2) NOT NULL DEFAULT 250.00;
+ALTER TABLE capture_batches ADD COLUMN IF NOT EXISTS vendor_rate_inr NUMERIC(10, 2) NOT NULL DEFAULT 400.00;
+ALTER TABLE capture_batches ADD COLUMN IF NOT EXISTS qa_notes TEXT;
+
 CREATE INDEX IF NOT EXISTS idx_capture_batches_hub_id ON capture_batches(hub_id);
 CREATE INDEX IF NOT EXISTS idx_capture_batches_status ON capture_batches(status);
 
+DROP TRIGGER IF EXISTS trg_capture_batches_updated_at ON capture_batches;
+CREATE TRIGGER trg_capture_batches_updated_at
+  BEFORE UPDATE ON capture_batches
+  FOR EACH ROW
+  EXECUTE FUNCTION set_row_updated_at();
+
 -- 4. Immutable DPDP Act 2023 / Rules 2025 Consent Receipts (Append-Only Ledger)
+-- Notice: No updated_at column; revocations are appended as new rows with action = 'revoke'.
 CREATE TABLE IF NOT EXISTS consent_logs (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   receipt_code VARCHAR(40) NOT NULL UNIQUE,
@@ -112,12 +160,24 @@ CREATE TABLE IF NOT EXISTS consent_logs (
   explicit_consent BOOLEAN NOT NULL DEFAULT FALSE,
   full_name VARCHAR(120),
   session_ref_hash VARCHAR(64),
-  recorded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  recorded_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT chk_grant_requires_explicit_consent
+    CHECK (action <> 'grant' OR explicit_consent = TRUE)
 );
+
+-- Idempotent column upgrades for older deployments
+ALTER TABLE consent_logs ADD COLUMN IF NOT EXISTS action VARCHAR(16) NOT NULL DEFAULT 'grant';
+ALTER TABLE consent_logs ADD COLUMN IF NOT EXISTS original_receipt_code VARCHAR(40);
+ALTER TABLE consent_logs ADD COLUMN IF NOT EXISTS full_name VARCHAR(120);
+ALTER TABLE consent_logs ADD COLUMN IF NOT EXISTS session_ref_hash VARCHAR(64);
 
 CREATE INDEX IF NOT EXISTS idx_consent_logs_hub_code ON consent_logs(hub_code);
 CREATE INDEX IF NOT EXISTS idx_consent_logs_action ON consent_logs(action);
 CREATE INDEX IF NOT EXISTS idx_consent_logs_recorded_at ON consent_logs(recorded_at DESC);
+CREATE INDEX IF NOT EXISTS idx_consent_logs_original_receipt ON consent_logs(original_receipt_code)
+  WHERE original_receipt_code IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_consent_logs_session_ref_hash ON consent_logs(session_ref_hash)
+  WHERE session_ref_hash IS NOT NULL;
 
 CREATE OR REPLACE FUNCTION prevent_consent_log_mutation()
 RETURNS TRIGGER AS $$

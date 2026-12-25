@@ -1,49 +1,58 @@
-# Deployment Guide — Mariyam Maquillage
+# Deployment Guide - Mariyam Maquillage
 
-This document describes the production release pipeline and deployment process for Mariyam Maquillage.
+This project runs both a React/Vite frontend (`dist/`) and an Express API server (`server.ts`). Choose either the **single-server target** (recommended) or a **split Vercel + backend API deployment**.
 
-## Target Platform: Vercel
+## Option A: Single-Server Deployment (Recommended: Cloud Run / Railway / Render / VPS)
 
-Mariyam Maquillage is configured for seamless deployment to Vercel.
+Both static assets and `/api/*` routes run on one origin with zero CORS complexity.
 
-### 1. Vercel Configuration (`vercel.json`)
-The application includes a root `vercel.json` configured with:
-- **Build Command**: `npm run build`
-- **Output Directory**: `dist`
-- **SPA Rewrites**: All web routes (`/shop`, `/bridal-studio`, `/admin`, `/quiz`, etc.) route to `/index.html`.
-- **API Pass-through**: `/api/*` routes are handled without static asset intercept.
-- **Security Headers**: `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `X-XSS-Protection: 1; mode=block`.
+1. Set environment variables (`NODE_ENV=production`, `PORT=3000`, `GEMINI_API_KEY`, `DATABASE_URL`, `ADMIN_HUB_KEY`, and optionally `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET`).
+2. Apply PostgreSQL migration idempotently:
+   ```bash
+   psql "$DATABASE_URL" -f db/migrations/001_ai_hub_schema.sql
+   ```
+3. Build and start:
+   ```bash
+   npm ci
+   npm run build
+   npm run start
+   ```
+   `server.ts` serves `/api/*` endpoints first, then static files from `dist/`, and finally falls back to `dist/index.html` for client routes (`/`, `/shop`, `/ai-hub`, `/ai-hub/join`, `/ai-hub/consent`, `/admin/ai-hub`, etc.).
 
-### 2. Required Production Environment Variables
-Configure the following variables in your Vercel Project Settings under **Settings > Environment Variables**:
+## Option B: Split Deployment (Vercel Static Frontend + Hosted Express API)
 
-| Variable Name | Environment | Description |
-| :--- | :--- | :--- |
-| `NODE_ENV` | Production | Set to `production` |
-| `GEMINI_API_KEY` | Production, Preview | Google Gemini API key for live AI advisor |
-| `RAZORPAY_KEY_ID` | Production | Razorpay public key ID for real transactions |
-| `RAZORPAY_KEY_SECRET` | Production | Razorpay secret key (never exposed to browser) |
-| `VITE_SITE_URL` | Production | Canonical site URL (`https://www.mariyammaquillage.com`) |
+Because `vercel.json` serves only static assets from `dist/`, it does **not** run `server.ts`.
 
-### 3. Verification Steps Before Release
-Always run the validation suite before triggering a production merge:
+1. Host `server.ts` (`npm run start`) on a persistent Node host (Cloud Run, Render, Railway, or Fly.io) with `DATABASE_URL`, `ADMIN_HUB_KEY`, `GEMINI_API_KEY`, and `ALLOWED_ORIGINS=https://your-vercel-domain.vercel.app`.
+2. In `vercel.json`, add a rewrite rule **above** the SPA fallback that proxies `/api/:path*` to your backend origin:
+   ```json
+   { "source": "/api/:path*", "destination": "https://your-api-origin.example.com/api/:path*" }
+   ```
+3. Keep the SPA fallback rewrite excluding `/api/`, `/assets/`, and static file extensions so API requests and compiled assets are never shadowed by `index.html`.
+4. Note that when `/api/*` is absent on Vercel without step 2, API requests return `404` instead of silently returning `index.html`.
+
+## Verification Checklist Before Release
 
 ```bash
 # 1. Type check
 npm run type-check
 
-# 2. Lint check
+# 2. Lint check (zero warnings)
 npm run lint
 
-# 3. Automated tests
+# 3. Automated test suite
 npm run test
 
-# 4. Production build test
+# 4. Production build
 npm run build
-```
 
-### 4. Custom Domain Setup
-In your domain registrar (e.g., Cloudflare, GoDaddy, Namecheap):
-- Point `CNAME` for `www` to `cname.vercel-dns.com`
-- Point `A` record for apex `@` to `76.76.21.21` (Vercel IP)
-- Vercel automatically issues and renews an SSL/TLS certificate via Let's Encrypt.
+# 5. Idempotent DB migration check (run twice on a staging DB)
+psql "$DATABASE_URL" -f db/migrations/001_ai_hub_schema.sql
+psql "$DATABASE_URL" -f db/migrations/001_ai_hub_schema.sql
+
+# 6. Smoke checks against running server
+curl -sf http://localhost:3000/api/health
+curl -sf http://localhost:3000/api/ai-hub/hubs-public
+curl -o /dev/null -w "%{http_code}\n" http://localhost:3000/api/admin/products   # expect 401
+curl -o /dev/null -w "%{http_code}\n" http://localhost:3000/api/admin/ai-hub/hubs # expect 401
+```

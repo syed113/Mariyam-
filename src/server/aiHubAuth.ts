@@ -95,24 +95,24 @@ export function issueSessionToken(subject: string): string {
   return `${encoded}.${sig}`;
 }
 
-export function verifySessionToken(token: string): boolean {
-  if (typeof token !== 'string') return false;
+export function verifySessionToken(token: string): { valid: true; sub: string } | { valid: false } {
+  if (typeof token !== 'string') return { valid: false };
   const parts = token.split('.');
-  if (parts.length !== 2) return false;
+  if (parts.length !== 2) return { valid: false };
   const [encoded, sig] = parts;
   const expectedSig = crypto
     .createHmac('sha256', TOKEN_SIGNING_SECRET)
     .update(encoded)
     .digest('base64url');
-  if (!safeEqualStrings(sig, expectedSig)) return false;
+  if (!safeEqualStrings(sig, expectedSig)) return { valid: false };
   try {
-    const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as { exp?: number };
+    const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as { sub?: string; exp?: number };
     if (typeof payload.exp !== 'number' || Date.now() > payload.exp) {
-      return false;
+      return { valid: false };
     }
-    return true;
+    return { valid: true, sub: typeof payload.sub === 'string' && payload.sub.length > 0 ? payload.sub : 'hub_admin' };
   } catch {
-    return false;
+    return { valid: false };
   }
 }
 
@@ -120,7 +120,9 @@ export function requireHubAdmin(req: Request, res: Response, next: NextFunction)
   const authHeader = req.headers.authorization || '';
   if (authHeader.startsWith('Bearer ')) {
     const token = authHeader.slice(7).trim();
-    if (verifySessionToken(token)) {
+    const verified = verifySessionToken(token);
+    if (verified.valid) {
+      res.locals.adminSubject = verified.sub;
       next();
       return;
     }
@@ -129,11 +131,12 @@ export function requireHubAdmin(req: Request, res: Response, next: NextFunction)
   // Allow direct header verification for server-to-server callers when ADMIN_HUB_KEY is set
   const headerKey = typeof req.headers['x-admin-hub-key'] === 'string' ? req.headers['x-admin-hub-key'] : '';
   if (headerKey && verifyAdminPasscode(headerKey)) {
+    res.locals.adminSubject = 'server_key_admin';
     next();
     return;
   }
 
-  res.status(401).json({ error: 'Authentication required for AI Hub operations.' });
+  res.status(401).json({ error: 'Authentication required for admin operations.' });
 }
 
 // ==========================================
@@ -147,11 +150,8 @@ const rateBuckets = new Map<string, RateBucket>();
 
 export function createRateLimiter(options: { bucket: string; maxRequests: number; windowMs: number }) {
   return (req: Request, res: Response, next: NextFunction): void => {
-    const forwarded = req.headers['x-forwarded-for'];
-    const rawIp =
-      typeof forwarded === 'string'
-        ? forwarded.split(',')[0].trim()
-        : req.socket.remoteAddress || 'unknown';
+    // Uses Express req.ip (requires app.set('trust proxy', 1) when behind a reverse proxy).
+    const rawIp = req.ip || req.socket.remoteAddress || 'unknown';
     const key = `${options.bucket}:${rawIp}`;
     const now = Date.now();
     const cutoff = now - options.windowMs;

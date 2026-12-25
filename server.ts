@@ -50,8 +50,53 @@ const PORT = parseInt(process.env.PORT || '3000', 10);
 async function startServer() {
   const app = express();
 
-  app.use(cors());
-  app.use(express.json({ limit: '10mb' }));
+  app.set('trust proxy', 1);
+
+  const allowedOrigins = new Set<string>(
+    [
+      process.env.VITE_SITE_URL,
+      ...(process.env.ALLOWED_ORIGINS || '').split(','),
+      'http://localhost:3000',
+      'http://127.0.0.1:3000',
+    ]
+      .map((s) => (s || '').trim().replace(/\/+$/, ''))
+      .filter(Boolean)
+  );
+
+  app.use(
+    cors({
+      origin(origin, callback) {
+        // Allow same-origin / non-browser requests without an Origin header.
+        if (!origin) {
+          callback(null, true);
+          return;
+        }
+        const normalized = origin.trim().replace(/\/+$/, '');
+        if (allowedOrigins.has(normalized) || !isProduction) {
+          callback(null, true);
+          return;
+        }
+        callback(new Error('Origin not allowed by CORS policy.'));
+      },
+      credentials: false,
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-Admin-Hub-Key'],
+    })
+  );
+
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    next();
+  });
+
+  app.use(express.json({ limit: '2mb' }));
+
+  const publicApiRateLimit = createRateLimiter({ bucket: 'public_api', maxRequests: 60, windowMs: 10 * 60 * 1000 });
+  const errorPayload = (message: string, err?: unknown) =>
+    isProduction
+      ? { error: message }
+      : { error: message, details: err instanceof Error ? err.message : undefined };
 
   // ==========================================
   // API ROUTES
@@ -72,9 +117,9 @@ async function startServer() {
   });
 
   // Pincode Serviceability Engine
-  app.post('/api/pincode/check', (req: Request, res: Response) => {
+  app.post('/api/pincode/check', publicApiRateLimit, (req: Request, res: Response) => {
     const { pincode } = req.body;
-    if (!pincode) {
+    if (!pincode || typeof pincode !== 'string') {
       return res.status(400).json({ error: 'Pincode is required.' });
     }
     const result = lookupPincode(pincode);
@@ -82,7 +127,7 @@ async function startServer() {
   });
 
   // Gemini AI Beauty Concierge
-  app.post('/api/ai/advisor', async (req: Request, res: Response) => {
+  app.post('/api/ai/advisor', publicApiRateLimit, async (req: Request, res: Response) => {
     try {
       const { message, userProfile, history } = req.body;
       if (!message || typeof message !== 'string') {
@@ -90,23 +135,23 @@ async function startServer() {
       }
       const response = await askBeautyAdvisor({ message, userProfile, history });
       res.json(response);
-    } catch (err: any) {
-      res.status(500).json({ error: 'Failed to process AI beauty consultation.', details: err?.message });
+    } catch (err: unknown) {
+      res.status(500).json(errorPayload('Failed to process AI beauty consultation.', err));
     }
   });
 
   // Server-side Cart & Checkout Calculation (Strict price & tax validation)
-  app.post('/api/checkout/calculate', (req: Request, res: Response) => {
+  app.post('/api/checkout/calculate', publicApiRateLimit, (req: Request, res: Response) => {
     try {
       const result = calculateCheckout(req.body);
       res.json(result);
-    } catch (err: any) {
-      res.status(500).json({ error: 'Failed to calculate checkout values.', details: err?.message });
+    } catch (err: unknown) {
+      res.status(500).json(errorPayload('Failed to calculate checkout values.', err));
     }
   });
 
   // Secure Order Creation
-  app.post('/api/checkout/create-order', (req: Request, res: Response) => {
+  app.post('/api/checkout/create-order', publicApiRateLimit, (req: Request, res: Response) => {
     try {
       const { calculation, shippingAddress, paymentMethod, city, pincode } = req.body;
       if (!calculation || !shippingAddress || !paymentMethod) {
@@ -120,45 +165,48 @@ async function startServer() {
         pincode,
       });
       res.status(201).json(order);
-    } catch (err: any) {
-      res.status(500).json({ error: 'Failed to create order on server.', details: err?.message });
+    } catch (err: unknown) {
+      res.status(500).json(errorPayload('Failed to create order on server.', err));
     }
   });
 
   // Payment Verification
-  app.post('/api/payment/verify', (req: Request, res: Response) => {
+  app.post('/api/payment/verify', publicApiRateLimit, (req: Request, res: Response) => {
     try {
       const result = verifyPaymentServer(req.body);
-      res.json(result);
-    } catch (err: any) {
-      res.status(500).json({ error: 'Payment verification failed.', details: err?.message });
+      res.status(result.verified ? 200 : 400).json(result);
+    } catch (err: unknown) {
+      res.status(500).json(errorPayload('Payment verification failed.', err));
     }
   });
 
-  // Admin: Catalog Management
-  app.get('/api/admin/products', (_req: Request, res: Response) => {
+  // Admin: Catalog Management (Protected by server-side admin authentication)
+  app.get('/api/admin/products', requireHubAdmin, (_req: Request, res: Response) => {
     res.json(getServerProducts());
   });
 
-  app.post('/api/admin/products', (req: Request, res: Response) => {
+  app.post('/api/admin/products', requireHubAdmin, (req: Request, res: Response) => {
     try {
-      const product = addServerProduct(req.body, req.headers['x-actor'] as string || 'admin');
+      const actor = String(res.locals.adminSubject || 'admin');
+      const product = addServerProduct(req.body, actor);
       res.status(201).json(product);
-    } catch (err: any) {
-      res.status(500).json({ error: 'Failed to create product.', details: err?.message });
+    } catch (err: unknown) {
+      res.status(500).json(errorPayload('Failed to create product.', err));
     }
   });
 
-  app.put('/api/admin/products/:id', (req: Request, res: Response) => {
-    const updated = updateServerProduct(req.params.id, req.body, req.headers['x-actor'] as string || 'admin');
+  app.put('/api/admin/products/:id', requireHubAdmin, (req: Request, res: Response) => {
+    const actor = String(res.locals.adminSubject || 'admin');
+    const updated = updateServerProduct(req.params.id, req.body, actor);
     if (!updated) {
       return res.status(404).json({ error: 'Product not found.' });
     }
     res.json(updated);
   });
 
-  app.delete('/api/admin/products/:id', (req: Request, res: Response) => {
-    const success = deleteServerProduct(req.params.id, req.headers['x-actor'] as string || 'admin');
+  app.delete('/api/admin/products/:id', requireHubAdmin, (req: Request, res: Response) => {
+    const actor = String(res.locals.adminSubject || 'admin');
+    const success = deleteServerProduct(req.params.id, actor);
     if (!success) {
       return res.status(404).json({ error: 'Product not found.' });
     }
@@ -166,12 +214,13 @@ async function startServer() {
   });
 
   // Admin: Warehouse Inventory
-  app.get('/api/admin/inventory', (_req: Request, res: Response) => {
+  app.get('/api/admin/inventory', requireHubAdmin, (_req: Request, res: Response) => {
     res.json(getServerWarehouseInventory());
   });
 
-  app.put('/api/admin/inventory/:productId', (req: Request, res: Response) => {
-    const updated = updateWarehouseStock(req.params.productId, req.body, req.headers['x-actor'] as string || 'admin');
+  app.put('/api/admin/inventory/:productId', requireHubAdmin, (req: Request, res: Response) => {
+    const actor = String(res.locals.adminSubject || 'admin');
+    const updated = updateWarehouseStock(req.params.productId, req.body, actor);
     if (!updated) {
       return res.status(404).json({ error: 'Inventory reference not found.' });
     }
@@ -179,17 +228,17 @@ async function startServer() {
   });
 
   // Admin: Audit Logs
-  app.get('/api/admin/audit-logs', (_req: Request, res: Response) => {
+  app.get('/api/admin/audit-logs', requireHubAdmin, (_req: Request, res: Response) => {
     res.json(getServerAuditLogs());
   });
 
   // Admin: Analytics
-  app.get('/api/admin/analytics', (_req: Request, res: Response) => {
+  app.get('/api/admin/analytics', requireHubAdmin, (_req: Request, res: Response) => {
     res.json(calculateAnalytics());
   });
 
   // Admin: Bulk Import Validation & Commit
-  app.post('/api/admin/bulk-import/validate', (req: Request, res: Response) => {
+  app.post('/api/admin/bulk-import/validate', requireHubAdmin, (req: Request, res: Response) => {
     try {
       const { rows } = req.body;
       if (!Array.isArray(rows)) {
@@ -197,21 +246,22 @@ async function startServer() {
       }
       const report = validateBulkImport(rows);
       res.json(report);
-    } catch (err: any) {
-      res.status(500).json({ error: 'Failed to validate bulk import data.', details: err?.message });
+    } catch (err: unknown) {
+      res.status(500).json(errorPayload('Failed to validate bulk import data.', err));
     }
   });
 
-  app.post('/api/admin/bulk-import/commit', (req: Request, res: Response) => {
+  app.post('/api/admin/bulk-import/commit', requireHubAdmin, (req: Request, res: Response) => {
     try {
       const { validRows } = req.body;
       if (!Array.isArray(validRows)) {
         return res.status(400).json({ error: 'Valid rows array is required.' });
       }
-      const committed = commitBulkImport(validRows, req.headers['x-actor'] as string || 'admin');
+      const actor = String(res.locals.adminSubject || 'admin');
+      const committed = commitBulkImport(validRows, actor);
       res.json({ success: true, count: committed.length, products: committed });
-    } catch (err: any) {
-      res.status(500).json({ error: 'Failed to commit bulk items.', details: err?.message });
+    } catch (err: unknown) {
+      res.status(500).json(errorPayload('Failed to commit bulk items.', err));
     }
   });
 

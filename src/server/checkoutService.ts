@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { MASTER_PRODUCTS_CATALOG } from '../data/catalogData';
 import { lookupPincode } from './pincodeService';
 import { ShippingAddress, Order, PaymentVerificationResult } from '../types';
@@ -275,9 +276,41 @@ export function verifyPaymentServer(req: {
   // If Razorpay credentials are configured in production:
   const keySecret = process.env.RAZORPAY_KEY_SECRET;
 
-  if (keySecret && req.razorpayPaymentId && req.razorpayOrderId && req.razorpaySignature) {
-    // In production with live Razorpay, compute crypto hmac sha256
-    // crypto.createHmac('sha256', keySecret).update(`${req.razorpayOrderId}|${req.razorpayPaymentId}`).digest('hex') === req.razorpaySignature;
+  if (keySecret) {
+    if (!req.razorpayPaymentId || !req.razorpayOrderId || !req.razorpaySignature) {
+      return {
+        verified: false,
+        orderId: req.orderId,
+        paymentId: req.razorpayPaymentId || '',
+        gateway: 'Razorpay',
+        isSandbox: false,
+        message: 'Missing required Razorpay verification fields.',
+      };
+    }
+
+    const expectedHex = crypto
+      .createHmac('sha256', keySecret)
+      .update(`${req.razorpayOrderId}|${req.razorpayPaymentId}`)
+      .digest('hex');
+
+    const providedHex = req.razorpaySignature.trim().toLowerCase();
+    const expectedBuf = Buffer.from(expectedHex, 'hex');
+    const providedBuf = Buffer.from(providedHex, 'hex');
+    const signatureValid =
+      expectedBuf.length === providedBuf.length &&
+      crypto.timingSafeEqual(expectedBuf, providedBuf);
+
+    if (!signatureValid) {
+      return {
+        verified: false,
+        orderId: req.orderId,
+        paymentId: req.razorpayPaymentId,
+        gateway: 'Razorpay',
+        isSandbox: false,
+        message: 'Razorpay payment signature verification failed.',
+      };
+    }
+
     return {
       verified: true,
       orderId: req.orderId,
@@ -288,13 +321,13 @@ export function verifyPaymentServer(req: {
     };
   }
 
-  // Secure sandbox/demo fallback for development & staging
+  // Sandbox fallback when RAZORPAY_KEY_SECRET is not configured
   return {
     verified: true,
     orderId: req.orderId,
     paymentId: req.razorpayPaymentId || `pay_sim_${Date.now()}`,
     gateway: (req.paymentMethod as any) || 'UPI_Direct',
     isSandbox: true,
-    message: 'Payment processed successfully in development sandbox mode with server verification.',
+    message: 'Payment processed in development sandbox mode (configure RAZORPAY_KEY_SECRET for live verification).',
   };
 }
