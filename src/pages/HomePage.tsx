@@ -21,6 +21,8 @@ import { useStore } from '../context/StoreContext';
 import { ProductCard } from '../components/product/ProductCard';
 import { INITIAL_ARTICLES } from '../data/initialCatalog';
 import { HERO_ASSETS, CATEGORY_ASSETS } from '../data/visualAssets';
+import aiHubPovHero from '../assets/images/ai_hub_pov_hero_1798233244853.jpg';
+import aiHubWorkshopStudio from '../assets/images/ai_hub_workshop_studio_1798233245190.jpg';
 
 const CATEGORY_CARDS = CATEGORY_ASSETS;
 
@@ -409,6 +411,154 @@ export const HomePage: React.FC = () => {
                   Open Live Chat Advisor
                 </Button>
               </Paper>
+            </Grid>
+          </Grid>
+        </Container>
+      </Box>
+
+      {/* 5.5. AI Hub & Training Network Showcase */}
+      <Box
+        sx={{
+          py: { xs: 8, md: 10 },
+          bgcolor: '#FFFFFF',
+          borderTop: '1px solid rgba(183, 110, 121, 0.14)',
+          borderBottom: '1px solid rgba(183, 110, 121, 0.14)',
+        }}
+      >
+        <Container maxWidth="xl">
+          <Grid container spacing={{ xs: 4, md: 6 }} alignItems="center">
+            <Grid item xs={12} md={5}>
+              <Typography
+                variant="overline"
+                sx={{ color: '#8C4852', fontWeight: 700, letterSpacing: '0.18em', display: 'block', mb: 1 }}
+              >
+                Bhopal Field Operations
+              </Typography>
+              <Typography
+                variant="h2"
+                sx={{
+                  fontFamily: '"Cormorant Garamond", Georgia, serif',
+                  fontSize: { xs: '2.2rem', md: '3rem' },
+                  fontWeight: 600,
+                  color: '#1a1a1a',
+                  lineHeight: 1.12,
+                  mb: 2,
+                }}
+              >
+                AI Hub &amp; Training Network
+              </Typography>
+              <Typography variant="body1" sx={{ color: '#555', lineHeight: 1.75, mb: 3 }}>
+                Our verified network of barbershops, salons, makeup studios, and spas in Bhopal powers two real-world programs under strict privacy controls.
+              </Typography>
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, mb: 4 }}>
+                <Box sx={{ pt: 1.25, borderTop: '1px solid rgba(26,26,26,0.1)' }}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#1a1a1a' }}>
+                    4K POV Task Data Capture
+                  </Typography>
+                  <Typography variant="body2" sx={{ color: '#666', lineHeight: 1.55 }}>
+                    Head-mounted first-person footage of barbering, hair styling, and makeup workflows with automated bystander face-blurring.
+                  </Typography>
+                </Box>
+                <Box sx={{ pt: 1.25, borderTop: '1px solid rgba(26,26,26,0.1)' }}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#1a1a1a' }}>
+                    AI Salon Upskilling &amp; Tech Rollout
+                  </Typography>
+                  <Typography variant="body2" sx={{ color: '#666', lineHeight: 1.55 }}>
+                    Practical workshops for virtual haircut, beard, and shade try-on tools plus WhatsApp booking workflows.
+                  </Typography>
+                </Box>
+                <Box sx={{ pt: 1.25, borderTop: '1px solid rgba(26,26,26,0.1)' }}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#8C4852' }}>
+                    DPDP Act Compliant Consent
+                  </Typography>
+                  <Typography variant="body2" sx={{ color: '#666', lineHeight: 1.55 }}>
+                    Bilingual English and Hindi QR consent notices with an append-only audit log and anytime withdrawal.
+                  </Typography>
+                </Box>
+              </Box>
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
+                <Button
+                  component={Link}
+                  to="/ai-hub"
+                  variant="contained"
+                  endIcon={<ArrowForwardIcon />}
+                  sx={{
+                    bgcolor: '#1A1A1A',
+                    backgroundImage: 'none',
+                    color: '#FFFFFF',
+                    fontWeight: 600,
+                    textTransform: 'none',
+                    px: 3,
+                    py: 1.3,
+                    borderRadius: '6px',
+                    '&:hover': { bgcolor: '#333333', backgroundImage: 'none' },
+                  }}
+                >
+                  Explore Vendor Portal
+                </Button>
+                <Button
+                  component={Link}
+                  to="/ai-hub/join"
+                  variant="outlined"
+                  sx={{
+                    borderColor: 'rgba(26,26,26,0.28)',
+                    color: '#1A1A1A',
+                    fontWeight: 600,
+                    textTransform: 'none',
+                    px: 3,
+                    py: 1.3,
+                    borderRadius: '6px',
+                    '&:hover': { borderColor: '#1A1A1A', bgcolor: 'rgba(26,26,26,0.03)' },
+                  }}
+                >
+                  Join as Barber / Salon
+                </Button>
+              </Box>
+            </Grid>
+
+            <Grid item xs={12} md={7}>
+              <Grid container spacing={2.5}>
+                <Grid item xs={12} sm={7}>
+                  <Box
+                    sx={{
+                      borderRadius: '8px',
+                      overflow: 'hidden',
+                      border: '1px solid rgba(26,26,26,0.08)',
+                      height: { xs: 240, sm: 340 },
+                    }}
+                  >
+                    <Box
+                      component="img"
+                      src={aiHubPovHero}
+                      alt="Verified barber and beauty hub workspace for 4K POV capture"
+                      sx={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                    />
+                  </Box>
+                  <Typography variant="caption" sx={{ color: '#666', display: 'block', mt: 1 }}>
+                    20+ approved Bhopal hubs ready for pilot capture · 100+ in active pipeline
+                  </Typography>
+                </Grid>
+                <Grid item xs={12} sm={5}>
+                  <Box
+                    sx={{
+                      borderRadius: '8px',
+                      overflow: 'hidden',
+                      border: '1px solid rgba(26,26,26,0.08)',
+                      height: { xs: 220, sm: 340 },
+                    }}
+                  >
+                    <Box
+                      component="img"
+                      src={aiHubWorkshopStudio}
+                      alt="Salon AI upskilling and virtual try-on workshop station"
+                      sx={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                    />
+                  </Box>
+                  <Typography variant="caption" sx={{ color: '#666', display: 'block', mt: 1 }}>
+                    Hands-on salon AI workshops and try-on station pilots
+                  </Typography>
+                </Grid>
+              </Grid>
             </Grid>
           </Grid>
         </Container>

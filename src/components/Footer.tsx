@@ -210,6 +210,20 @@ export const Footer: React.FC = () => {
             >
               AI Hub &amp; Vendor Network
             </Typography>
+            <Typography
+              component={Link}
+              to="/ai-hub/join"
+              variant="caption"
+              sx={{
+                color: '#A0A0A0',
+                textDecoration: 'none',
+                borderRight: '1px solid rgba(255,255,255,0.12)',
+                pr: 2,
+                '&:hover': { color: '#D4A373' },
+              }}
+            >
+              Join AI Hub
+            </Typography>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: '#777', fontSize: '0.75rem' }}>
               <LockOutlinedIcon sx={{ fontSize: 14, color: '#D4A373' }} />
               <span>256-Bit SSL Encrypted</span>

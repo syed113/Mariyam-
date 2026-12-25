@@ -33,6 +33,7 @@ const navItems = [
   { label: 'Gifting', path: '/gifting' },
   { label: 'AI Matcher', path: '/quiz', highlight: true },
   { label: 'Routine', path: '/routine-builder' },
+  { label: 'AI Hub', path: '/ai-hub' },
   { label: 'Admin', path: '/admin' },
 ];
 
@@ -157,10 +158,12 @@ export const Navbar: React.FC = () => {
                     sx={{
                       color: isActive ? '#B76E79' : '#2c2c2c',
                       fontWeight: isActive ? 700 : 500,
-                      fontSize: '0.84rem',
-                      letterSpacing: '0.04em',
-                      px: 1.6,
+                      fontSize: '0.8rem',
+                      letterSpacing: '0.03em',
+                      px: 1.15,
                       py: 0.8,
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
                       position: 'relative',
                       ...(item.highlight && {
                         color: '#8C4852',
@@ -291,7 +294,17 @@ export const Navbar: React.FC = () => {
               </ListItemButton>
             </ListItem>
           ))}
-          <ListItem disablePadding sx={{ mt: 2 }}>
+          <ListItem disablePadding sx={{ mt: 1 }}>
+            <ListItemButton
+              component={Link}
+              to="/ai-hub/join"
+              onClick={() => setMobileOpen(false)}
+              sx={{ borderRadius: 2, border: '1px solid rgba(183,110,121,0.2)' }}
+            >
+              <ListItemText primary="Join AI Hub Network" primaryTypographyProps={{ fontWeight: 600 }} />
+            </ListItemButton>
+          </ListItem>
+          <ListItem disablePadding sx={{ mt: 1 }}>
             <ListItemButton
               component={Link}
               to="/account"
