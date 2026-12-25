@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { ThemeProvider, CssBaseline, Box } from '@mui/material';
 import { theme } from './theme/theme';
 import { StoreProvider } from './context/StoreContext';
@@ -33,6 +33,71 @@ import { PortfolioPage } from './pages/PortfolioPage';
 import { AboutContactPage } from './pages/AboutContactPage';
 import { TutorialsPage } from './pages/TutorialsPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { AiHubLandingPage } from './pages/AiHubLandingPage';
+import { AiHubJoinPage } from './pages/AiHubJoinPage';
+import { AiHubConsentPage } from './pages/AiHubConsentPage';
+import { AiHubAdminPage } from './pages/AiHubAdminPage';
+
+const AppRoutes: React.FC = () => {
+  const location = useLocation();
+  const isAiHubRoute =
+    location.pathname === '/ai-hub' ||
+    location.pathname.startsWith('/ai-hub/') ||
+    location.pathname === '/admin/ai-hub' ||
+    location.pathname.startsWith('/admin/ai-hub/');
+
+  if (isAiHubRoute) {
+    return (
+      <Routes>
+        <Route path="/ai-hub" element={<AiHubLandingPage />} />
+        <Route path="/ai-hub/join" element={<AiHubJoinPage />} />
+        <Route path="/ai-hub/consent" element={<AiHubConsentPage />} />
+        <Route path="/admin/ai-hub" element={<AiHubAdminPage />} />
+        <Route path="*" element={<AiHubLandingPage />} />
+      </Routes>
+    );
+  }
+
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', pb: { xs: 7, md: 0 } }}>
+      <Navbar />
+      <Box component="main" sx={{ flex: 1 }}>
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/shop" element={<ProductsPage />} />
+          <Route path="/product/:slug" element={<ProductDetailPage />} />
+          <Route path="/quiz" element={<BeautyQuizPage />} />
+          <Route path="/routine-builder" element={<RoutineBuilderPage />} />
+          <Route path="/bridal-studio" element={<BridalStudioPage />} />
+          <Route path="/gifting" element={<GiftingPage />} />
+          <Route path="/compare" element={<ComparePage />} />
+          <Route path="/support" element={<SupportPage />} />
+          <Route path="/account" element={<AccountPage />} />
+          <Route path="/checkout" element={<CheckoutPage />} />
+          <Route path="/order-success" element={<OrderSuccessPage />} />
+          <Route path="/order/:orderId" element={<OrderSuccessPage />} />
+          <Route path="/admin" element={<AdminDashboardPage />} />
+          <Route path="/journal" element={<ContentHubPage />} />
+          <Route path="/journal/:slug" element={<ContentHubPage />} />
+          <Route path="/services" element={<ServicesPage />} />
+          <Route path="/booking" element={<BookingPage />} />
+          <Route path="/portfolio" element={<PortfolioPage />} />
+          <Route path="/about" element={<AboutContactPage />} />
+          <Route path="/contact" element={<AboutContactPage />} />
+          <Route path="/tutorials" element={<TutorialsPage />} />
+          <Route path="/404" element={<NotFoundPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </Box>
+      <Footer />
+      <CartDrawer />
+      <BeautyAdvisorChatbot />
+      <FindMyShadeModal />
+      <QuickViewModal />
+      <MobileBottomNav />
+    </Box>
+  );
+};
 
 export const App: React.FC = () => {
   return (
@@ -42,43 +107,7 @@ export const App: React.FC = () => {
         <BrowserRouter>
           <SeoHead />
           <ScrollToTop />
-          <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', pb: { xs: 7, md: 0 } }}>
-            <Navbar />
-            <Box component="main" sx={{ flex: 1 }}>
-              <Routes>
-                <Route path="/" element={<HomePage />} />
-                <Route path="/shop" element={<ProductsPage />} />
-                <Route path="/product/:slug" element={<ProductDetailPage />} />
-                <Route path="/quiz" element={<BeautyQuizPage />} />
-                <Route path="/routine-builder" element={<RoutineBuilderPage />} />
-                <Route path="/bridal-studio" element={<BridalStudioPage />} />
-                <Route path="/gifting" element={<GiftingPage />} />
-                <Route path="/compare" element={<ComparePage />} />
-                <Route path="/support" element={<SupportPage />} />
-                <Route path="/account" element={<AccountPage />} />
-                <Route path="/checkout" element={<CheckoutPage />} />
-                <Route path="/order-success" element={<OrderSuccessPage />} />
-                <Route path="/order/:orderId" element={<OrderSuccessPage />} />
-                <Route path="/admin" element={<AdminDashboardPage />} />
-                <Route path="/journal" element={<ContentHubPage />} />
-                <Route path="/journal/:slug" element={<ContentHubPage />} />
-                <Route path="/services" element={<ServicesPage />} />
-                <Route path="/booking" element={<BookingPage />} />
-                <Route path="/portfolio" element={<PortfolioPage />} />
-                <Route path="/about" element={<AboutContactPage />} />
-                <Route path="/contact" element={<AboutContactPage />} />
-                <Route path="/tutorials" element={<TutorialsPage />} />
-                <Route path="/404" element={<NotFoundPage />} />
-                <Route path="*" element={<NotFoundPage />} />
-              </Routes>
-            </Box>
-            <Footer />
-            <CartDrawer />
-            <BeautyAdvisorChatbot />
-            <FindMyShadeModal />
-            <QuickViewModal />
-            <MobileBottomNav />
-          </Box>
+          <AppRoutes />
         </BrowserRouter>
       </StoreProvider>
     </ThemeProvider>

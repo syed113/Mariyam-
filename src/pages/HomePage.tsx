@@ -147,7 +147,7 @@ export const HomePage: React.FC = () => {
                 >
                   <CardMedia
                     component="img"
-                    image={HERO_ASSETS.luxuryFlatlay}
+                    image={HERO_ASSETS.homeHero}
                     alt="Mariyam Maquillage Haute Cosmetics & Skincare"
                     onError={(e: any) => {
                       e.target.onerror = null;

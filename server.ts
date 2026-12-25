@@ -16,6 +16,30 @@ import {
   validateBulkImport,
   commitBulkImport,
 } from './src/server/adminService';
+import {
+  getAuthStatus,
+  claimInitialPasscode,
+  verifyAdminPasscode,
+  issueSessionToken,
+  requireHubAdmin,
+  createRateLimiter,
+} from './src/server/aiHubAuth';
+import {
+  getPublicHubOptions,
+  getPublicNetworkStats,
+  submitPilotInquiry,
+  registerPipelineHub,
+  appendConsentReceipt,
+  getAdminOverview,
+  getAdminHubs,
+  updateAdminHub,
+  getAdminBatches,
+  createAdminBatch,
+  updateAdminBatch,
+  getAdminConsentLogs,
+  getAdminPilotInquiries,
+  updateAdminInquiryStatus,
+} from './src/server/aiHubService';
 
 const isProduction = process.env.NODE_ENV === 'production';
 const PORT = parseInt(process.env.PORT || '3000', 10);
@@ -186,6 +210,130 @@ async function startServer() {
     } catch (err: any) {
       res.status(500).json({ error: 'Failed to commit bulk items.', details: err?.message });
     }
+  });
+
+  // ==========================================
+  // AI HUB & FIELD OPERATIONS (BHOPAL B2B)
+  // ==========================================
+  const intakeRateLimit = createRateLimiter({ bucket: 'ai_hub_intake', maxRequests: 20, windowMs: 10 * 60 * 1000 });
+  const joinRateLimit = createRateLimiter({ bucket: 'ai_hub_join', maxRequests: 20, windowMs: 10 * 60 * 1000 });
+  const consentRateLimit = createRateLimiter({ bucket: 'ai_hub_consent', maxRequests: 40, windowMs: 10 * 60 * 1000 });
+  const authRateLimit = createRateLimiter({ bucket: 'ai_hub_auth', maxRequests: 15, windowMs: 10 * 60 * 1000 });
+
+  // Public non-PII stats and hub list for /ai-hub and QR /ai-hub/consent
+  app.get('/api/ai-hub/stats', (_req: Request, res: Response) => {
+    res.json(getPublicNetworkStats());
+  });
+
+  app.get('/api/ai-hub/hubs-public', (_req: Request, res: Response) => {
+    res.json(getPublicHubOptions());
+  });
+
+  // Public POST endpoints (validated and rate limited)
+  app.post('/api/ai-hub/intake', intakeRateLimit, (req: Request, res: Response) => {
+    const result = submitPilotInquiry((req.body || {}) as Record<string, unknown>);
+    if (!result.ok) {
+      return res.status(400).json({ error: result.error });
+    }
+    res.status(201).json(result.data);
+  });
+
+  app.post('/api/ai-hub/join', joinRateLimit, (req: Request, res: Response) => {
+    const result = registerPipelineHub((req.body || {}) as Record<string, unknown>);
+    if (!result.ok) {
+      return res.status(400).json({ error: result.error });
+    }
+    res.status(201).json(result.data);
+  });
+
+  app.post('/api/ai-hub/consent', consentRateLimit, (req: Request, res: Response) => {
+    const result = appendConsentReceipt((req.body || {}) as Record<string, unknown>);
+    if (!result.ok) {
+      return res.status(400).json({ error: result.error });
+    }
+    res.status(201).json(result.data);
+  });
+
+  // Admin auth status, first-run claim (only when ADMIN_HUB_KEY env is unset), and sign-in
+  app.get('/api/admin/ai-hub/auth-status', (_req: Request, res: Response) => {
+    res.json(getAuthStatus());
+  });
+
+  app.post('/api/admin/ai-hub/setup', authRateLimit, (req: Request, res: Response) => {
+    const passcode = typeof req.body?.passcode === 'string' ? req.body.passcode : '';
+    const result = claimInitialPasscode(passcode);
+    if (!result.ok) {
+      return res.status(400).json({ error: result.error });
+    }
+    res.status(201).json({ token: result.token });
+  });
+
+  app.post('/api/admin/ai-hub/login', authRateLimit, (req: Request, res: Response) => {
+    const passcode = typeof req.body?.passcode === 'string' ? req.body.passcode : '';
+    if (!verifyAdminPasscode(passcode)) {
+      return res.status(401).json({ error: 'Invalid admin access key.' });
+    }
+    res.json({ token: issueSessionToken('hub_admin') });
+  });
+
+  // Protected Admin Operations routes
+  app.get('/api/admin/ai-hub/overview', requireHubAdmin, (_req: Request, res: Response) => {
+    res.json(getAdminOverview());
+  });
+
+  app.get('/api/admin/ai-hub/hubs', requireHubAdmin, (req: Request, res: Response) => {
+    const hubs = getAdminHubs({
+      stage: typeof req.query.stage === 'string' ? req.query.stage : undefined,
+      locality: typeof req.query.locality === 'string' ? req.query.locality : undefined,
+      tradeType: typeof req.query.tradeType === 'string' ? req.query.tradeType : undefined,
+      cameraReady: typeof req.query.cameraReady === 'string' ? req.query.cameraReady : undefined,
+      search: typeof req.query.search === 'string' ? req.query.search : undefined,
+    });
+    res.json(hubs);
+  });
+
+  app.patch('/api/admin/ai-hub/hubs/:id', requireHubAdmin, (req: Request, res: Response) => {
+    const result = updateAdminHub(req.params.id, (req.body || {}) as Record<string, unknown>);
+    if (!result.ok) {
+      return res.status(result.status).json({ error: result.error });
+    }
+    res.json(result.data);
+  });
+
+  app.get('/api/admin/ai-hub/batches', requireHubAdmin, (_req: Request, res: Response) => {
+    res.json(getAdminBatches());
+  });
+
+  app.post('/api/admin/ai-hub/batches', requireHubAdmin, (req: Request, res: Response) => {
+    const result = createAdminBatch((req.body || {}) as Record<string, unknown>);
+    if (!result.ok) {
+      return res.status(result.status).json({ error: result.error });
+    }
+    res.status(201).json(result.data);
+  });
+
+  app.patch('/api/admin/ai-hub/batches/:id', requireHubAdmin, (req: Request, res: Response) => {
+    const result = updateAdminBatch(req.params.id, (req.body || {}) as Record<string, unknown>);
+    if (!result.ok) {
+      return res.status(result.status).json({ error: result.error });
+    }
+    res.json(result.data);
+  });
+
+  app.get('/api/admin/ai-hub/consents', requireHubAdmin, (_req: Request, res: Response) => {
+    res.json(getAdminConsentLogs());
+  });
+
+  app.get('/api/admin/ai-hub/inquiries', requireHubAdmin, (_req: Request, res: Response) => {
+    res.json(getAdminPilotInquiries());
+  });
+
+  app.patch('/api/admin/ai-hub/inquiries/:id', requireHubAdmin, (req: Request, res: Response) => {
+    const result = updateAdminInquiryStatus(req.params.id, req.body?.status);
+    if (!result.ok) {
+      return res.status(result.status).json({ error: result.error });
+    }
+    res.json(result.data);
   });
 
   // ==========================================

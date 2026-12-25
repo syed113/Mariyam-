@@ -195,7 +195,21 @@ export const Footer: React.FC = () => {
           <Typography variant="caption" sx={{ color: '#666666' }}>
             © {new Date().getFullYear()} Mariyam Maquillage. Inspired by Nykaa & Sephora. All Rights Reserved.
           </Typography>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', justifyContent: 'center' }}>
+            <Typography
+              component={Link}
+              to="/ai-hub"
+              variant="caption"
+              sx={{
+                color: '#A0A0A0',
+                textDecoration: 'none',
+                borderRight: '1px solid rgba(255,255,255,0.12)',
+                pr: 2,
+                '&:hover': { color: '#D4A373' },
+              }}
+            >
+              AI Hub &amp; B2B Network
+            </Typography>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: '#777', fontSize: '0.75rem' }}>
               <LockOutlinedIcon sx={{ fontSize: 14, color: '#D4A373' }} />
               <span>256-Bit SSL Encrypted</span>

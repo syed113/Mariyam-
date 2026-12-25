@@ -72,8 +72,8 @@ export const ProductDetailPage: React.FC = () => {
   React.useEffect(() => {
     if (selectedShade?.image) {
       setSelectedImage(selectedShade.image);
-    } else if (galleryImages.length > 0 && !galleryImages.includes(selectedImage)) {
-      setSelectedImage(galleryImages[0]);
+    } else if (galleryImages.length > 0) {
+      setSelectedImage((prev) => (galleryImages.includes(prev) ? prev : galleryImages[0]));
     }
   }, [selectedShade, galleryImages]);
 
