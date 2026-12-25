@@ -1,12 +1,19 @@
 export type HubStage = 'approved' | 'pipeline' | 'pilot_active' | 'paused';
 
-export type HubTradeType = 'Barber' | 'Salon' | 'Makeup Studio' | 'Spa';
+export type HubTradeCategory =
+  | 'Barbershop'
+  | 'Unisex Salon'
+  | 'Bridal & Makeup Studio'
+  | 'Spa & Wellness'
+  | 'Other Skilled Trade';
+
+export type WifiAvailability = 'Yes - Good Wi-Fi' | 'Mobile Data Only' | 'No';
 
 export type HubOpportunity = 'pov_recording' | 'ai_training' | 'both';
 
 export type ConsentLanguage = 'en' | 'hi';
 
-export type ConsentRole = 'staff' | 'customer';
+export type ConsentRole = 'staff' | 'customer' | 'bystander';
 
 export type ConsentPurpose = 'pov_data' | 'tryon_demo' | 'workshop';
 
@@ -14,9 +21,20 @@ export type ConsentAction = 'grant' | 'revoke';
 
 export type BatchStatus = 'pending_qa' | 'approved' | 'paid' | 'rejected';
 
-export type PilotProjectType = 'POV Data Collection' | 'AI Upskilling' | 'B2B Salon Rollout';
+export type VendorInquiryType =
+  | 'Physical AI POV Data Collection'
+  | 'AI Salon Upskilling & Workshops'
+  | 'Beauty-Tech / Software Rollout'
+  | 'Wholesale & Brand Partnership';
 
-export type PilotInquiryStatus = 'new' | 'reviewing' | 'scheduled' | 'closed';
+export type VendorTargetTrade = 'Barber' | 'Salon' | 'Makeup Studio' | 'All Hubs';
+
+export type VendorInquiryStatus =
+  | 'new'
+  | 'contacted'
+  | 'pilot_scoped'
+  | 'contract_signed'
+  | 'closed';
 
 export interface BeautyHub {
   id: string;
@@ -26,9 +44,11 @@ export interface BeautyHub {
   phone: string;
   locality: string;
   city: string;
-  tradeType: HubTradeType;
+  tradeType: HubTradeCategory;
   chairCount: number;
-  smartphoneWifiAvailable: boolean;
+  dailyAvgFootfall: number;
+  wifiStatus: WifiAvailability;
+  staffInterestedCount: number;
   cameraReady: boolean;
   preferredOpportunity: HubOpportunity;
   stage: HubStage;
@@ -37,14 +57,57 @@ export interface BeautyHub {
   updatedAt: string;
 }
 
-/** Public-safe hub listing returned to QR consent page without PII. */
-export interface PublicBeautyHubOption {
+/** Anonymized public directory preview (no shop names, owner names, or phones). */
+export interface PublicHubPreview {
   id: string;
   hubCode: string;
-  shopName: string;
   locality: string;
-  tradeType: HubTradeType;
+  tradeType: HubTradeCategory;
+  chairCount: number;
+  cameraReady: boolean;
   stage: HubStage;
+}
+
+export interface VendorInquiry {
+  id: string;
+  referenceCode: string;
+  companyName: string;
+  contactPerson: string;
+  workEmail: string;
+  phoneWhatsapp?: string;
+  inquiryType: VendorInquiryType;
+  targetTrade: VendorTargetTrade;
+  targetVolume: string;
+  expectedTimeline?: string;
+  projectNotes?: string;
+  status: VendorInquiryStatus;
+  assignedHubIds: string[];
+  quotedRateInr?: number;
+  dealValueInr?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CaptureBatch {
+  id: string;
+  batchCode: string;
+  hubId: string;
+  hubCode: string;
+  hubName: string;
+  vendorName: string;
+  taskType: string;
+  recordedHours: number;
+  approvedHours: number;
+  faceBlurVerified: boolean;
+  workerRateInr: number;
+  vendorRateInr: number;
+  workerPayoutInr: number;
+  netMarginInr: number;
+  status: BatchStatus;
+  qaNotes?: string;
+  capturedOn: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface ConsentLog {
@@ -60,44 +123,11 @@ export interface ConsentLog {
   purpose: ConsentPurpose;
   noticeVersion: string;
   explicitConsent: boolean;
-  participantLabel?: string;
+  fullName?: string;
+  hasSessionRef: boolean;
   recordedAt: string;
-}
-
-export interface CaptureBatch {
-  id: string;
-  batchCode: string;
-  hubId: string;
-  hubCode: string;
-  hubName: string;
-  clientOrganization: string;
-  tradeType: HubTradeType;
-  recordedHours: number;
-  approvedHours: number;
-  faceBlurVerified: boolean;
-  workerRateInr: number;
-  clientRateInr: number;
-  workerPayoutInr: number;
-  grossMarginInr: number;
-  status: BatchStatus;
-  qaNotes?: string;
-  capturedOn: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface PilotInquiry {
-  id: string;
-  referenceCode: string;
-  organizationName: string;
-  contactEmail: string;
-  contactPhone?: string;
-  projectType: PilotProjectType;
-  requiredScope: string;
-  targetTrade: HubTradeType;
-  notes?: string;
-  status: PilotInquiryStatus;
-  createdAt: string;
+  /** Derived audit status: active vs revoked (computed on server without mutating prior rows). */
+  effectiveStatus: 'active' | 'revoked' | 'revocation_entry';
 }
 
 export interface AiHubSummaryKpis {
@@ -105,13 +135,20 @@ export interface AiHubSummaryKpis {
   pipelineHubsCount: number;
   pilotActiveHubsCount: number;
   pausedHubsCount: number;
+  activeVendorInquiriesCount: number;
   totalRecordedHours: number;
   approvedBillableHours: number;
   totalWorkerPayoutInr: number;
   netVendorMarginInr: number;
   totalConsentGrants: number;
   totalConsentRevocations: number;
-  openPilotInquiries: number;
+}
+
+export interface BulkHubImportReport {
+  importedCount: number;
+  skippedCount: number;
+  errors: Array<{ row: number; reason: string }>;
+  hubs: BeautyHub[];
 }
 
 export const BHOPAL_LOCALITIES = [
@@ -121,26 +158,46 @@ export const BHOPAL_LOCALITIES = [
   'Arera Colony',
   'Bhanpur',
   'Kolar Road',
-  'Habibganj',
-  'TT Nagar',
-  'Kohefiza',
-  'Peer Gate',
   'Indrapuri',
-  'Lalghati',
-  'Bairagarh',
-  'Govindpura',
-  'Awadhpuri',
-  'Hoshangabad Road',
+  'Other',
 ] as const;
 
-export const TRADE_TYPES: HubTradeType[] = ['Barber', 'Salon', 'Makeup Studio', 'Spa'];
+export const TRADE_CATEGORIES: HubTradeCategory[] = [
+  'Barbershop',
+  'Unisex Salon',
+  'Bridal & Makeup Studio',
+  'Spa & Wellness',
+  'Other Skilled Trade',
+];
+
+export const WIFI_OPTIONS: WifiAvailability[] = [
+  'Yes - Good Wi-Fi',
+  'Mobile Data Only',
+  'No',
+];
 
 export const HUB_STAGES: HubStage[] = ['approved', 'pipeline', 'pilot_active', 'paused'];
 
-export const PROJECT_TYPES: PilotProjectType[] = [
-  'POV Data Collection',
-  'AI Upskilling',
-  'B2B Salon Rollout',
+export const VENDOR_INQUIRY_TYPES: VendorInquiryType[] = [
+  'Physical AI POV Data Collection',
+  'AI Salon Upskilling & Workshops',
+  'Beauty-Tech / Software Rollout',
+  'Wholesale & Brand Partnership',
+];
+
+export const VENDOR_TARGET_TRADES: VendorTargetTrade[] = [
+  'Barber',
+  'Salon',
+  'Makeup Studio',
+  'All Hubs',
+];
+
+export const VENDOR_INQUIRY_STATUSES: VendorInquiryStatus[] = [
+  'new',
+  'contacted',
+  'pilot_scoped',
+  'contract_signed',
+  'closed',
 ];
 
 export const CONSENT_NOTICE_VERSION = 'v1.0-DPDP';
@@ -158,14 +215,18 @@ export function formatHubStageLabel(stage: HubStage): string {
   }
 }
 
-export function formatOpportunityLabel(opp: HubOpportunity): string {
-  switch (opp) {
-    case 'pov_recording':
-      return 'AI POV Recording';
-    case 'ai_training':
-      return 'AI Salon Training';
-    case 'both':
-      return 'Both Tracks';
+export function formatVendorStatusLabel(status: VendorInquiryStatus): string {
+  switch (status) {
+    case 'new':
+      return 'New';
+    case 'contacted':
+      return 'Contacted';
+    case 'pilot_scoped':
+      return 'Pilot Scoped';
+    case 'contract_signed':
+      return 'Contract Signed';
+    case 'closed':
+      return 'Closed';
   }
 }
 
@@ -180,9 +241,30 @@ export function formatPurposeLabel(purpose: ConsentPurpose): string {
   }
 }
 
+export function formatRoleLabel(role: ConsentRole): string {
+  switch (role) {
+    case 'staff':
+      return 'Barber / Staff';
+    case 'customer':
+      return 'Salon Customer';
+    case 'bystander':
+      return 'Bystander';
+  }
+}
+
+export function formatOpportunityLabel(opp: HubOpportunity): string {
+  switch (opp) {
+    case 'pov_recording':
+      return 'Paid AI POV Video Recording';
+    case 'ai_training':
+      return 'AI Salon Tools & Training';
+    case 'both':
+      return 'Both';
+  }
+}
+
 export function maskIndianPhone(phone: string): string {
   const digits = phone.replace(/\D/g, '');
   if (digits.length < 4) return '••••';
-  const tail = digits.slice(-3);
-  return `+91 ••••• ••${tail}`;
+  return `+91 ••••• ••${digits.slice(-3)}`;
 }

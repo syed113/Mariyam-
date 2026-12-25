@@ -25,20 +25,23 @@ import {
   createRateLimiter,
 } from './src/server/aiHubAuth';
 import {
-  getPublicHubOptions,
+  getPublicHubPreviews,
   getPublicNetworkStats,
-  submitPilotInquiry,
+  submitVendorInquiry,
   registerPipelineHub,
-  appendConsentReceipt,
+  appendConsentGrant,
+  appendConsentRevocation,
   getAdminOverview,
   getAdminHubs,
+  createAdminHub,
+  bulkImportAdminHubs,
   updateAdminHub,
   getAdminBatches,
   createAdminBatch,
   updateAdminBatch,
   getAdminConsentLogs,
-  getAdminPilotInquiries,
-  updateAdminInquiryStatus,
+  getAdminVendorInquiries,
+  updateAdminVendorInquiry,
 } from './src/server/aiHubService';
 
 const isProduction = process.env.NODE_ENV === 'production';
@@ -215,23 +218,31 @@ async function startServer() {
   // ==========================================
   // AI HUB & FIELD OPERATIONS (BHOPAL B2B)
   // ==========================================
-  const intakeRateLimit = createRateLimiter({ bucket: 'ai_hub_intake', maxRequests: 20, windowMs: 10 * 60 * 1000 });
+  const vendorInquiryRateLimit = createRateLimiter({ bucket: 'ai_hub_vendor_inquiry', maxRequests: 20, windowMs: 10 * 60 * 1000 });
   const joinRateLimit = createRateLimiter({ bucket: 'ai_hub_join', maxRequests: 20, windowMs: 10 * 60 * 1000 });
   const consentRateLimit = createRateLimiter({ bucket: 'ai_hub_consent', maxRequests: 40, windowMs: 10 * 60 * 1000 });
   const authRateLimit = createRateLimiter({ bucket: 'ai_hub_auth', maxRequests: 15, windowMs: 10 * 60 * 1000 });
 
-  // Public non-PII stats and hub list for /ai-hub and QR /ai-hub/consent
+  // Public anonymized stats and directory preview (no shop names, phones, or rates)
   app.get('/api/ai-hub/stats', (_req: Request, res: Response) => {
     res.json(getPublicNetworkStats());
   });
 
   app.get('/api/ai-hub/hubs-public', (_req: Request, res: Response) => {
-    res.json(getPublicHubOptions());
+    res.json(getPublicHubPreviews());
   });
 
-  // Public POST endpoints (validated and rate limited)
-  app.post('/api/ai-hub/intake', intakeRateLimit, (req: Request, res: Response) => {
-    const result = submitPilotInquiry((req.body || {}) as Record<string, unknown>);
+  // Public POST endpoints (validated and IP rate limited)
+  app.post('/api/ai-hub/vendor-inquiry', vendorInquiryRateLimit, (req: Request, res: Response) => {
+    const result = submitVendorInquiry((req.body || {}) as Record<string, unknown>);
+    if (!result.ok) {
+      return res.status(400).json({ error: result.error });
+    }
+    res.status(201).json(result.data);
+  });
+
+  app.post('/api/ai-hub/intake', vendorInquiryRateLimit, (req: Request, res: Response) => {
+    const result = submitVendorInquiry((req.body || {}) as Record<string, unknown>);
     if (!result.ok) {
       return res.status(400).json({ error: result.error });
     }
@@ -247,7 +258,15 @@ async function startServer() {
   });
 
   app.post('/api/ai-hub/consent', consentRateLimit, (req: Request, res: Response) => {
-    const result = appendConsentReceipt((req.body || {}) as Record<string, unknown>);
+    const result = appendConsentGrant((req.body || {}) as Record<string, unknown>);
+    if (!result.ok) {
+      return res.status(400).json({ error: result.error });
+    }
+    res.status(201).json(result.data);
+  });
+
+  app.post('/api/ai-hub/consent/revoke', consentRateLimit, (req: Request, res: Response) => {
+    const result = appendConsentRevocation((req.body || {}) as Record<string, unknown>);
     if (!result.ok) {
       return res.status(400).json({ error: result.error });
     }
@@ -292,6 +311,19 @@ async function startServer() {
     res.json(hubs);
   });
 
+  app.post('/api/admin/ai-hub/hubs', requireHubAdmin, (req: Request, res: Response) => {
+    const result = createAdminHub((req.body || {}) as Record<string, unknown>);
+    if (!result.ok) {
+      return res.status(result.status).json({ error: result.error });
+    }
+    res.status(201).json(result.data);
+  });
+
+  app.post('/api/admin/ai-hub/hubs/bulk-import', requireHubAdmin, (req: Request, res: Response) => {
+    const report = bulkImportAdminHubs(req.body?.rows);
+    res.status(201).json(report);
+  });
+
   app.patch('/api/admin/ai-hub/hubs/:id', requireHubAdmin, (req: Request, res: Response) => {
     const result = updateAdminHub(req.params.id, (req.body || {}) as Record<string, unknown>);
     if (!result.ok) {
@@ -325,11 +357,11 @@ async function startServer() {
   });
 
   app.get('/api/admin/ai-hub/inquiries', requireHubAdmin, (_req: Request, res: Response) => {
-    res.json(getAdminPilotInquiries());
+    res.json(getAdminVendorInquiries());
   });
 
   app.patch('/api/admin/ai-hub/inquiries/:id', requireHubAdmin, (req: Request, res: Response) => {
-    const result = updateAdminInquiryStatus(req.params.id, req.body?.status);
+    const result = updateAdminVendorInquiry(req.params.id, (req.body || {}) as Record<string, unknown>);
     if (!result.ok) {
       return res.status(result.status).json({ error: result.error });
     }

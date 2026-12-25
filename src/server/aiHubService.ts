@@ -1,24 +1,30 @@
 import crypto from 'crypto';
 import {
   BeautyHub,
-  PublicBeautyHubOption,
-  ConsentLog,
+  PublicHubPreview,
+  VendorInquiry,
   CaptureBatch,
-  PilotInquiry,
+  ConsentLog,
   AiHubSummaryKpis,
+  BulkHubImportReport,
   HubStage,
-  HubTradeType,
+  HubTradeCategory,
+  WifiAvailability,
   HubOpportunity,
   ConsentLanguage,
   ConsentRole,
   ConsentPurpose,
   BatchStatus,
-  PilotProjectType,
-  PilotInquiryStatus,
+  VendorInquiryType,
+  VendorTargetTrade,
+  VendorInquiryStatus,
   BHOPAL_LOCALITIES,
-  TRADE_TYPES,
+  TRADE_CATEGORIES,
+  WIFI_OPTIONS,
   HUB_STAGES,
-  PROJECT_TYPES,
+  VENDOR_INQUIRY_TYPES,
+  VENDOR_TARGET_TRADES,
+  VENDOR_INQUIRY_STATUSES,
   CONSENT_NOTICE_VERSION,
 } from '../types/aiHub';
 
@@ -40,10 +46,40 @@ function isValidPhone(phone: string): boolean {
   return digits.length >= 10 && digits.length <= 13;
 }
 
+function hashSessionRef(rawRef: string): string {
+  return crypto.createHash('sha256').update(rawRef.trim().toLowerCase(), 'utf8').digest('hex');
+}
+
+function pad(n: number, size: number): string {
+  return String(n).padStart(size, '0');
+}
+
+function normalizeHubCode(input: string): string {
+  const cleaned = input.trim().toUpperCase();
+  const match = /^BPL-(\d+)$/.exec(cleaned);
+  if (match) {
+    const num = parseInt(match[1], 10);
+    if (Number.isFinite(num) && num > 0) {
+      return `BPL-${pad(num, 3)}`;
+    }
+  }
+  return cleaned;
+}
+
 // =====================================================================
 // Seed Data: 20 Approved Hubs + 100 Pipeline Hubs across Bhopal
 // All phone numbers use synthetic demo range (+91 90000 XXXXX).
 // =====================================================================
+const SEED_LOCALITIES = [
+  'Shahjahanabad',
+  'MP Nagar',
+  'New Market',
+  'Arera Colony',
+  'Bhanpur',
+  'Kolar Road',
+  'Indrapuri',
+];
+
 const APPROVED_SHOP_NAMES = [
   'Royal Blade Grooming Lounge',
   'Nawab Heritage Barber Studio',
@@ -68,50 +104,39 @@ const APPROVED_SHOP_NAMES = [
 ];
 
 const PIPELINE_PREFIXES = [
-  'Classic',
-  'Royal',
-  'Fine',
-  'Sharp',
-  'Elite',
-  'Modern',
-  'Urban',
-  'Signature',
-  'Prime',
-  'Crown',
+  'Classic', 'Royal', 'Fine', 'Sharp', 'Elite',
+  'Modern', 'Urban', 'Signature', 'Prime', 'Crown',
 ];
 
-const PIPELINE_SUFFIXES: Record<HubTradeType, string[]> = {
-  Barber: ['Barber Shop', 'Grooming Zone', 'Hair & Beard', 'Cuts & Shave'],
-  Salon: ['Family Salon', 'Hair Studio', 'Salon & Care', 'Style Lounge'],
-  'Makeup Studio': ['Makeup Studio', 'Bridal Atelier', 'Beauty Bar', 'Glam Studio'],
-  Spa: ['Wellness Spa', 'Skin & Spa', 'Calm Retreat', 'Care Studio'],
+const PIPELINE_SUFFIXES: Record<HubTradeCategory, string[]> = {
+  Barbershop: ['Barber Shop', 'Grooming Zone', 'Hair & Beard', 'Cuts & Shave'],
+  'Unisex Salon': ['Family Salon', 'Hair Studio', 'Salon & Care', 'Style Lounge'],
+  'Bridal & Makeup Studio': ['Makeup Studio', 'Bridal Atelier', 'Beauty Bar', 'Glam Studio'],
+  'Spa & Wellness': ['Wellness Spa', 'Skin & Spa', 'Calm Retreat', 'Care Studio'],
+  'Other Skilled Trade': ['Grooming Hub', 'Care Studio', 'Craft Room', 'Style Desk'],
 };
 
-const OWNER_FIRST_NAMES = [
+const OWNER_FIRST = [
   'Faisal', 'Imran', 'Arif', 'Sameer', 'Danish', 'Nadeem', 'Rohan', 'Amit',
   'Vikram', 'Deepak', 'Ankit', 'Suresh', 'Farhan', 'Zeeshan', 'Bilal', 'Neha',
   'Pooja', 'Shruti', 'Sana', 'Kavita', 'Ayesha', 'Meenakshi', 'Priya', 'Aditi',
 ];
 
-const OWNER_LAST_NAMES = [
+const OWNER_LAST = [
   'Khan', 'Ansari', 'Qureshi', 'Shaikh', 'Verma', 'Sharma', 'Patel', 'Tiwari',
   'Gupta', 'Dubey', 'Malviya', 'Jain', 'Rathore', 'Siddiqui',
 ];
-
-function pad(n: number, size: number): string {
-  return String(n).padStart(size, '0');
-}
 
 function buildSeedHubs(): BeautyHub[] {
   const hubs: BeautyHub[] = [];
   const baseMs = new Date('2026-09-10T09:00:00Z').getTime();
 
-  // 20 Approved Hubs Ready for Pilot
   for (let i = 0; i < 20; i++) {
-    const tradeType: HubTradeType = i < 12 ? 'Barber' : i < 16 ? 'Salon' : i < 18 ? 'Makeup Studio' : 'Spa';
-    const locality = BHOPAL_LOCALITIES[i % BHOPAL_LOCALITIES.length];
-    const owner = `${OWNER_FIRST_NAMES[i % OWNER_FIRST_NAMES.length]} ${OWNER_LAST_NAMES[i % OWNER_LAST_NAMES.length]}`;
-    const createdAt = new Date(baseMs + i * 86400000 * 0.5).toISOString();
+    const tradeType: HubTradeCategory =
+      i < 11 ? 'Barbershop' : i < 15 ? 'Unisex Salon' : i < 18 ? 'Bridal & Makeup Studio' : 'Spa & Wellness';
+    const locality = SEED_LOCALITIES[i % SEED_LOCALITIES.length];
+    const owner = `${OWNER_FIRST[i % OWNER_FIRST.length]} ${OWNER_LAST[i % OWNER_LAST.length]}`;
+    const createdAt = new Date(baseMs + i * 43200000).toISOString();
     hubs.push({
       id: `hub-app-${pad(i + 1, 3)}`,
       hubCode: `BPL-${pad(i + 1, 3)}`,
@@ -122,28 +147,28 @@ function buildSeedHubs(): BeautyHub[] {
       city: 'Bhopal',
       tradeType,
       chairCount: 3 + (i % 6),
-      smartphoneWifiAvailable: true,
+      dailyAvgFootfall: 25 + (i % 5) * 10,
+      wifiStatus: i % 5 === 4 ? 'Mobile Data Only' : 'Yes - Good Wi-Fi',
+      staffInterestedCount: 2 + (i % 4),
       cameraReady: i < 17,
       preferredOpportunity: i % 3 === 0 ? 'both' : i % 3 === 1 ? 'pov_recording' : 'ai_training',
       stage: 'approved',
-      notes: 'Field check complete. Good daylight and steady power backup.',
+      notes: 'Field check complete. Steady daylight and power backup verified.',
       createdAt,
       updatedAt: createdAt,
     });
   }
 
-  // 100 Pipeline Hubs in Active Outreach
   for (let i = 0; i < 100; i++) {
     const num = i + 21;
-    const tradeType: HubTradeType =
-      i % 10 < 5 ? 'Barber' : i % 10 < 8 ? 'Salon' : i % 10 === 8 ? 'Makeup Studio' : 'Spa';
-    const locality = BHOPAL_LOCALITIES[(i * 3 + 2) % BHOPAL_LOCALITIES.length];
+    const tradeType: HubTradeCategory =
+      i % 10 < 5 ? 'Barbershop' : i % 10 < 8 ? 'Unisex Salon' : i % 10 === 8 ? 'Bridal & Makeup Studio' : 'Spa & Wellness';
+    const locality = SEED_LOCALITIES[(i * 3 + 1) % SEED_LOCALITIES.length];
     const prefix = PIPELINE_PREFIXES[i % PIPELINE_PREFIXES.length];
     const suffixList = PIPELINE_SUFFIXES[tradeType];
     const suffix = suffixList[Math.floor(i / 10) % suffixList.length];
-    const owner = `${OWNER_FIRST_NAMES[(i * 5 + 3) % OWNER_FIRST_NAMES.length]} ${OWNER_LAST_NAMES[(i * 3 + 1) % OWNER_LAST_NAMES.length]}`;
-    const createdAt = new Date(baseMs + (20 + i) * 3600000 * 6).toISOString();
-
+    const owner = `${OWNER_FIRST[(i * 5 + 3) % OWNER_FIRST.length]} ${OWNER_LAST[(i * 3 + 1) % OWNER_LAST.length]}`;
+    const createdAt = new Date(baseMs + (20 + i) * 21600000).toISOString();
     hubs.push({
       id: `hub-pip-${pad(num, 3)}`,
       hubCode: `BPL-${pad(num, 3)}`,
@@ -154,7 +179,9 @@ function buildSeedHubs(): BeautyHub[] {
       city: 'Bhopal',
       tradeType,
       chairCount: 2 + (i % 5),
-      smartphoneWifiAvailable: i % 7 !== 0,
+      dailyAvgFootfall: 15 + (i % 4) * 8,
+      wifiStatus: i % 7 === 0 ? 'No' : i % 3 === 0 ? 'Mobile Data Only' : 'Yes - Good Wi-Fi',
+      staffInterestedCount: 1 + (i % 4),
       cameraReady: false,
       preferredOpportunity: i % 2 === 0 ? 'both' : i % 4 === 1 ? 'pov_recording' : 'ai_training',
       stage: 'pipeline',
@@ -169,13 +196,13 @@ function buildSeedHubs(): BeautyHub[] {
 
 const beautyHubs: BeautyHub[] = buildSeedHubs();
 
-function computeBatchFinancials(approvedHours: number, workerRateInr: number, clientRateInr: number) {
+function computeBatchFinancials(approvedHours: number, workerRateInr: number, vendorRateInr: number) {
   const safeApproved = Math.max(0, round2(approvedHours));
   const safeWorker = Math.max(0, round2(workerRateInr));
-  const safeClient = Math.max(0, round2(clientRateInr));
+  const safeVendor = Math.max(0, round2(vendorRateInr));
   return {
     workerPayoutInr: round2(safeApproved * safeWorker),
-    grossMarginInr: round2(safeApproved * (safeClient - safeWorker)),
+    netMarginInr: round2(safeApproved * (safeVendor - safeWorker)),
   };
 }
 
@@ -183,12 +210,13 @@ function buildSeedBatches(): CaptureBatch[] {
   const seeds: Array<{
     code: string;
     hubIdx: number;
-    client: string;
+    vendor: string;
+    task: string;
     recorded: number;
     approved: number;
     blur: boolean;
     workerRate: number;
-    clientRate: number;
+    vendorRate: number;
     status: BatchStatus;
     notes: string;
     capturedOn: string;
@@ -196,75 +224,79 @@ function buildSeedBatches(): CaptureBatch[] {
     {
       code: 'BATCH-2026-001',
       hubIdx: 0,
-      client: 'Sample Robotics Pilot A',
+      vendor: 'Example Robotics Data A',
+      task: 'Clipper Fade & Taper POV',
       recorded: 18.5,
       approved: 16.0,
       blur: true,
       workerRate: 250,
-      clientRate: 400,
+      vendorRate: 400,
       status: 'paid',
-      notes: 'Clear head-mount framing. Bystander faces verified blurred.',
+      notes: 'Clean 4K 60fps framing. Bystander faces verified blurred.',
       capturedOn: '2026-10-02',
     },
     {
       code: 'BATCH-2026-002',
       hubIdx: 3,
-      client: 'Sample Robotics Pilot A',
+      vendor: 'Example Robotics Data A',
+      task: 'Scissor-over-Comb & Beard Styling',
       recorded: 14.0,
       approved: 12.5,
       blur: true,
       workerRate: 250,
-      clientRate: 400,
+      vendorRate: 400,
       status: 'approved',
-      notes: 'Fade and scissor-over-comb sequences accepted.',
+      notes: 'Tool handover and comb angle sequences passed QA.',
       capturedOn: '2026-10-05',
     },
     {
       code: 'BATCH-2026-003',
       hubIdx: 8,
-      client: 'Sample Vision Lab B',
+      vendor: 'Example Vision Lab B',
+      task: 'Straight-Razor Shave Prep POV',
       recorded: 10.5,
       approved: 0,
       blur: false,
       workerRate: 250,
-      clientRate: 400,
+      vendorRate: 400,
       status: 'pending_qa',
-      notes: 'Waiting for automated face-blurring verification pass.',
+      notes: 'Pending bystander face-blurring verification.',
       capturedOn: '2026-10-08',
     },
     {
       code: 'BATCH-2026-004',
       hubIdx: 16,
-      client: 'Sample Beauty Tech Pilot',
+      vendor: 'Example Beauty Tech Partner',
+      task: 'Bridal Brush Control & Shade Match',
       recorded: 6.0,
       approved: 4.5,
       blur: true,
       workerRate: 250,
-      clientRate: 400,
+      vendorRate: 400,
       status: 'approved',
-      notes: 'Bridal brush control and shade blending footage cleared.',
+      notes: 'Good daylight lighting. Cleared for delivery.',
       capturedOn: '2026-10-10',
     },
   ];
 
   return seeds.map((s, idx) => {
     const hub = beautyHubs[s.hubIdx];
-    const fin = computeBatchFinancials(s.approved, s.workerRate, s.clientRate);
+    const fin = computeBatchFinancials(s.approved, s.workerRate, s.vendorRate);
     return {
       id: `batch-seed-${idx + 1}`,
       batchCode: s.code,
       hubId: hub.id,
       hubCode: hub.hubCode,
       hubName: hub.shopName,
-      clientOrganization: s.client,
-      tradeType: hub.tradeType,
+      vendorName: s.vendor,
+      taskType: s.task,
       recordedHours: s.recorded,
       approvedHours: s.approved,
       faceBlurVerified: s.blur,
       workerRateInr: s.workerRate,
-      clientRateInr: s.clientRate,
+      vendorRateInr: s.vendorRate,
       workerPayoutInr: fin.workerPayoutInr,
-      grossMarginInr: fin.grossMarginInr,
+      netMarginInr: fin.netMarginInr,
       status: s.status,
       qaNotes: s.notes,
       capturedOn: s.capturedOn,
@@ -276,8 +308,25 @@ function buildSeedBatches(): CaptureBatch[] {
 
 const captureBatches: CaptureBatch[] = buildSeedBatches();
 
-// Immutable append-only consent receipts
-const consentLogs: ConsentLog[] = [
+interface InternalConsentRecord {
+  id: string;
+  receiptCode: string;
+  hubId: string;
+  hubCode: string;
+  hubName: string;
+  action: 'grant' | 'revoke';
+  originalReceiptCode?: string;
+  language: ConsentLanguage;
+  role: ConsentRole;
+  purpose: ConsentPurpose;
+  noticeVersion: string;
+  explicitConsent: boolean;
+  fullName?: string;
+  sessionRefHash?: string;
+  recordedAt: string;
+}
+
+const consentRecords: InternalConsentRecord[] = [
   {
     id: 'cns-seed-1',
     receiptCode: 'DPDP-2026-1001',
@@ -290,7 +339,7 @@ const consentLogs: ConsentLog[] = [
     purpose: 'pov_data',
     noticeVersion: CONSENT_NOTICE_VERSION,
     explicitConsent: true,
-    participantLabel: 'Chair 1 Lead Stylist',
+    fullName: 'Chair 1 Lead Barber',
     recordedAt: '2026-10-02T06:15:00Z',
   },
   {
@@ -305,7 +354,6 @@ const consentLogs: ConsentLog[] = [
     purpose: 'tryon_demo',
     noticeVersion: CONSENT_NOTICE_VERSION,
     explicitConsent: true,
-    participantLabel: 'Walk-in Demo Guest',
     recordedAt: '2026-10-05T09:42:00Z',
   },
   {
@@ -316,133 +364,183 @@ const consentLogs: ConsentLog[] = [
     hubName: beautyHubs[8].shopName,
     action: 'grant',
     language: 'hi',
-    role: 'staff',
+    role: 'bystander',
     purpose: 'pov_data',
     noticeVersion: CONSENT_NOTICE_VERSION,
     explicitConsent: true,
-    participantLabel: 'Chair 2 Barber',
     recordedAt: '2026-10-08T07:05:00Z',
   },
 ];
 
-const pilotInquiries: PilotInquiry[] = [
+const vendorInquiries: VendorInquiry[] = [
   {
-    id: 'inq-seed-1',
-    referenceCode: 'PILOT-2026-01',
-    organizationName: 'Example Robotics Data Team',
-    contactEmail: 'ops-demo@example.org',
-    contactPhone: '+91 90000 30001',
-    projectType: 'POV Data Collection',
-    requiredScope: '100 recorded hours across 10 barber chairs',
+    id: 'vinq-seed-1',
+    referenceCode: 'VND-2026-001',
+    companyName: 'Example Robotics Data A',
+    contactPerson: 'Arjun Mehta',
+    workEmail: 'data-ops@example.org',
+    phoneWhatsapp: '+91 90000 30001',
+    inquiryType: 'Physical AI POV Data Collection',
     targetTrade: 'Barber',
-    notes: 'Interested in scissor-over-comb, fade clipping, and beard trim workflows with face blurring.',
-    status: 'reviewing',
-    createdAt: '2026-10-09T10:15:00Z',
+    targetVolume: '120 recorded hours across 10 barber chairs',
+    expectedTimeline: '30 days',
+    projectNotes: '4K 60fps head-mounted POV footage of fades, scissor work, and straight-razor prep with verified face blurring.',
+    status: 'pilot_scoped',
+    assignedHubIds: [beautyHubs[0].id, beautyHubs[3].id],
+    quotedRateInr: 400,
+    dealValueInr: 48000,
+    createdAt: '2026-10-01T10:15:00Z',
+    updatedAt: '2026-10-04T15:00:00Z',
   },
   {
-    id: 'inq-seed-2',
-    referenceCode: 'PILOT-2026-02',
-    organizationName: 'Example Salon Tech Partner',
-    contactEmail: 'pilots@example.org',
-    contactPhone: '+91 90000 30002',
-    projectType: 'AI Upskilling',
-    requiredScope: '20 shops for WhatsApp booking and shade try-on workshop',
+    id: 'vinq-seed-2',
+    referenceCode: 'VND-2026-002',
+    companyName: 'Example Salon Software Co',
+    contactPerson: 'Ritika Sen',
+    workEmail: 'partners@example.org',
+    phoneWhatsapp: '+91 90000 30002',
+    inquiryType: 'Beauty-Tech / Software Rollout',
     targetTrade: 'Salon',
-    notes: 'Requesting bilingual Hindi/English facilitator guide and sample intake plan.',
-    status: 'new',
-    createdAt: '2026-10-11T14:20:00Z',
+    targetVolume: '20 salons for WhatsApp booking and virtual try-on pilot',
+    expectedTimeline: '6 weeks',
+    projectNotes: 'Looking for bilingual Hindi and English onboarding sessions plus weekly feedback logs.',
+    status: 'contacted',
+    assignedHubIds: [beautyHubs[11].id],
+    quotedRateInr: 3500,
+    dealValueInr: 70000,
+    createdAt: '2026-10-09T11:20:00Z',
+    updatedAt: '2026-10-10T09:00:00Z',
   },
 ];
 
 // =====================================================================
-// PUBLIC API OPERATIONS (Zero PII leaked)
+// PUBLIC API OPERATIONS (Strict zero-PII, anonymized outputs)
 // =====================================================================
 
-export function getPublicHubOptions(): PublicBeautyHubOption[] {
-  return beautyHubs
-    .filter((h) => h.stage === 'approved' || h.stage === 'pilot_active')
-    .map((h) => ({
-      id: h.id,
-      hubCode: h.hubCode,
-      shopName: h.shopName,
-      locality: h.locality,
-      tradeType: h.tradeType,
-      stage: h.stage,
-    }));
-}
-
 export function getPublicNetworkStats() {
-  const approvedCount = beautyHubs.filter((h) => h.stage === 'approved' || h.stage === 'pilot_active').length;
-  const pipelineCount = beautyHubs.filter((h) => h.stage === 'pipeline').length;
+  const approvedHubs = beautyHubs.filter((h) => h.stage === 'approved' || h.stage === 'pilot_active').length;
+  const pipelineHubs = beautyHubs.filter((h) => h.stage === 'pipeline').length;
   return {
-    approvedHubs: approvedCount,
-    pipelineHubs: pipelineCount,
+    approvedHubs,
+    pipelineHubs,
     city: 'Bhopal, Madhya Pradesh',
     noticeVersion: CONSENT_NOTICE_VERSION,
   };
 }
 
-export function submitPilotInquiry(raw: Record<string, unknown>): { ok: true; data: { referenceCode: string; createdAt: string } } | { ok: false; error: string } {
-  const organizationName = cleanText(raw.organizationName, 160);
-  const contactEmail = cleanText(raw.contactEmail, 160);
-  const contactPhone = cleanText(raw.contactPhone, 24);
-  const projectType = cleanText(raw.projectType, 48) as PilotProjectType;
-  const requiredScope = cleanText(raw.requiredScope, 120);
-  const targetTrade = cleanText(raw.targetTrade, 32) as HubTradeType;
-  const notes = cleanText(raw.notes, 1000);
+/**
+ * Returns strictly anonymized hub cards (hub code, locality, trade, chair count,
+ * camera-ready state). Shop names, owner names, phones, and internal rates are omitted.
+ */
+export function getPublicHubPreviews(): PublicHubPreview[] {
+  return beautyHubs
+    .filter((h) => h.stage === 'approved' || h.stage === 'pilot_active')
+    .map((h) => ({
+      id: h.id,
+      hubCode: h.hubCode,
+      locality: h.locality,
+      tradeType: h.tradeType,
+      chairCount: h.chairCount,
+      cameraReady: h.cameraReady,
+      stage: h.stage,
+    }));
+}
 
-  if (organizationName.length < 2) return { ok: false, error: 'Organization name is required.' };
-  if (!isValidEmail(contactEmail)) return { ok: false, error: 'Enter a valid contact email address.' };
-  if (contactPhone && !isValidPhone(contactPhone)) return { ok: false, error: 'Enter a valid phone number.' };
-  if (!PROJECT_TYPES.includes(projectType)) return { ok: false, error: 'Select a valid project type.' };
-  if (requiredScope.length < 2) return { ok: false, error: 'Provide required hours or shop count.' };
-  if (!TRADE_TYPES.includes(targetTrade)) return { ok: false, error: 'Select a valid target trade.' };
+export function submitVendorInquiry(
+  raw: Record<string, unknown>
+): { ok: true; data: { referenceCode: string; createdAt: string } } | { ok: false; error: string } {
+  const companyName = cleanText(raw.companyName || raw.organizationName, 160);
+  const contactPerson = cleanText(raw.contactPerson, 120) || 'Project Lead';
+  const workEmail = cleanText(raw.workEmail || raw.contactEmail, 160);
+  const phoneWhatsapp = cleanText(raw.phoneWhatsapp || raw.contactPhone, 24);
+  const rawType = cleanText(raw.inquiryType || raw.projectType, 64);
+  const inquiryType = (VENDOR_INQUIRY_TYPES.includes(rawType as VendorInquiryType)
+    ? rawType
+    : rawType === 'POV Data Collection'
+    ? 'Physical AI POV Data Collection'
+    : rawType === 'AI Upskilling'
+    ? 'AI Salon Upskilling & Workshops'
+    : rawType === 'B2B Salon Rollout'
+    ? 'Beauty-Tech / Software Rollout'
+    : '') as VendorInquiryType;
+  const rawTrade = cleanText(raw.targetTrade, 32);
+  const targetTrade = (VENDOR_TARGET_TRADES.includes(rawTrade as VendorTargetTrade)
+    ? rawTrade
+    : rawTrade === 'Spa'
+    ? 'All Hubs'
+    : '') as VendorTargetTrade;
+  const targetVolume = cleanText(raw.targetVolume || raw.requiredScope, 120);
+  const expectedTimeline = cleanText(raw.expectedTimeline, 80);
+  const projectNotes = cleanText(raw.projectNotes || raw.notes, 1200);
 
-  const code = `PILOT-2026-${pad(pilotInquiries.length + 1, 2)}`;
-  const entry: PilotInquiry = {
-    id: `inq-${crypto.randomUUID()}`,
-    referenceCode: code,
-    organizationName,
-    contactEmail,
-    contactPhone: contactPhone || undefined,
-    projectType,
-    requiredScope,
+  if (companyName.length < 2) return { ok: false, error: 'Company or vendor name is required.' };
+  if (contactPerson.length < 2) return { ok: false, error: 'Contact person name is required.' };
+  if (!isValidEmail(workEmail)) return { ok: false, error: 'Enter a valid work email address.' };
+  if (phoneWhatsapp && !isValidPhone(phoneWhatsapp)) return { ok: false, error: 'Enter a valid phone or WhatsApp number.' };
+  if (!inquiryType) return { ok: false, error: 'Select a valid inquiry type.' };
+  if (!targetTrade) return { ok: false, error: 'Select a valid target trade.' };
+  if (targetVolume.length < 2) return { ok: false, error: 'Specify target hours or shop count.' };
+
+  const now = new Date().toISOString();
+  const entry: VendorInquiry = {
+    id: `vinq-${crypto.randomUUID()}`,
+    referenceCode: `VND-2026-${pad(vendorInquiries.length + 1, 3)}`,
+    companyName,
+    contactPerson,
+    workEmail,
+    phoneWhatsapp: phoneWhatsapp || undefined,
+    inquiryType,
     targetTrade,
-    notes: notes || undefined,
+    targetVolume,
+    expectedTimeline: expectedTimeline || undefined,
+    projectNotes: projectNotes || undefined,
     status: 'new',
-    createdAt: new Date().toISOString(),
+    assignedHubIds: [],
+    createdAt: now,
+    updatedAt: now,
   };
 
-  pilotInquiries.unshift(entry);
+  vendorInquiries.unshift(entry);
   return { ok: true, data: { referenceCode: entry.referenceCode, createdAt: entry.createdAt } };
 }
 
-export function registerPipelineHub(raw: Record<string, unknown>): { ok: true; data: { hubCode: string; shopName: string; stage: HubStage } } | { ok: false; error: string } {
+export function registerPipelineHub(
+  raw: Record<string, unknown>
+): { ok: true; data: { hubCode: string; locality: string; stage: HubStage } } | { ok: false; error: string } {
   const shopName = cleanText(raw.shopName, 160);
   const ownerName = cleanText(raw.ownerName, 120);
-  const phone = cleanText(raw.phone, 20);
+  const phone = cleanText(raw.phone, 24);
   const locality = cleanText(raw.locality, 100);
-  const tradeType = cleanText(raw.tradeType, 32) as HubTradeType;
+  const tradeType = cleanText(raw.tradeType, 48) as HubTradeCategory;
   const chairCount = Number(raw.chairCount);
-  const smartphoneWifiAvailable = Boolean(raw.smartphoneWifiAvailable);
-  const preferredOpportunity = cleanText(raw.preferredOpportunity, 48) as HubOpportunity;
+  const dailyAvgFootfall = raw.dailyAvgFootfall === undefined || raw.dailyAvgFootfall === '' ? 15 : Number(raw.dailyAvgFootfall);
+  const wifiStatus = (cleanText(raw.wifiStatus, 32) || 'Yes - Good Wi-Fi') as WifiAvailability;
+  const staffInterestedCount = raw.staffInterestedCount === undefined || raw.staffInterestedCount === '' ? 1 : Number(raw.staffInterestedCount);
+  const preferredOpportunity = cleanText(raw.preferredOpportunity, 32) as HubOpportunity;
 
-  if (shopName.length < 2) return { ok: false, error: 'Shop name is required.' };
-  if (ownerName.length < 2) return { ok: false, error: 'Owner or lead name is required.' };
-  if (!isValidPhone(phone)) return { ok: false, error: 'Enter a valid 10-digit phone number.' };
-  if (locality.length < 2) return { ok: false, error: 'Select or enter a Bhopal locality.' };
-  if (!TRADE_TYPES.includes(tradeType)) return { ok: false, error: 'Select a valid trade type.' };
+  if (shopName.length < 2) return { ok: false, error: 'Shop or business name is required.' };
+  if (ownerName.length < 2) return { ok: false, error: 'Owner or lead barber name is required.' };
+  if (!isValidPhone(phone)) return { ok: false, error: 'Enter a valid 10-digit mobile or WhatsApp number.' };
+  if (locality.length < 2) return { ok: false, error: 'Select a Bhopal locality.' };
+  if (!TRADE_CATEGORIES.includes(tradeType)) return { ok: false, error: 'Select a valid trade category.' };
   if (!Number.isInteger(chairCount) || chairCount < 1 || chairCount > 200) {
-    return { ok: false, error: 'Chair count must be a whole number between 1 and 200.' };
+    return { ok: false, error: 'Chairs must be a whole number between 1 and 200.' };
+  }
+  if (!Number.isFinite(dailyAvgFootfall) || dailyAvgFootfall < 0 || dailyAvgFootfall > 2000) {
+    return { ok: false, error: 'Daily average footfall must be between 0 and 2000.' };
+  }
+  if (!WIFI_OPTIONS.includes(wifiStatus)) {
+    return { ok: false, error: 'Select a valid smartphone and Wi-Fi status.' };
+  }
+  if (!Number.isInteger(staffInterestedCount) || staffInterestedCount < 1 || staffInterestedCount > 200) {
+    return { ok: false, error: 'Interested staff count must be a whole number between 1 and 200.' };
   }
   if (!['pov_recording', 'ai_training', 'both'].includes(preferredOpportunity)) {
-    return { ok: false, error: 'Select a valid opportunity preference.' };
+    return { ok: false, error: 'Select a valid interest track.' };
   }
 
-  const nextNum = beautyHubs.length + 1;
-  const hubCode = `BPL-${pad(nextNum, 3)}`;
   const now = new Date().toISOString();
-
+  const hubCode = `BPL-${pad(beautyHubs.length + 1, 3)}`;
   const newHub: BeautyHub = {
     id: `hub-${crypto.randomUUID()}`,
     hubCode,
@@ -453,7 +551,9 @@ export function registerPipelineHub(raw: Record<string, unknown>): { ok: true; d
     city: 'Bhopal',
     tradeType,
     chairCount,
-    smartphoneWifiAvailable,
+    dailyAvgFootfall: Math.round(dailyAvgFootfall),
+    wifiStatus,
+    staffInterestedCount,
     cameraReady: false,
     preferredOpportunity,
     stage: 'pipeline',
@@ -463,71 +563,148 @@ export function registerPipelineHub(raw: Record<string, unknown>): { ok: true; d
   };
 
   beautyHubs.unshift(newHub);
-  return { ok: true, data: { hubCode: newHub.hubCode, shopName: newHub.shopName, stage: newHub.stage } };
+  return { ok: true, data: { hubCode: newHub.hubCode, locality: newHub.locality, stage: newHub.stage } };
 }
 
-export function appendConsentReceipt(raw: Record<string, unknown>): { ok: true; data: { receiptCode: string; action: 'grant' | 'revoke'; recordedAt: string; hubCode: string; hubName: string; noticeVersion: string } } | { ok: false; error: string } {
-  const hubCode = cleanText(raw.hubCode, 32).toUpperCase();
-  const action = cleanText(raw.action, 16) === 'revoke' ? 'revoke' : 'grant';
+export function appendConsentGrant(
+  raw: Record<string, unknown>
+):
+  | {
+      ok: true;
+      data: {
+        receiptCode: string;
+        action: 'grant';
+        recordedAt: string;
+        hubCode: string;
+        locality: string;
+        noticeVersion: string;
+      };
+    }
+  | { ok: false; error: string } {
+  const hubCode = normalizeHubCode(cleanText(raw.hubCode, 32));
   const language = cleanText(raw.language, 4) as ConsentLanguage;
   const role = cleanText(raw.role, 24) as ConsentRole;
   const purpose = cleanText(raw.purpose, 24) as ConsentPurpose;
   const noticeVersion = cleanText(raw.noticeVersion, 32) || CONSENT_NOTICE_VERSION;
   const explicitConsent = raw.explicitConsent === true;
-  const originalReceiptCode = cleanText(raw.originalReceiptCode, 40);
-  const participantLabel = cleanText(raw.participantLabel, 120);
+  const fullName = cleanText(raw.fullName, 120);
+  const sessionRefRaw = cleanText(raw.sessionRef, 120);
 
   if (!['en', 'hi'].includes(language)) return { ok: false, error: 'Language must be en or hi.' };
-  if (!['staff', 'customer'].includes(role)) return { ok: false, error: 'Select a valid participant role.' };
+  if (!['staff', 'customer', 'bystander'].includes(role)) return { ok: false, error: 'Select a valid participant role.' };
   if (!['pov_data', 'tryon_demo', 'workshop'].includes(purpose)) return { ok: false, error: 'Select a valid purpose.' };
+  if (!explicitConsent) return { ok: false, error: 'You must check the explicit consent box before submitting.' };
 
   const matchedHub = beautyHubs.find((h) => h.hubCode.toUpperCase() === hubCode);
-  if (!matchedHub) {
-    return { ok: false, error: 'Selected Hub ID was not found. Please scan a valid shop QR code.' };
-  }
+  if (!matchedHub) return { ok: false, error: 'Hub Code not found. Please verify the shop QR code.' };
 
-  if (action === 'grant' && !explicitConsent) {
-    return { ok: false, error: 'Explicit consent checkbox must be checked before recording.' };
-  }
-
-  if (action === 'revoke' && originalReceiptCode) {
-    const exists = consentLogs.some((c) => c.receiptCode === originalReceiptCode && c.action === 'grant');
-    if (!exists) {
-      return { ok: false, error: 'Original receipt code not found.' };
-    }
-  }
-
-  const receiptCode = `DPDP-2026-${pad(1001 + consentLogs.length, 4)}`;
+  const receiptCode = `DPDP-2026-${pad(1001 + consentRecords.length, 4)}`;
   const recordedAt = new Date().toISOString();
 
-  const receipt: ConsentLog = {
+  const record: InternalConsentRecord = {
     id: `cns-${crypto.randomUUID()}`,
     receiptCode,
     hubId: matchedHub.id,
     hubCode: matchedHub.hubCode,
     hubName: matchedHub.shopName,
-    action,
-    originalReceiptCode: action === 'revoke' && originalReceiptCode ? originalReceiptCode : undefined,
+    action: 'grant',
     language,
     role,
     purpose,
     noticeVersion,
-    explicitConsent: action === 'grant',
-    participantLabel: participantLabel || undefined,
+    explicitConsent: true,
+    fullName: fullName || undefined,
+    sessionRefHash: sessionRefRaw ? hashSessionRef(sessionRefRaw) : undefined,
     recordedAt,
   };
 
-  // Append-only: never overwrite or mutate prior entries
-  consentLogs.unshift(receipt);
+  consentRecords.unshift(record);
   return {
     ok: true,
     data: {
-      receiptCode: receipt.receiptCode,
-      action: receipt.action,
-      recordedAt: receipt.recordedAt,
-      hubCode: receipt.hubCode,
-      hubName: receipt.hubName,
-      noticeVersion: receipt.noticeVersion,
+      receiptCode: record.receiptCode,
+      action: 'grant',
+      recordedAt: record.recordedAt,
+      hubCode: record.hubCode,
+      locality: matchedHub.locality,
+      noticeVersion: record.noticeVersion,
+    },
+  };
+}
+
+export function appendConsentRevocation(
+  raw: Record<string, unknown>
+):
+  | {
+      ok: true;
+      data: {
+        receiptCode: string;
+        originalReceiptCode?: string;
+        action: 'revoke';
+        recordedAt: string;
+        hubCode: string;
+        noticeVersion: string;
+      };
+    }
+  | { ok: false; error: string } {
+  const originalReceiptCode = cleanText(raw.originalReceiptCode, 40).toUpperCase();
+  const sessionRefRaw = cleanText(raw.sessionRef, 120);
+  const hubCodeInput = normalizeHubCode(cleanText(raw.hubCode, 32));
+  const language = (cleanText(raw.language, 4) === 'hi' ? 'hi' : 'en') as ConsentLanguage;
+
+  if (!originalReceiptCode && !sessionRefRaw) {
+    return {
+      ok: false,
+      error: 'Enter either a previous Receipt ID or your phone/session reference to revoke consent.',
+    };
+  }
+
+  let matchedGrant: InternalConsentRecord | undefined;
+  if (originalReceiptCode) {
+    matchedGrant = consentRecords.find((c) => c.action === 'grant' && c.receiptCode === originalReceiptCode);
+    if (!matchedGrant) {
+      return { ok: false, error: 'Receipt ID was not found in our consent log.' };
+    }
+  } else if (sessionRefRaw) {
+    const targetHash = hashSessionRef(sessionRefRaw);
+    matchedGrant = consentRecords.find((c) => c.action === 'grant' && c.sessionRefHash === targetHash);
+  }
+
+  const matchedHub =
+    (matchedGrant && beautyHubs.find((h) => h.id === matchedGrant?.hubId)) ||
+    beautyHubs.find((h) => h.hubCode === hubCodeInput) ||
+    beautyHubs[0];
+
+  const receiptCode = `DPDP-2026-${pad(1001 + consentRecords.length, 4)}`;
+  const recordedAt = new Date().toISOString();
+
+  const revokeEntry: InternalConsentRecord = {
+    id: `cns-${crypto.randomUUID()}`,
+    receiptCode,
+    hubId: matchedHub.id,
+    hubCode: matchedHub.hubCode,
+    hubName: matchedHub.shopName,
+    action: 'revoke',
+    originalReceiptCode: matchedGrant?.receiptCode || originalReceiptCode || undefined,
+    language,
+    role: matchedGrant?.role || 'customer',
+    purpose: matchedGrant?.purpose || 'pov_data',
+    noticeVersion: CONSENT_NOTICE_VERSION,
+    explicitConsent: false,
+    sessionRefHash: sessionRefRaw ? hashSessionRef(sessionRefRaw) : undefined,
+    recordedAt,
+  };
+
+  consentRecords.unshift(revokeEntry);
+  return {
+    ok: true,
+    data: {
+      receiptCode: revokeEntry.receiptCode,
+      originalReceiptCode: revokeEntry.originalReceiptCode,
+      action: 'revoke',
+      recordedAt: revokeEntry.recordedAt,
+      hubCode: revokeEntry.hubCode,
+      noticeVersion: revokeEntry.noticeVersion,
     },
   };
 }
@@ -541,6 +718,7 @@ export function getAdminOverview(): AiHubSummaryKpis {
   const pipelineHubsCount = beautyHubs.filter((h) => h.stage === 'pipeline').length;
   const pilotActiveHubsCount = beautyHubs.filter((h) => h.stage === 'pilot_active').length;
   const pausedHubsCount = beautyHubs.filter((h) => h.stage === 'paused').length;
+  const activeVendorInquiriesCount = vendorInquiries.filter((i) => i.status !== 'closed').length;
 
   let totalRecordedHours = 0;
   let approvedBillableHours = 0;
@@ -552,7 +730,7 @@ export function getAdminOverview(): AiHubSummaryKpis {
     if (b.status === 'approved' || b.status === 'paid') {
       approvedBillableHours += b.approvedHours;
       totalWorkerPayoutInr += b.workerPayoutInr;
-      netVendorMarginInr += b.grossMarginInr;
+      netVendorMarginInr += b.netMarginInr;
     }
   }
 
@@ -561,13 +739,13 @@ export function getAdminOverview(): AiHubSummaryKpis {
     pipelineHubsCount,
     pilotActiveHubsCount,
     pausedHubsCount,
+    activeVendorInquiriesCount,
     totalRecordedHours: round2(totalRecordedHours),
     approvedBillableHours: round2(approvedBillableHours),
     totalWorkerPayoutInr: round2(totalWorkerPayoutInr),
     netVendorMarginInr: round2(netVendorMarginInr),
-    totalConsentGrants: consentLogs.filter((c) => c.action === 'grant').length,
-    totalConsentRevocations: consentLogs.filter((c) => c.action === 'revoke').length,
-    openPilotInquiries: pilotInquiries.filter((i) => i.status !== 'closed').length,
+    totalConsentGrants: consentRecords.filter((c) => c.action === 'grant').length,
+    totalConsentRevocations: consentRecords.filter((c) => c.action === 'revoke').length,
   };
 }
 
@@ -575,8 +753,8 @@ export function getAdminHubs(filters?: {
   stage?: string;
   locality?: string;
   tradeType?: string;
-  search?: string;
   cameraReady?: string;
+  search?: string;
 }): BeautyHub[] {
   return beautyHubs.filter((h) => {
     if (filters?.stage && filters.stage !== 'all' && h.stage !== filters.stage) return false;
@@ -597,6 +775,94 @@ export function getAdminHubs(filters?: {
     }
     return true;
   });
+}
+
+export function createAdminHub(
+  raw: Record<string, unknown>
+): { ok: true; data: BeautyHub } | { ok: false; status: number; error: string } {
+  const shopName = cleanText(raw.shopName, 160);
+  const ownerName = cleanText(raw.ownerName, 120);
+  const phone = cleanText(raw.phone, 24);
+  const locality = cleanText(raw.locality, 100);
+  const tradeType = cleanText(raw.tradeType, 48) as HubTradeCategory;
+  const chairCount = Number(raw.chairCount);
+  const dailyAvgFootfall = raw.dailyAvgFootfall === undefined || raw.dailyAvgFootfall === '' ? 20 : Number(raw.dailyAvgFootfall);
+  const wifiStatus = (cleanText(raw.wifiStatus, 32) || 'Yes - Good Wi-Fi') as WifiAvailability;
+  const staffInterestedCount = raw.staffInterestedCount === undefined || raw.staffInterestedCount === '' ? 2 : Number(raw.staffInterestedCount);
+  const stage = (cleanText(raw.stage, 24) || 'pipeline') as HubStage;
+  const cameraReady = raw.cameraReady === true;
+  const preferredOpportunity = (cleanText(raw.preferredOpportunity, 32) || 'both') as HubOpportunity;
+  const notes = cleanText(raw.notes, 600);
+
+  if (shopName.length < 2) return { ok: false, status: 400, error: 'Shop name is required.' };
+  if (ownerName.length < 2) return { ok: false, status: 400, error: 'Owner name is required.' };
+  if (!isValidPhone(phone)) return { ok: false, status: 400, error: 'Valid phone number is required.' };
+  if (!BHOPAL_LOCALITIES.includes(locality as (typeof BHOPAL_LOCALITIES)[number]) && locality.length < 2) {
+    return { ok: false, status: 400, error: 'Locality is required.' };
+  }
+  if (!TRADE_CATEGORIES.includes(tradeType)) return { ok: false, status: 400, error: 'Invalid trade category.' };
+  if (!Number.isInteger(chairCount) || chairCount < 1 || chairCount > 200) {
+    return { ok: false, status: 400, error: 'Chair count must be between 1 and 200.' };
+  }
+  if (!HUB_STAGES.includes(stage)) return { ok: false, status: 400, error: 'Invalid hub stage.' };
+  if (!WIFI_OPTIONS.includes(wifiStatus)) return { ok: false, status: 400, error: 'Invalid Wi-Fi status.' };
+
+  const now = new Date().toISOString();
+  const hub: BeautyHub = {
+    id: `hub-${crypto.randomUUID()}`,
+    hubCode: `BPL-${pad(beautyHubs.length + 1, 3)}`,
+    shopName,
+    ownerName,
+    phone,
+    locality,
+    city: 'Bhopal',
+    tradeType,
+    chairCount,
+    dailyAvgFootfall: Math.max(0, Math.round(dailyAvgFootfall)),
+    wifiStatus,
+    staffInterestedCount: Math.max(1, Math.round(staffInterestedCount)),
+    cameraReady,
+    preferredOpportunity: ['pov_recording', 'ai_training', 'both'].includes(preferredOpportunity)
+      ? preferredOpportunity
+      : 'both',
+    stage,
+    notes: notes || undefined,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  beautyHubs.unshift(hub);
+  return { ok: true, data: hub };
+}
+
+export function bulkImportAdminHubs(rows: unknown): BulkHubImportReport {
+  if (!Array.isArray(rows)) {
+    return { importedCount: 0, skippedCount: 0, errors: [{ row: 0, reason: 'Expected an array of hub rows.' }], hubs: [] };
+  }
+  const maxRows = Math.min(rows.length, 200);
+  const errors: Array<{ row: number; reason: string }> = [];
+  const created: BeautyHub[] = [];
+
+  for (let i = 0; i < maxRows; i++) {
+    const item = rows[i];
+    if (!item || typeof item !== 'object') {
+      errors.push({ row: i + 1, reason: 'Row is not a valid object.' });
+      continue;
+    }
+    const res = createAdminHub(item as Record<string, unknown>);
+    if (!res.ok) {
+      errors.push({ row: i + 1, reason: res.error });
+    } else {
+      created.push(res.data);
+    }
+  }
+
+  return {
+    importedCount: created.length,
+    skippedCount: errors.length,
+    errors,
+    hubs: created,
+  };
 }
 
 export function updateAdminHub(
@@ -631,20 +897,21 @@ export function getAdminBatches(): CaptureBatch[] {
   return captureBatches;
 }
 
-export function createAdminBatch(raw: Record<string, unknown>): { ok: true; data: CaptureBatch } | { ok: false; status: number; error: string } {
+export function createAdminBatch(
+  raw: Record<string, unknown>
+): { ok: true; data: CaptureBatch } | { ok: false; status: number; error: string } {
   const hubId = cleanText(raw.hubId, 80);
   const hub = beautyHubs.find((h) => h.id === hubId || h.hubCode === hubId);
   if (!hub) return { ok: false, status: 404, error: 'Selected hub was not found.' };
 
-  const clientOrganization = cleanText(raw.clientOrganization, 160);
-  if (clientOrganization.length < 2) {
-    return { ok: false, status: 400, error: 'Client organization name is required.' };
-  }
+  const vendorName = cleanText(raw.vendorName || raw.clientOrganization, 160);
+  if (vendorName.length < 2) return { ok: false, status: 400, error: 'Vendor name is required.' };
 
+  const taskType = cleanText(raw.taskType, 120) || 'POV Task Capture';
   const recordedHours = Number(raw.recordedHours);
   const approvedHours = raw.approvedHours === undefined || raw.approvedHours === '' ? 0 : Number(raw.approvedHours);
   const workerRateInr = raw.workerRateInr === undefined || raw.workerRateInr === '' ? 250 : Number(raw.workerRateInr);
-  const clientRateInr = raw.clientRateInr === undefined || raw.clientRateInr === '' ? 400 : Number(raw.clientRateInr);
+  const vendorRateInr = raw.vendorRateInr === undefined || raw.vendorRateInr === '' ? 400 : Number(raw.vendorRateInr);
   const faceBlurVerified = raw.faceBlurVerified === true;
   const status = (cleanText(raw.status, 24) || 'pending_qa') as BatchStatus;
   const qaNotes = cleanText(raw.qaNotes, 600);
@@ -656,7 +923,7 @@ export function createAdminBatch(raw: Record<string, unknown>): { ok: true; data
   if (!Number.isFinite(approvedHours) || approvedHours < 0 || approvedHours > recordedHours) {
     return { ok: false, status: 400, error: 'Approved hours must be between 0 and recorded hours.' };
   }
-  if (!Number.isFinite(workerRateInr) || workerRateInr < 0 || !Number.isFinite(clientRateInr) || clientRateInr < 0) {
+  if (!Number.isFinite(workerRateInr) || workerRateInr < 0 || !Number.isFinite(vendorRateInr) || vendorRateInr < 0) {
     return { ok: false, status: 400, error: 'Rates must be non-negative numbers.' };
   }
   if (!['pending_qa', 'approved', 'paid', 'rejected'].includes(status)) {
@@ -670,7 +937,7 @@ export function createAdminBatch(raw: Record<string, unknown>): { ok: true; data
     };
   }
 
-  const fin = computeBatchFinancials(approvedHours, workerRateInr, clientRateInr);
+  const fin = computeBatchFinancials(approvedHours, workerRateInr, vendorRateInr);
   const now = new Date().toISOString();
   const batch: CaptureBatch = {
     id: `batch-${crypto.randomUUID()}`,
@@ -678,15 +945,15 @@ export function createAdminBatch(raw: Record<string, unknown>): { ok: true; data
     hubId: hub.id,
     hubCode: hub.hubCode,
     hubName: hub.shopName,
-    clientOrganization,
-    tradeType: hub.tradeType,
+    vendorName,
+    taskType,
     recordedHours: round2(recordedHours),
     approvedHours: round2(approvedHours),
     faceBlurVerified,
     workerRateInr: round2(workerRateInr),
-    clientRateInr: round2(clientRateInr),
+    vendorRateInr: round2(vendorRateInr),
     workerPayoutInr: fin.workerPayoutInr,
-    grossMarginInr: fin.grossMarginInr,
+    netMarginInr: fin.netMarginInr,
     status,
     qaNotes: qaNotes || undefined,
     capturedOn,
@@ -709,7 +976,7 @@ export function updateAdminBatch(
   const recordedHours = raw.recordedHours !== undefined ? Number(raw.recordedHours) : current.recordedHours;
   const approvedHours = raw.approvedHours !== undefined ? Number(raw.approvedHours) : current.approvedHours;
   const workerRateInr = raw.workerRateInr !== undefined ? Number(raw.workerRateInr) : current.workerRateInr;
-  const clientRateInr = raw.clientRateInr !== undefined ? Number(raw.clientRateInr) : current.clientRateInr;
+  const vendorRateInr = raw.vendorRateInr !== undefined ? Number(raw.vendorRateInr) : current.vendorRateInr;
   const faceBlurVerified = raw.faceBlurVerified !== undefined ? raw.faceBlurVerified === true : current.faceBlurVerified;
   const status = raw.status !== undefined ? (cleanText(raw.status, 24) as BatchStatus) : current.status;
   const qaNotes = raw.qaNotes !== undefined ? cleanText(raw.qaNotes, 600) : current.qaNotes;
@@ -720,7 +987,7 @@ export function updateAdminBatch(
   if (!Number.isFinite(approvedHours) || approvedHours < 0 || approvedHours > recordedHours) {
     return { ok: false, status: 400, error: 'Approved hours cannot exceed recorded hours.' };
   }
-  if (!Number.isFinite(workerRateInr) || workerRateInr < 0 || !Number.isFinite(clientRateInr) || clientRateInr < 0) {
+  if (!Number.isFinite(workerRateInr) || workerRateInr < 0 || !Number.isFinite(vendorRateInr) || vendorRateInr < 0) {
     return { ok: false, status: 400, error: 'Rates must be non-negative numbers.' };
   }
   if (!['pending_qa', 'approved', 'paid', 'rejected'].includes(status)) {
@@ -734,16 +1001,16 @@ export function updateAdminBatch(
     };
   }
 
-  const fin = computeBatchFinancials(approvedHours, workerRateInr, clientRateInr);
+  const fin = computeBatchFinancials(approvedHours, workerRateInr, vendorRateInr);
   const updated: CaptureBatch = {
     ...current,
     recordedHours: round2(recordedHours),
     approvedHours: round2(approvedHours),
     faceBlurVerified,
     workerRateInr: round2(workerRateInr),
-    clientRateInr: round2(clientRateInr),
+    vendorRateInr: round2(vendorRateInr),
     workerPayoutInr: fin.workerPayoutInr,
-    grossMarginInr: fin.grossMarginInr,
+    netMarginInr: fin.netMarginInr,
     status,
     qaNotes,
     updatedAt: new Date().toISOString(),
@@ -753,24 +1020,97 @@ export function updateAdminBatch(
   return { ok: true, data: updated };
 }
 
-export function getAdminConsentLogs(): ConsentLog[] {
-  return consentLogs;
+export function getAdminVendorInquiries(): VendorInquiry[] {
+  return vendorInquiries;
 }
 
-export function getAdminPilotInquiries(): PilotInquiry[] {
-  return pilotInquiries;
-}
-
-export function updateAdminInquiryStatus(
+export function updateAdminVendorInquiry(
   id: string,
-  statusRaw: unknown
-): { ok: true; data: PilotInquiry } | { ok: false; status: number; error: string } {
-  const idx = pilotInquiries.findIndex((i) => i.id === id);
+  raw: Record<string, unknown>
+): { ok: true; data: VendorInquiry } | { ok: false; status: number; error: string } {
+  const idx = vendorInquiries.findIndex((i) => i.id === id);
   if (idx === -1) return { ok: false, status: 404, error: 'Inquiry not found.' };
-  const status = cleanText(statusRaw, 24) as PilotInquiryStatus;
-  if (!['new', 'reviewing', 'scheduled', 'closed'].includes(status)) {
-    return { ok: false, status: 400, error: 'Invalid inquiry status.' };
+
+  const current = vendorInquiries[idx];
+  const status = raw.status !== undefined ? (cleanText(raw.status, 24) as VendorInquiryStatus) : current.status;
+  if (!VENDOR_INQUIRY_STATUSES.includes(status)) {
+    return { ok: false, status: 400, error: 'Invalid deal pipeline status.' };
   }
-  pilotInquiries[idx] = { ...pilotInquiries[idx], status };
-  return { ok: true, data: pilotInquiries[idx] };
+
+  let assignedHubIds = current.assignedHubIds;
+  if (Array.isArray(raw.assignedHubIds)) {
+    const validIds = new Set(beautyHubs.map((h) => h.id));
+    assignedHubIds = raw.assignedHubIds
+      .filter((x): x is string => typeof x === 'string' && validIds.has(x));
+  }
+
+  let quotedRateInr = current.quotedRateInr;
+  if (raw.quotedRateInr !== undefined) {
+    if (raw.quotedRateInr === null || raw.quotedRateInr === '') {
+      quotedRateInr = undefined;
+    } else {
+      const n = Number(raw.quotedRateInr);
+      if (!Number.isFinite(n) || n < 0) {
+        return { ok: false, status: 400, error: 'Quoted rate must be a non-negative number.' };
+      }
+      quotedRateInr = round2(n);
+    }
+  }
+
+  let dealValueInr = current.dealValueInr;
+  if (raw.dealValueInr !== undefined) {
+    if (raw.dealValueInr === null || raw.dealValueInr === '') {
+      dealValueInr = undefined;
+    } else {
+      const n = Number(raw.dealValueInr);
+      if (!Number.isFinite(n) || n < 0) {
+        return { ok: false, status: 400, error: 'Deal value must be a non-negative number.' };
+      }
+      dealValueInr = round2(n);
+    }
+  }
+
+  const updated: VendorInquiry = {
+    ...current,
+    status,
+    assignedHubIds,
+    quotedRateInr,
+    dealValueInr,
+    updatedAt: new Date().toISOString(),
+  };
+
+  vendorInquiries[idx] = updated;
+  return { ok: true, data: updated };
+}
+
+export function getAdminConsentLogs(): ConsentLog[] {
+  const revokedReceiptCodes = new Set(
+    consentRecords
+      .filter((r) => r.action === 'revoke' && r.originalReceiptCode)
+      .map((r) => r.originalReceiptCode as string)
+  );
+
+  return consentRecords.map((r) => ({
+    id: r.id,
+    receiptCode: r.receiptCode,
+    hubId: r.hubId,
+    hubCode: r.hubCode,
+    hubName: r.hubName,
+    action: r.action,
+    originalReceiptCode: r.originalReceiptCode,
+    language: r.language,
+    role: r.role,
+    purpose: r.purpose,
+    noticeVersion: r.noticeVersion,
+    explicitConsent: r.explicitConsent,
+    fullName: r.fullName,
+    hasSessionRef: Boolean(r.sessionRefHash),
+    recordedAt: r.recordedAt,
+    effectiveStatus:
+      r.action === 'revoke'
+        ? 'revocation_entry'
+        : revokedReceiptCodes.has(r.receiptCode)
+        ? 'revoked'
+        : 'active',
+  }));
 }

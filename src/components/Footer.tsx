@@ -208,7 +208,7 @@ export const Footer: React.FC = () => {
                 '&:hover': { color: '#D4A373' },
               }}
             >
-              AI Hub &amp; B2B Network
+              AI Hub &amp; Vendor Network
             </Typography>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: '#777', fontSize: '0.75rem' }}>
               <LockOutlinedIcon sx={{ fontSize: 14, color: '#D4A373' }} />

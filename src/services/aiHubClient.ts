@@ -1,19 +1,22 @@
 import {
-  PublicBeautyHubOption,
+  PublicHubPreview,
   BeautyHub,
-  ConsentLog,
+  VendorInquiry,
   CaptureBatch,
-  PilotInquiry,
+  ConsentLog,
   AiHubSummaryKpis,
+  BulkHubImportReport,
   HubStage,
-  HubTradeType,
+  HubTradeCategory,
+  WifiAvailability,
   HubOpportunity,
   ConsentLanguage,
   ConsentRole,
   ConsentPurpose,
   BatchStatus,
-  PilotProjectType,
-  PilotInquiryStatus,
+  VendorInquiryType,
+  VendorTargetTrade,
+  VendorInquiryStatus,
 } from '../types/aiHub';
 
 async function parseResponse<T>(res: Response): Promise<T> {
@@ -35,21 +38,23 @@ export async function fetchPublicNetworkStats(): Promise<{
   return parseResponse(res);
 }
 
-export async function fetchPublicHubOptions(): Promise<PublicBeautyHubOption[]> {
+export async function fetchPublicHubPreviews(): Promise<PublicHubPreview[]> {
   const res = await fetch('/api/ai-hub/hubs-public');
   return parseResponse(res);
 }
 
-export async function postPilotIntake(body: {
-  organizationName: string;
-  contactEmail: string;
-  contactPhone?: string;
-  projectType: PilotProjectType;
-  requiredScope: string;
-  targetTrade: HubTradeType;
-  notes?: string;
+export async function postVendorInquiry(body: {
+  companyName: string;
+  contactPerson: string;
+  workEmail: string;
+  phoneWhatsapp?: string;
+  inquiryType: VendorInquiryType;
+  targetTrade: VendorTargetTrade;
+  targetVolume: string;
+  expectedTimeline?: string;
+  projectNotes?: string;
 }): Promise<{ referenceCode: string; createdAt: string }> {
-  const res = await fetch('/api/ai-hub/intake', {
+  const res = await fetch('/api/ai-hub/vendor-inquiry', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -62,11 +67,13 @@ export async function postJoinNetwork(body: {
   ownerName: string;
   phone: string;
   locality: string;
-  tradeType: HubTradeType;
+  tradeType: HubTradeCategory;
   chairCount: number;
-  smartphoneWifiAvailable: boolean;
+  dailyAvgFootfall: number;
+  wifiStatus: WifiAvailability;
+  staffInterestedCount: number;
   preferredOpportunity: HubOpportunity;
-}): Promise<{ hubCode: string; shopName: string; stage: HubStage }> {
+}): Promise<{ hubCode: string; locality: string; stage: HubStage }> {
   const res = await fetch('/api/ai-hub/join', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -75,25 +82,45 @@ export async function postJoinNetwork(body: {
   return parseResponse(res);
 }
 
-export async function postConsentReceipt(body: {
+export async function postConsentGrant(body: {
   hubCode: string;
-  action: 'grant' | 'revoke';
   language: ConsentLanguage;
   role: ConsentRole;
   purpose: ConsentPurpose;
   noticeVersion: string;
   explicitConsent: boolean;
-  originalReceiptCode?: string;
-  participantLabel?: string;
+  fullName?: string;
+  sessionRef?: string;
 }): Promise<{
   receiptCode: string;
-  action: 'grant' | 'revoke';
+  action: 'grant';
   recordedAt: string;
   hubCode: string;
-  hubName: string;
+  locality: string;
   noticeVersion: string;
 }> {
   const res = await fetch('/api/ai-hub/consent', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return parseResponse(res);
+}
+
+export async function postConsentRevoke(body: {
+  originalReceiptCode?: string;
+  sessionRef?: string;
+  hubCode?: string;
+  language: ConsentLanguage;
+}): Promise<{
+  receiptCode: string;
+  originalReceiptCode?: string;
+  action: 'revoke';
+  recordedAt: string;
+  hubCode: string;
+  noticeVersion: string;
+}> {
+  const res = await fetch('/api/ai-hub/consent/revoke', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -146,18 +173,47 @@ export async function fetchAdminOverview(token: string): Promise<AiHubSummaryKpi
   return parseResponse(res);
 }
 
-export async function fetchAdminHubs(
-  token: string,
-  params?: { stage?: string; locality?: string; tradeType?: string; cameraReady?: string; search?: string }
-): Promise<BeautyHub[]> {
-  const qs = new URLSearchParams();
-  if (params?.stage) qs.set('stage', params.stage);
-  if (params?.locality) qs.set('locality', params.locality);
-  if (params?.tradeType) qs.set('tradeType', params.tradeType);
-  if (params?.cameraReady) qs.set('cameraReady', params.cameraReady);
-  if (params?.search) qs.set('search', params.search);
-  const res = await fetch(`/api/admin/ai-hub/hubs?${qs.toString()}`, {
+export async function fetchAdminHubs(token: string): Promise<BeautyHub[]> {
+  const res = await fetch('/api/admin/ai-hub/hubs', {
     headers: authHeaders(token),
+  });
+  return parseResponse(res);
+}
+
+export async function createAdminHub(
+  token: string,
+  body: {
+    shopName: string;
+    ownerName: string;
+    phone: string;
+    locality: string;
+    tradeType: HubTradeCategory;
+    chairCount: number;
+    dailyAvgFootfall: number;
+    wifiStatus: WifiAvailability;
+    staffInterestedCount: number;
+    cameraReady: boolean;
+    preferredOpportunity: HubOpportunity;
+    stage: HubStage;
+    notes?: string;
+  }
+): Promise<BeautyHub> {
+  const res = await fetch('/api/admin/ai-hub/hubs', {
+    method: 'POST',
+    headers: authHeaders(token),
+    body: JSON.stringify(body),
+  });
+  return parseResponse(res);
+}
+
+export async function bulkImportHubs(
+  token: string,
+  rows: Array<Record<string, unknown>>
+): Promise<BulkHubImportReport> {
+  const res = await fetch('/api/admin/ai-hub/hubs/bulk-import', {
+    method: 'POST',
+    headers: authHeaders(token),
+    body: JSON.stringify({ rows }),
   });
   return parseResponse(res);
 }
@@ -186,12 +242,13 @@ export async function createAdminBatch(
   token: string,
   body: {
     hubId: string;
-    clientOrganization: string;
+    vendorName: string;
+    taskType: string;
     recordedHours: number;
     approvedHours: number;
     faceBlurVerified: boolean;
     workerRateInr: number;
-    clientRateInr: number;
+    vendorRateInr: number;
     status: BatchStatus;
     qaNotes?: string;
     capturedOn: string;
@@ -213,7 +270,7 @@ export async function patchAdminBatch(
     approvedHours: number;
     faceBlurVerified: boolean;
     workerRateInr: number;
-    clientRateInr: number;
+    vendorRateInr: number;
     status: BatchStatus;
     qaNotes: string;
   }>
@@ -226,29 +283,34 @@ export async function patchAdminBatch(
   return parseResponse(res);
 }
 
-export async function fetchAdminConsents(token: string): Promise<ConsentLog[]> {
-  const res = await fetch('/api/admin/ai-hub/consents', {
-    headers: authHeaders(token),
-  });
-  return parseResponse(res);
-}
-
-export async function fetchAdminInquiries(token: string): Promise<PilotInquiry[]> {
+export async function fetchAdminInquiries(token: string): Promise<VendorInquiry[]> {
   const res = await fetch('/api/admin/ai-hub/inquiries', {
     headers: authHeaders(token),
   });
   return parseResponse(res);
 }
 
-export async function patchAdminInquiryStatus(
+export async function patchAdminInquiry(
   token: string,
   id: string,
-  status: PilotInquiryStatus
-): Promise<PilotInquiry> {
+  updates: Partial<{
+    status: VendorInquiryStatus;
+    assignedHubIds: string[];
+    quotedRateInr: number | null;
+    dealValueInr: number | null;
+  }>
+): Promise<VendorInquiry> {
   const res = await fetch(`/api/admin/ai-hub/inquiries/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     headers: authHeaders(token),
-    body: JSON.stringify({ status }),
+    body: JSON.stringify(updates),
+  });
+  return parseResponse(res);
+}
+
+export async function fetchAdminConsents(token: string): Promise<ConsentLog[]> {
+  const res = await fetch('/api/admin/ai-hub/consents', {
+    headers: authHeaders(token),
   });
   return parseResponse(res);
 }
