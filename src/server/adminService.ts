@@ -97,10 +97,78 @@ export function updateServerProduct(id: string, updates: Partial<Product>, actor
   const index = serverProducts.findIndex((p) => p.id === id);
   if (index === -1) return null;
 
-  serverProducts[index] = { ...serverProducts[index], ...updates };
+  const current = serverProducts[index];
+  const nextPrice = updates.price ?? updates.priceInr ?? current.price;
+  const nextMrp = updates.mrp ?? updates.mrpInr ?? current.mrp;
+  const safePrice = Number.isFinite(Number(nextPrice)) && Number(nextPrice) > 0 ? Math.round(Number(nextPrice)) : current.price;
+  const safeMrp = Number.isFinite(Number(nextMrp)) && Number(nextMrp) >= safePrice ? Math.round(Number(nextMrp)) : Math.max(safePrice, current.mrp);
+  const nextStock =
+    updates.stockCount !== undefined && Number.isFinite(Number(updates.stockCount))
+      ? Math.max(0, Math.floor(Number(updates.stockCount)))
+      : current.stockCount;
 
-  logAuditAction(actor, 'superadmin', 'PRODUCT_UPDATE', 'Product', id, `Updated attributes on "${serverProducts[index].name}"`);
+  serverProducts[index] = {
+    ...current,
+    ...updates,
+    price: safePrice,
+    priceInr: safePrice,
+    mrp: safeMrp,
+    mrpInr: safeMrp,
+    compareAtPrice: safeMrp > safePrice ? safeMrp : undefined,
+    discountPercent: safeMrp > safePrice ? Math.round(((safeMrp - safePrice) / safeMrp) * 100) : 0,
+    stockCount: nextStock,
+    inStock: updates.inStock ?? nextStock > 0,
+  };
+
+  logAuditAction(actor, 'superadmin', 'PRODUCT_UPDATE', 'Product', id, `Updated attributes on "${serverProducts[index].name}" (₹${safePrice} / MRP ₹${safeMrp}, stock ${nextStock})`);
   return serverProducts[index];
+}
+
+export interface BulkProductUpdateRow {
+  sku: string;
+  priceInr?: number;
+  mrpInr?: number;
+  stockCount?: number;
+  needsReview?: boolean;
+}
+
+export function bulkUpdateServerProducts(
+  rows: BulkProductUpdateRow[],
+  actor = 'admin'
+): { updatedCount: number; skippedSkus: string[]; products: Product[] } {
+  const updatedProducts: Product[] = [];
+  const skippedSkus: string[] = [];
+
+  for (const row of rows) {
+    const sku = String(row.sku || '').trim().toUpperCase();
+    if (!sku) continue;
+    const target = serverProducts.find((p) => p.sku.toUpperCase() === sku);
+    if (!target) {
+      skippedSkus.push(sku);
+      continue;
+    }
+    const patch: Partial<Product> = {};
+    if (row.priceInr !== undefined && Number.isFinite(Number(row.priceInr)) && Number(row.priceInr) > 0) {
+      patch.price = Math.round(Number(row.priceInr));
+      patch.priceInr = Math.round(Number(row.priceInr));
+    }
+    if (row.mrpInr !== undefined && Number.isFinite(Number(row.mrpInr)) && Number(row.mrpInr) > 0) {
+      patch.mrp = Math.round(Number(row.mrpInr));
+      patch.mrpInr = Math.round(Number(row.mrpInr));
+    }
+    if (row.stockCount !== undefined && Number.isFinite(Number(row.stockCount)) && Number(row.stockCount) >= 0) {
+      patch.stockCount = Math.floor(Number(row.stockCount));
+      patch.inStock = Math.floor(Number(row.stockCount)) > 0;
+    }
+    if (typeof row.needsReview === 'boolean') {
+      patch.needsReview = row.needsReview;
+    }
+    const updated = updateServerProduct(target.id, patch, actor);
+    if (updated) updatedProducts.push(updated);
+  }
+
+  logAuditAction(actor, 'catalog_manager', 'PRODUCT_BULK_UPDATE', 'BulkImport', `csv-${Date.now()}`, `Applied CSV updates to ${updatedProducts.length} SKU(s).`);
+  return { updatedCount: updatedProducts.length, skippedSkus, products: updatedProducts };
 }
 
 export function deleteServerProduct(id: string, actor = 'admin'): boolean {

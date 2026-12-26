@@ -1,5 +1,6 @@
 import { Department, Product, ProductShade, PincodeInfo, Article, UserReview, Order, ProductQuestion } from '../types';
 import { getSubcategoryImages, HERO_ASSETS } from './visualAssets';
+import { LILIUM_PRODUCTS } from './liliumCatalogData';
 
 // =================================================================
 // 1. PINCODE DATABASE (BENGALURU & BHOPAL FOCUS + MAJOR INDIAN CITIES)
@@ -1244,9 +1245,10 @@ const generateProceduralCatalog = (): Product[] => {
   return generated;
 };
 
-// Merged master catalog (320+ products)
+// Merged master catalog (including authorized 40-page Lilium Collection)
 export const MASTER_PRODUCTS_CATALOG: Product[] = [
   ...FLAGSHIP_PRODUCTS,
+  ...LILIUM_PRODUCTS,
   ...generateProceduralCatalog(),
 ];
 

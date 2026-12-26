@@ -37,15 +37,23 @@ import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 import HistoryEduIcon from '@mui/icons-material/HistoryEdu';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import EditIcon from '@mui/icons-material/Edit';
+import CheckIcon from '@mui/icons-material/Check';
+import CloseIcon from '@mui/icons-material/Close';
+import DownloadIcon from '@mui/icons-material/Download';
+import UploadFileIcon from '@mui/icons-material/UploadFile';
 import { useStore } from '../context/StoreContext';
 import { formatCurrency } from '../utils/format';
 import { Product, Department, Order } from '../types';
 import { fetchHubAuthStatus, loginHubAdmin, setupHubAdminKey } from '../services/aiHubClient';
+import { BpcAdminPanel } from '../components/admin/BpcAdminPanel';
+import SpaOutlinedIcon from '@mui/icons-material/SpaOutlined';
 
 export const AdminDashboardPage: React.FC = () => {
   const {
     products,
     addProduct,
+    updateProduct,
     deleteProduct,
     orders,
     updateOrderStatus,
@@ -118,21 +126,251 @@ export const AdminDashboardPage: React.FC = () => {
   const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
   const [ticketReplyNote, setTicketReplyNote] = useState('');
 
-  // Search in Products
+  // Search & filters in Products
   const [productSearch, setProductSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All');
+  const [brandFilter, setBrandFilter] = useState('All');
+  const [reviewFilter, setReviewFilter] = useState<'All' | 'needsReview' | 'verified'>('All');
+  const [editingRowId, setEditingRowId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState<{ priceInr: string; mrpInr: string; stockCount: string; needsReview: boolean }>({
+    priceInr: '',
+    mrpInr: '',
+    stockCount: '',
+    needsReview: false,
+  });
+  const [catalogNotice, setCatalogNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const csvFileInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  const uniqueBrands = useMemo(() => {
+    const brands = Array.from(new Set(products.map((p) => p.brand))).sort();
+    return brands;
+  }, [products]);
+
+  const needsReviewCount = useMemo(
+    () => products.filter((p) => Boolean(p.needsReview)).length,
+    [products]
+  );
 
   // Filtered Products
   const filteredProducts = useMemo(() => {
+    const q = productSearch.toLowerCase();
     return products.filter((p) => {
       const matchSearch =
-        p.name.toLowerCase().includes(productSearch.toLowerCase()) ||
-        p.sku.toLowerCase().includes(productSearch.toLowerCase()) ||
-        p.brand.toLowerCase().includes(productSearch.toLowerCase());
+        !q ||
+        p.name.toLowerCase().includes(q) ||
+        p.sku.toLowerCase().includes(q) ||
+        p.brand.toLowerCase().includes(q);
       const matchCat = categoryFilter === 'All' || p.department === categoryFilter;
-      return matchSearch && matchCat;
+      const matchBrand = brandFilter === 'All' || p.brand === brandFilter;
+      const matchReview =
+        reviewFilter === 'All' ||
+        (reviewFilter === 'needsReview' && Boolean(p.needsReview)) ||
+        (reviewFilter === 'verified' && !p.needsReview);
+      return matchSearch && matchCat && matchBrand && matchReview;
     });
-  }, [products, productSearch, categoryFilter]);
+  }, [products, productSearch, categoryFilter, brandFilter, reviewFilter]);
+
+  const startInlineEdit = (p: Product) => {
+    setEditingRowId(p.id);
+    setEditDraft({
+      priceInr: String(p.priceInr ?? p.price),
+      mrpInr: String(p.mrpInr ?? p.mrp),
+      stockCount: String(p.stockCount),
+      needsReview: Boolean(p.needsReview),
+    });
+  };
+
+  const saveInlineEdit = async (p: Product) => {
+    const priceVal = Math.max(1, Math.round(Number(editDraft.priceInr) || p.price));
+    const mrpVal = Math.max(priceVal, Math.round(Number(editDraft.mrpInr) || p.mrp));
+    const stockVal = Math.max(0, Math.floor(Number(editDraft.stockCount) || 0));
+    const patch: Partial<Product> = {
+      price: priceVal,
+      priceInr: priceVal,
+      mrp: mrpVal,
+      mrpInr: mrpVal,
+      stockCount: stockVal,
+      inStock: stockVal > 0,
+      needsReview: editDraft.needsReview,
+    };
+    updateProduct(p.id, patch);
+    setEditingRowId(null);
+
+    if (adminToken) {
+      try {
+        const res = await fetch(`/api/admin/products/${encodeURIComponent(p.id)}`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminToken}`,
+          },
+          body: JSON.stringify(patch),
+        });
+        if (!res.ok) {
+          setCatalogNotice({ type: 'error', text: `Saved ${p.sku} locally, but server sync returned ${res.status}.` });
+          return;
+        }
+        setCatalogNotice({ type: 'success', text: `Updated ${p.sku} (₹${priceVal} / MRP ₹${mrpVal}, stock ${stockVal}) and synced to server.` });
+      } catch {
+        setCatalogNotice({ type: 'error', text: `Saved ${p.sku} locally; server sync unreachable.` });
+      }
+    } else {
+      setCatalogNotice({ type: 'success', text: `Updated ${p.sku} locally (unlock Admin Ops to sync changes to server).` });
+    }
+  };
+
+  const handleExportCsv = () => {
+    const headers = ['sku', 'name', 'brand', 'department', 'sourcePage', 'sizeVolume', 'priceInr', 'mrpInr', 'stockCount', 'needsReview'];
+    const escapeCell = (val: unknown) => {
+      const str = String(val ?? '');
+      return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+    };
+    const lines = [
+      headers.join(','),
+      ...filteredProducts.map((p) =>
+        [
+          p.sku,
+          p.name,
+          p.brand,
+          p.department,
+          p.sourcePage ?? '',
+          p.sizeVolume ?? '',
+          p.priceInr ?? p.price,
+          p.mrpInr ?? p.mrp,
+          p.stockCount,
+          Boolean(p.needsReview),
+        ]
+          .map(escapeCell)
+          .join(',')
+      ),
+    ];
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const label = brandFilter === 'All' ? 'catalog' : brandFilter.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    a.download = `mariyam-${label}-inventory.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setCatalogNotice({ type: 'success', text: `Exported ${filteredProducts.length} row(s) to CSV.` });
+  };
+
+  const handleImportCsvFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
+      if (lines.length < 2) {
+        setCatalogNotice({ type: 'error', text: 'CSV must include a header row and at least one product row.' });
+        return;
+      }
+      const parseCsvLine = (line: string) => {
+        const out: string[] = [];
+        let cur = '';
+        let inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"' && line[i + 1] === '"') {
+            cur += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = !inQuotes;
+          } else if (ch === ',' && !inQuotes) {
+            out.push(cur.trim());
+            cur = '';
+          } else {
+            cur += ch;
+          }
+        }
+        out.push(cur.trim());
+        return out;
+      };
+      const headers = parseCsvLine(lines[0]).map((h) => h.toLowerCase());
+      const idx = (names: string[]) => headers.findIndex((h) => names.includes(h));
+      const skuIdx = idx(['sku']);
+      const priceIdx = idx(['priceinr', 'price', 'sellingprice']);
+      const mrpIdx = idx(['mrpinr', 'mrp']);
+      const stockIdx = idx(['stockcount', 'stock', 'qty', 'quantity']);
+      const reviewIdx = idx(['needsreview', 'review']);
+      if (skuIdx === -1) {
+        setCatalogNotice({ type: 'error', text: 'CSV is missing required "sku" column.' });
+        return;
+      }
+
+      const updatesForServer: { sku: string; priceInr?: number; mrpInr?: number; stockCount?: number; needsReview?: boolean }[] = [];
+      let localUpdated = 0;
+      for (let i = 1; i < lines.length; i++) {
+        const cols = parseCsvLine(lines[i]);
+        const sku = (cols[skuIdx] || '').toUpperCase();
+        if (!sku) continue;
+        const target = products.find((p) => p.sku.toUpperCase() === sku);
+        if (!target) continue;
+
+        const priceNum = priceIdx >= 0 && cols[priceIdx] !== '' ? Number(cols[priceIdx]) : undefined;
+        const mrpNum = mrpIdx >= 0 && cols[mrpIdx] !== '' ? Number(cols[mrpIdx]) : undefined;
+        const stockNum = stockIdx >= 0 && cols[stockIdx] !== '' ? Number(cols[stockIdx]) : undefined;
+        const reviewRaw = reviewIdx >= 0 ? (cols[reviewIdx] || '').toLowerCase() : '';
+        const reviewBool =
+          reviewRaw === 'true' || reviewRaw === 'yes' || reviewRaw === '1'
+            ? true
+            : reviewRaw === 'false' || reviewRaw === 'no' || reviewRaw === '0'
+            ? false
+            : undefined;
+
+        const patch: Partial<Product> = {};
+        const serverRow: { sku: string; priceInr?: number; mrpInr?: number; stockCount?: number; needsReview?: boolean } = { sku };
+        if (priceNum !== undefined && Number.isFinite(priceNum) && priceNum > 0) {
+          patch.price = Math.round(priceNum);
+          patch.priceInr = Math.round(priceNum);
+          serverRow.priceInr = Math.round(priceNum);
+        }
+        if (mrpNum !== undefined && Number.isFinite(mrpNum) && mrpNum > 0) {
+          patch.mrp = Math.round(mrpNum);
+          patch.mrpInr = Math.round(mrpNum);
+          serverRow.mrpInr = Math.round(mrpNum);
+        }
+        if (stockNum !== undefined && Number.isFinite(stockNum) && stockNum >= 0) {
+          patch.stockCount = Math.floor(stockNum);
+          patch.inStock = Math.floor(stockNum) > 0;
+          serverRow.stockCount = Math.floor(stockNum);
+        }
+        if (reviewBool !== undefined) {
+          patch.needsReview = reviewBool;
+          serverRow.needsReview = reviewBool;
+        }
+        if (Object.keys(patch).length > 0) {
+          updateProduct(target.id, patch);
+          updatesForServer.push(serverRow);
+          localUpdated++;
+        }
+      }
+
+      if (localUpdated === 0) {
+        setCatalogNotice({ type: 'error', text: 'No matching SKUs with valid numeric updates found in CSV.' });
+        return;
+      }
+
+      if (adminToken) {
+        const res = await fetch('/api/admin/products/bulk-update', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminToken}`,
+          },
+          body: JSON.stringify({ rows: updatesForServer }),
+        });
+        if (res.ok) {
+          setCatalogNotice({ type: 'success', text: `Applied CSV corrections to ${localUpdated} SKU(s) and synced to server.` });
+          return;
+        }
+      }
+      setCatalogNotice({ type: 'success', text: `Applied CSV corrections to ${localUpdated} SKU(s) locally.` });
+    } catch {
+      setCatalogNotice({ type: 'error', text: 'Failed to parse CSV file.' });
+    }
+  };
 
   // Handle Add Product Submit
   const handleCreateProduct = (e: React.FormEvent) => {
@@ -373,6 +611,7 @@ export const AdminDashboardPage: React.FC = () => {
             <Tab icon={<SupportAgentIcon />} iconPosition="start" label={`Support Tickets (${tickets.length})`} />
             <Tab icon={<CloudUploadIcon />} iconPosition="start" label="Bulk Import" />
             <Tab icon={<HistoryEduIcon />} iconPosition="start" label="Audit Trail" />
+            <Tab icon={<SpaOutlinedIcon />} iconPosition="start" label="Beauty & Personal Care (50)" />
           </Tabs>
         </Paper>
 
@@ -514,25 +753,48 @@ export const AdminDashboardPage: React.FC = () => {
         {/* TAB 1: PRODUCTS */}
         {activeTab === 1 && (
           <Paper sx={{ p: 3, borderRadius: 3, bgcolor: '#ffffff' }}>
+            {catalogNotice && (
+              <Alert
+                severity={catalogNotice.type}
+                onClose={() => setCatalogNotice(null)}
+                sx={{ mb: 2.5 }}
+              >
+                {catalogNotice.text}
+              </Alert>
+            )}
+
             <Box
               sx={{
                 display: 'flex',
-                flexDirection: { xs: 'column', sm: 'row' },
+                flexDirection: { xs: 'column', lg: 'row' },
                 justifyContent: 'space-between',
-                alignItems: { xs: 'flex-start', sm: 'center' },
-                mb: 3,
+                alignItems: { xs: 'stretch', lg: 'center' },
+                mb: 2.5,
                 gap: 2,
               }}
             >
-              <Box sx={{ display: 'flex', gap: 2, flex: 1, maxWidth: 500 }}>
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, flex: 1 }}>
                 <TextField
                   size="small"
                   placeholder="Search SKU, product title, or brand..."
                   value={productSearch}
                   onChange={(e) => setProductSearch(e.target.value)}
-                  fullWidth
+                  sx={{ minWidth: 220, flex: 1 }}
                 />
-                <FormControl size="small" sx={{ minWidth: 140 }}>
+                <FormControl size="small" sx={{ minWidth: 150 }}>
+                  <InputLabel>Brand</InputLabel>
+                  <Select
+                    value={brandFilter}
+                    label="Brand"
+                    onChange={(e) => setBrandFilter(e.target.value)}
+                  >
+                    <MenuItem value="All">All Brands</MenuItem>
+                    {uniqueBrands.map((b) => (
+                      <MenuItem key={b} value={b}>{b}</MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+                <FormControl size="small" sx={{ minWidth: 150 }}>
                   <InputLabel>Category</InputLabel>
                   <Select
                     value={categoryFilter}
@@ -544,76 +806,218 @@ export const AdminDashboardPage: React.FC = () => {
                     <MenuItem value="Skincare">Skincare</MenuItem>
                     <MenuItem value="Haircare">Haircare</MenuItem>
                     <MenuItem value="Fragrance">Fragrance</MenuItem>
+                    <MenuItem value="Bath & Body">Bath &amp; Body</MenuItem>
+                    <MenuItem value="Men's Grooming">Men&apos;s Grooming</MenuItem>
+                  </Select>
+                </FormControl>
+                <FormControl size="small" sx={{ minWidth: 170 }}>
+                  <InputLabel>Price Review</InputLabel>
+                  <Select
+                    value={reviewFilter}
+                    label="Price Review"
+                    onChange={(e) => setReviewFilter(e.target.value as 'All' | 'needsReview' | 'verified')}
+                  >
+                    <MenuItem value="All">All Statuses</MenuItem>
+                    <MenuItem value="needsReview">{`Needs Review (${needsReviewCount})`}</MenuItem>
+                    <MenuItem value="verified">Verified</MenuItem>
                   </Select>
                 </FormControl>
               </Box>
 
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                <input
+                  ref={csvFileInputRef}
+                  type="file"
+                  accept=".csv,text/csv"
+                  hidden
+                  onChange={handleImportCsvFile}
+                />
+                <Button
+                  variant="outlined"
+                  size="small"
+                  startIcon={<DownloadIcon />}
+                  onClick={handleExportCsv}
+                  sx={{ fontWeight: 700, borderRadius: 2 }}
+                >
+                  Export CSV
+                </Button>
+                <Button
+                  variant="outlined"
+                  size="small"
+                  startIcon={<UploadFileIcon />}
+                  onClick={() => csvFileInputRef.current?.click()}
+                  sx={{ fontWeight: 700, borderRadius: 2 }}
+                >
+                  Import CSV
+                </Button>
+                <Button
+                  variant="contained"
+                  size="small"
+                  startIcon={<AddIcon />}
+                  onClick={() => setIsAddModalOpen(true)}
+                  sx={{ fontWeight: 700, borderRadius: 2 }}
+                >
+                  Add Product
+                </Button>
+              </Box>
+            </Box>
+
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>
+              <Typography variant="caption" sx={{ color: '#666', fontWeight: 600 }}>
+                Showing {filteredProducts.length} of {products.length} products
+                {brandFilter === 'Lilium' ? ' · Authorized Lilium Catalogue Inventory' : ''}
+              </Typography>
               <Button
-                variant="contained"
-                startIcon={<AddIcon />}
-                onClick={() => setIsAddModalOpen(true)}
-                sx={{ fontWeight: 700, borderRadius: 2 }}
+                size="small"
+                variant="text"
+                onClick={() => {
+                  setBrandFilter(brandFilter === 'Lilium' ? 'All' : 'Lilium');
+                  setReviewFilter(brandFilter === 'Lilium' ? 'All' : 'needsReview');
+                }}
+                sx={{ fontSize: '0.75rem', fontWeight: 700, color: '#8C4852' }}
               >
-                Add Product
+                {brandFilter === 'Lilium' ? 'Show All Brands' : 'Filter Lilium Needs Review'}
               </Button>
             </Box>
 
-            <TableContainer>
-              <Table size="small">
-                <TableHead sx={{ bgcolor: '#FAF8F5' }}>
+            <TableContainer sx={{ maxHeight: 620 }}>
+              <Table size="small" stickyHeader>
+                <TableHead>
                   <TableRow>
-                    <TableCell sx={{ fontWeight: 700 }}>SKU</TableCell>
-                    <TableCell sx={{ fontWeight: 700 }}>Product Name</TableCell>
-                    <TableCell sx={{ fontWeight: 700 }}>Category</TableCell>
-                    <TableCell sx={{ fontWeight: 700 }}>Price</TableCell>
-                    <TableCell sx={{ fontWeight: 700 }}>MRP</TableCell>
-                    <TableCell sx={{ fontWeight: 700 }}>Total Stock</TableCell>
-                    <TableCell sx={{ fontWeight: 700 }}>Status</TableCell>
-                    <TableCell sx={{ fontWeight: 700 }} align="right">
+                    <TableCell sx={{ fontWeight: 700, bgcolor: '#FAF8F5' }}>SKU</TableCell>
+                    <TableCell sx={{ fontWeight: 700, bgcolor: '#FAF8F5' }}>Product Name</TableCell>
+                    <TableCell sx={{ fontWeight: 700, bgcolor: '#FAF8F5' }}>Category</TableCell>
+                    <TableCell sx={{ fontWeight: 700, bgcolor: '#FAF8F5' }}>Price (₹)</TableCell>
+                    <TableCell sx={{ fontWeight: 700, bgcolor: '#FAF8F5' }}>MRP (₹)</TableCell>
+                    <TableCell sx={{ fontWeight: 700, bgcolor: '#FAF8F5' }}>Stock</TableCell>
+                    <TableCell sx={{ fontWeight: 700, bgcolor: '#FAF8F5' }}>Review</TableCell>
+                    <TableCell sx={{ fontWeight: 700, bgcolor: '#FAF8F5' }} align="right">
                       Actions
                     </TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {filteredProducts.map((p) => (
-                    <TableRow key={p.id} hover>
-                      <TableCell sx={{ fontWeight: 600, color: '#8C4852' }}>{p.sku}</TableCell>
-                      <TableCell>
-                        <Typography variant="body2" sx={{ fontWeight: 700, color: '#1a1a1a' }}>
-                          {p.name}
-                        </Typography>
-                        <Typography variant="caption" sx={{ color: '#888' }}>
-                          {p.brand} · {p.subcategory}
-                        </Typography>
-                      </TableCell>
-                      <TableCell>{p.department}</TableCell>
-                      <TableCell sx={{ fontWeight: 700 }}>{formatCurrency(p.price)}</TableCell>
-                      <TableCell sx={{ color: '#888' }}>{formatCurrency(p.mrp)}</TableCell>
-                      <TableCell>
-                        <Chip
-                          label={`${p.stockCount} units`}
-                          size="small"
-                          color={p.stockCount > 20 ? 'default' : 'warning'}
-                          sx={{ fontWeight: 600 }}
-                        />
-                      </TableCell>
-                      <TableCell>
-                        <Chip
-                          label={p.status}
-                          size="small"
-                          color={p.status === 'Active' ? 'success' : 'default'}
-                          sx={{ fontSize: '0.7rem' }}
-                        />
-                      </TableCell>
-                      <TableCell align="right">
-                        <Tooltip title="Delete Product">
-                          <IconButton size="small" onClick={() => deleteProduct(p.id)} color="error">
-                            <DeleteOutlineIcon fontSize="small" />
-                          </IconButton>
-                        </Tooltip>
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                  {filteredProducts.map((p) => {
+                    const isEditing = editingRowId === p.id;
+                    return (
+                      <TableRow key={p.id} hover>
+                        <TableCell sx={{ fontWeight: 600, color: '#8C4852', whiteSpace: 'nowrap' }}>
+                          {p.sku}
+                          {p.sourcePage && (
+                            <Typography variant="caption" sx={{ display: 'block', color: '#777' }}>
+                              p.{p.sourcePage}
+                            </Typography>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <Typography variant="body2" sx={{ fontWeight: 700, color: '#1a1a1a' }}>
+                            {p.name}
+                          </Typography>
+                          <Typography variant="caption" sx={{ color: '#888' }}>
+                            {p.brand} · {p.subcategory}
+                            {p.sizeVolume ? ` · ${p.sizeVolume}` : ''}
+                          </Typography>
+                        </TableCell>
+                        <TableCell>{p.department}</TableCell>
+                        <TableCell sx={{ fontWeight: 700 }}>
+                          {isEditing ? (
+                            <TextField
+                              size="small"
+                              type="number"
+                              value={editDraft.priceInr}
+                              onChange={(e) => setEditDraft({ ...editDraft, priceInr: e.target.value })}
+                              sx={{ width: 92 }}
+                              inputProps={{ min: 1 }}
+                            />
+                          ) : (
+                            formatCurrency(p.priceInr ?? p.price)
+                          )}
+                        </TableCell>
+                        <TableCell sx={{ color: '#888' }}>
+                          {isEditing ? (
+                            <TextField
+                              size="small"
+                              type="number"
+                              value={editDraft.mrpInr}
+                              onChange={(e) => setEditDraft({ ...editDraft, mrpInr: e.target.value })}
+                              sx={{ width: 92 }}
+                              inputProps={{ min: 1 }}
+                            />
+                          ) : (
+                            formatCurrency(p.mrpInr ?? p.mrp)
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          {isEditing ? (
+                            <TextField
+                              size="small"
+                              type="number"
+                              value={editDraft.stockCount}
+                              onChange={(e) => setEditDraft({ ...editDraft, stockCount: e.target.value })}
+                              sx={{ width: 78 }}
+                              inputProps={{ min: 0 }}
+                            />
+                          ) : (
+                            <Chip
+                              label={`${p.stockCount} units`}
+                              size="small"
+                              color={p.stockCount > 20 ? 'default' : 'warning'}
+                              sx={{ fontWeight: 600 }}
+                            />
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          {isEditing ? (
+                            <Chip
+                              label={editDraft.needsReview ? 'Needs Review' : 'Verified'}
+                              size="small"
+                              color={editDraft.needsReview ? 'warning' : 'success'}
+                              onClick={() =>
+                                setEditDraft({ ...editDraft, needsReview: !editDraft.needsReview })
+                              }
+                              sx={{ fontSize: '0.7rem', cursor: 'pointer' }}
+                            />
+                          ) : (
+                            <Chip
+                              label={p.needsReview ? 'Needs Review' : 'Verified'}
+                              size="small"
+                              color={p.needsReview ? 'warning' : 'success'}
+                              sx={{ fontSize: '0.7rem' }}
+                            />
+                          )}
+                        </TableCell>
+                        <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                          {isEditing ? (
+                            <>
+                              <Tooltip title="Save">
+                                <IconButton size="small" color="success" onClick={() => saveInlineEdit(p)}>
+                                  <CheckIcon fontSize="small" />
+                                </IconButton>
+                              </Tooltip>
+                              <Tooltip title="Cancel">
+                                <IconButton size="small" onClick={() => setEditingRowId(null)}>
+                                  <CloseIcon fontSize="small" />
+                                </IconButton>
+                              </Tooltip>
+                            </>
+                          ) : (
+                            <>
+                              <Tooltip title="Edit Price / MRP / Stock / Review">
+                                <IconButton size="small" onClick={() => startInlineEdit(p)}>
+                                  <EditIcon fontSize="small" />
+                                </IconButton>
+                              </Tooltip>
+                              <Tooltip title="Delete Product">
+                                <IconButton size="small" onClick={() => deleteProduct(p.id)} color="error">
+                                  <DeleteOutlineIcon fontSize="small" />
+                                </IconButton>
+                              </Tooltip>
+                            </>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
             </TableContainer>
@@ -1029,6 +1433,8 @@ export const AdminDashboardPage: React.FC = () => {
             </TableContainer>
           </Paper>
         )}
+
+        {activeTab === 7 && <BpcAdminPanel adminToken={adminToken} />}
 
         {/* ADD PRODUCT DIALOG */}
         <Dialog open={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} maxWidth="md" fullWidth>

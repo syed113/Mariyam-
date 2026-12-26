@@ -153,10 +153,15 @@ export const CartDrawer: React.FC = () => {
                   component="img"
                   src={item.image}
                   alt={item.name}
+                  onError={(e: React.SyntheticEvent<HTMLImageElement>) => {
+                    e.currentTarget.onerror = null;
+                    e.currentTarget.src = 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=400&q=80';
+                  }}
                   sx={{
                     width: 76,
                     height: 76,
-                    objectFit: 'cover',
+                    objectFit: 'contain',
+                    bgcolor: '#FAF8F5',
                     borderRadius: 1.5,
                     border: '1px solid #eee',
                   }}
@@ -173,7 +178,37 @@ export const CartDrawer: React.FC = () => {
                     </Box>
                     <Typography variant="caption" sx={{ color: '#8C4852', fontWeight: 600, display: 'block' }}>
                       {item.brand}
+                      {item.sizeVolume ? ` · ${item.sizeVolume}` : ''}
                     </Typography>
+                    {(item.brand === 'Lilium' || item.authorizedSeller) && (
+                      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.6, mt: 0.2 }}>
+                        <Typography variant="caption" sx={{ color: '#555555', fontSize: '0.68rem', fontWeight: 600 }}>
+                          Authorized Seller &bull; Authentic Inventory
+                        </Typography>
+                        {item.sourcePage && (
+                          <Typography
+                            component="button"
+                            type="button"
+                            onClick={() => {
+                              setIsCartOpen(false);
+                              navigate(`/lilium/catalog?page=${item.sourcePage}`);
+                            }}
+                            sx={{
+                              border: 'none',
+                              background: 'none',
+                              p: 0,
+                              cursor: 'pointer',
+                              fontSize: '0.68rem',
+                              fontWeight: 700,
+                              color: '#8C4852',
+                              textDecoration: 'underline',
+                            }}
+                          >
+                            Catalogue p.{item.sourcePage}
+                          </Typography>
+                        )}
+                      </Box>
+                    )}
                     {item.selectedShade && (
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8, mt: 0.4 }}>
                         <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: item.selectedShade.hexCode, border: '1px solid #ccc' }} />

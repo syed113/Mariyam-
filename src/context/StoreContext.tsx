@@ -146,10 +146,44 @@ interface StoreContextType {
 const StoreContext = createContext<StoreContextType | undefined>(undefined);
 
 export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  // Load products
+  // Load products (migrate stale Lilium image paths from older cached catalogs)
   const [products, setProducts] = useState<Product[]>(() => {
     const saved = localStorage.getItem('mm_products');
-    return saved ? JSON.parse(saved) : INITIAL_PRODUCTS;
+    if (!saved) return INITIAL_PRODUCTS;
+    try {
+      const parsed: Product[] = JSON.parse(saved);
+      const initialMap = new Map(INITIAL_PRODUCTS.map((p) => [p.id, p]));
+      const merged = parsed.map((item) => {
+        const seed = initialMap.get(item.id);
+        if (!seed || item.brand !== 'Lilium') return item;
+        const hasOldPath =
+          (item.primaryImage || '').includes('/lilium/page-') ||
+          (item.thumbnail || '').includes('/lilium/thumb-');
+        return {
+          ...item,
+          priceInr: item.priceInr ?? item.price,
+          mrpInr: item.mrpInr ?? item.mrp,
+          sourcePage: item.sourcePage ?? seed.sourcePage,
+          ingredientsOrSpecs: item.ingredientsOrSpecs ?? seed.ingredientsOrSpecs,
+          authorizedSeller: item.authorizedSeller ?? true,
+          needsReview: item.needsReview ?? seed.needsReview,
+          ...(hasOldPath
+            ? {
+                images: seed.images,
+                primaryImage: seed.primaryImage,
+                thumbnail: seed.thumbnail,
+                gallery: seed.gallery,
+                lifestyleImage: seed.lifestyleImage,
+              }
+            : {}),
+        };
+      });
+      const existingIds = new Set(merged.map((p) => p.id));
+      const missingInitial = INITIAL_PRODUCTS.filter((p) => !existingIds.has(p.id));
+      return missingInitial.length > 0 ? [...merged, ...missingInitial] : merged;
+    } catch {
+      return INITIAL_PRODUCTS;
+    }
   });
 
   // Auth User
@@ -413,7 +447,26 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const updateProduct = (id: string, updates: Partial<Product>) => {
-    setProducts((prev) => prev.map((p) => (p.id === id ? { ...p, ...updates } : p)));
+    setProducts((prev) =>
+      prev.map((p) => {
+        if (p.id !== id) return p;
+        const nextPrice = updates.price ?? updates.priceInr ?? p.price;
+        const nextMrp = updates.mrp ?? updates.mrpInr ?? p.mrp;
+        const nextStock = updates.stockCount ?? p.stockCount;
+        return {
+          ...p,
+          ...updates,
+          price: nextPrice,
+          priceInr: nextPrice,
+          mrp: nextMrp,
+          mrpInr: nextMrp,
+          compareAtPrice: nextMrp > nextPrice ? nextMrp : undefined,
+          discountPercent: nextMrp > nextPrice ? Math.round(((nextMrp - nextPrice) / nextMrp) * 100) : 0,
+          stockCount: nextStock,
+          inStock: updates.inStock ?? nextStock > 0,
+        };
+      })
+    );
     setAuditLogs((prev) => [
       {
         id: `log-${Date.now()}`,
@@ -568,9 +621,12 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         price: product.price,
         compareAtPrice: product.compareAtPrice,
         mrp: product.mrp,
-        image: product.images[0] || 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e',
+        image: product.thumbnail || product.images[0] || 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e',
         quantity,
         selectedShade: shade,
+        sizeVolume: product.sizeVolume,
+        sourcePage: product.sourcePage,
+        authorizedSeller: product.authorizedSeller ?? product.brand === 'Lilium',
       };
       return [...prev, newItem];
     });

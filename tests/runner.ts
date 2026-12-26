@@ -16,7 +16,16 @@ import {
 } from '../src/server/adminService';
 import { askBeautyAdvisor } from '../src/server/aiService';
 import { MASTER_PRODUCTS_CATALOG } from '../src/data/catalogData';
+import { BEAUTY_PERSONAL_CARE_CATALOG, validateBpcCatalog } from '../src/data/beautyPersonalCareData';
+import {
+  getBpcProducts,
+  updateBpcProduct,
+  importBpcCatalogIdempotent,
+  rollbackBpcImport,
+} from '../src/server/bpcService';
 import { Product } from '../src/types';
+import fs from 'node:fs';
+import path from 'node:path';
 
 let passed = 0;
 let failed = 0;
@@ -191,6 +200,42 @@ async function runAllTests() {
       message: 'What skincare routine should I follow for dry skin?',
     });
     assert(routineAdvice.recommendedProducts.length > 0, 'Skincare routine products recommended');
+  }
+
+  console.log('\n[5. Beauty & Personal Care (50 SKUs) Isolation & Integrity]');
+  {
+    const val = validateBpcCatalog(BEAUTY_PERSONAL_CARE_CATALOG);
+    assert(val.totalProducts === 50, `Exact 50 BPC products loaded (got ${val.totalProducts})`);
+    assert(val.uniqueSkuCount === 50 && val.duplicateSkus.length === 0, 'All 50 BPC SKUs are unique with 0 duplicates');
+    assert(val.totalImages === 80, `Exact 80 matched images wired (got ${val.totalImages})`);
+    assert(
+      val.imageBuckets[3] === 1 && val.imageBuckets[2] === 31 && val.imageBuckets[1] === 15 && val.imageBuckets[0] === 3,
+      `Image bucket breakdown matches 3/2/1/0 = 1/31/15/3`
+    );
+    assert(val.draftCount === 50 && val.publishedCount === 0, 'All 50 BPC SKUs remain unpublished Draft by default');
+    assert(getBpcProducts({ includeDrafts: false }).length === 0, 'Public default endpoint excludes all unpublished Draft SKUs');
+    assert(
+      BEAUTY_PERSONAL_CARE_CATALOG.every((p) => p.mrp === 0 && p.stockKnown === false && p.inStock === false),
+      'Zero invented MRPs or stock quantities on imported SKUs'
+    );
+    assert(
+      BEAUTY_PERSONAL_CARE_CATALOG.every((p) => p.images.every((img) => fs.existsSync(path.join(process.cwd(), 'public', img)))),
+      'All 80 optimized WebP files exist on disk with zero broken local paths'
+    );
+    assert(
+      MASTER_PRODUCTS_CATALOG.every((p) => !p.sku.startsWith('IND-COS-')),
+      'Existing consumer MASTER_PRODUCTS_CATALOG remains isolated from draft BPC SKUs'
+    );
+
+    const reimport = importBpcCatalogIdempotent('test');
+    assert(reimport.inserted === 0 && reimport.skippedDuplicates === 50 && reimport.totalProducts === 50, 'Idempotent re-import creates 0 duplicates');
+
+    const upd = updateBpcProduct('IND-COS-001', { mrp: 399, stockCount: 10, imageRightsStatus: 'Approved', publishStatus: 'Published' }, 'test');
+    assert(upd.ok && upd.product.isPublished === true && upd.product.mrp === 399 && upd.product.stockCount === 10, 'Admin update publishes verified SKU accurately');
+    assert(getBpcProducts({ includeDrafts: false }).length === 1, 'Published SKU becomes visible while 49 remain Draft');
+
+    const rolled = rollbackBpcImport('test');
+    assert(rolled.restoredCount === 50 && getBpcProducts({ includeDrafts: false }).length === 0, 'Rollback restores all 50 SKUs to unpublished Draft snapshot');
   }
 
   console.log('\n======================================================');

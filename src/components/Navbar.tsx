@@ -27,6 +27,7 @@ import { useStore } from '../context/StoreContext';
 
 const navItems = [
   { label: 'Shop All', path: '/shop' },
+  { label: 'Lilium', path: '/lilium' },
   { label: 'Makeup', path: '/shop?cat=Makeup' },
   { label: 'Skincare', path: '/shop?cat=Skincare' },
   { label: 'Bridal Studio', path: '/bridal-studio' },
@@ -149,7 +150,10 @@ export const Navbar: React.FC = () => {
             {/* Zone 2: Navigation Links (Desktop) */}
             <Box sx={{ display: { xs: 'none', md: 'flex' }, alignItems: 'center', gap: 1 }}>
               {navItems.map((item) => {
-                const isActive = location.pathname === item.path || location.search.includes(item.path.split('?')[1] || '');
+                const [itemPath, itemQuery] = item.path.split('?');
+                const isActive = itemQuery
+                  ? location.pathname === itemPath && location.search.includes(itemQuery)
+                  : location.pathname === itemPath && (!location.search || itemPath !== '/shop');
                 return (
                   <Button
                     key={item.label}

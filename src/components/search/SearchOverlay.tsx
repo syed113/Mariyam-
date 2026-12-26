@@ -43,6 +43,7 @@ const POPULAR_CATEGORIES = [
 
 const POPULAR_BRANDS = [
   'Mariyam Maquillage',
+  'Lilium',
   'Charlotte Tilbury',
   'Dior',
   'Huda Beauty',
@@ -232,7 +233,16 @@ export const SearchOverlay: React.FC = () => {
                           }}
                           sx={{ display: 'flex', alignItems: 'center', gap: 1.5, cursor: 'pointer', flex: 1, minWidth: 0 }}
                         >
-                          <Box component="img" src={p.images[0]} alt={p.name} sx={{ width: 52, height: 52, borderRadius: 1.5, objectFit: 'cover' }} />
+                          <Box
+                            component="img"
+                            src={p.thumbnail || p.images[0]}
+                            alt={p.name}
+                            onError={(e: React.SyntheticEvent<HTMLImageElement>) => {
+                              e.currentTarget.onerror = null;
+                              e.currentTarget.src = 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=300&q=80';
+                            }}
+                            sx={{ width: 52, height: 52, borderRadius: 1.5, objectFit: 'contain', bgcolor: '#FFFFFF', border: '1px solid rgba(26,26,26,0.08)' }}
+                          />
                           <Box sx={{ minWidth: 0 }}>
                             <Typography variant="caption" sx={{ color: '#8C4852', fontWeight: 700, letterSpacing: '0.04em' }}>
                               {p.brand}
@@ -240,9 +250,16 @@ export const SearchOverlay: React.FC = () => {
                             <Typography variant="subtitle2" noWrap sx={{ fontWeight: 700, color: '#1a1a1a', fontSize: '0.85rem' }}>
                               {p.name}
                             </Typography>
-                            <Typography variant="caption" sx={{ color: '#B76E79', fontWeight: 700, fontSize: '0.82rem' }}>
+                            <Typography variant="caption" sx={{ color: '#B76E79', fontWeight: 700, fontSize: '0.82rem', display: 'block' }}>
                               {formatCurrency(p.price)}
+                              {p.sizeVolume ? ` · ${p.sizeVolume}` : ''}
                             </Typography>
+                            {(p.brand === 'Lilium' || p.authorizedSeller) && (
+                              <Typography variant="caption" sx={{ color: '#8C4852', fontWeight: 600, fontSize: '0.66rem', display: 'block' }}>
+                                Authorized Seller &bull; Authentic Inventory
+                                {p.sourcePage ? ` · p.${p.sourcePage}` : ''}
+                              </Typography>
+                            )}
                           </Box>
                         </Box>
                         <Button

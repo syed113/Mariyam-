@@ -26,11 +26,13 @@ import VerifiedUserOutlinedIcon from '@mui/icons-material/VerifiedUserOutlined';
 import SpaOutlinedIcon from '@mui/icons-material/SpaOutlined';
 import NavigateNextIcon from '@mui/icons-material/NavigateNext';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined';
 import { useStore } from '../context/StoreContext';
 import { ProductShade, UserReview } from '../types';
 import { INITIAL_REVIEWS } from '../data/initialCatalog';
 import { checkPincodeServiceability } from '../data/catalogData';
 import { ProductCard } from '../components/product/ProductCard';
+import { LiliumCatalogModal } from '../components/product/LiliumCatalogModal';
 import { BrandLogo } from '../components/common/BrandLogo';
 import { formatCurrency } from '../utils/format';
 
@@ -82,6 +84,14 @@ export const ProductDetailPage: React.FC = () => {
   const [justAdded, setJustAdded] = useState(false);
   const [pincodeInput, setPincodeInput] = useState('560001');
   const [pincodeCheck, setPincodeCheck] = useState(() => checkPincodeServiceability('560001'));
+  const [catalogModalOpen, setCatalogModalOpen] = useState(false);
+
+  const isLilium = product.brand === 'Lilium' || Boolean(product.authorizedSeller);
+  const liliumPageNumber = useMemo(() => {
+    if (product.sourcePage) return product.sourcePage;
+    const match = product.authenticity?.batchNumber?.match(/LIL-P(\d{2})/) || product.primaryImage?.match(/page-(\d{2})\.webp/);
+    return match ? parseInt(match[1], 10) : 1;
+  }, [product]);
 
   // Review submission state
   const [reviews, setReviews] = useState<UserReview[]>(() => {
@@ -270,6 +280,41 @@ export const ProductDetailPage: React.FC = () => {
               <Typography variant="h3" sx={{ fontWeight: 700, color: '#1a1a1a', mt: 0.5, mb: 1.5, fontSize: { xs: '1.8rem', md: '2.4rem' }, lineHeight: 1.2 }}>
                 {product.name}
               </Typography>
+
+              {isLilium && (
+                <Box
+                  sx={{
+                    display: 'inline-flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    gap: 1,
+                    mb: 2,
+                    px: 1.4,
+                    py: 0.6,
+                    borderRadius: 1.5,
+                    bgcolor: 'rgba(140, 72, 82, 0.06)',
+                    border: '1px solid rgba(140, 72, 82, 0.2)',
+                  }}
+                >
+                  <VerifiedUserOutlinedIcon sx={{ fontSize: 16, color: '#8C4852' }} />
+                  <Typography variant="caption" sx={{ fontWeight: 700, color: '#8C4852', letterSpacing: '0.03em' }}>
+                    Authorized Seller &bull; Authentic Inventory
+                  </Typography>
+                  {product.sizeVolume && (
+                    <Typography variant="caption" sx={{ color: '#555555', fontWeight: 600 }}>
+                      &bull; {product.sizeVolume}
+                    </Typography>
+                  )}
+                  <Button
+                    size="small"
+                    startIcon={<MenuBookOutlinedIcon sx={{ fontSize: 14 }} />}
+                    onClick={() => setCatalogModalOpen(true)}
+                    sx={{ minWidth: 'auto', p: 0, ml: 0.5, fontSize: '0.72rem', fontWeight: 700, color: '#1A1A1A', textDecoration: 'underline' }}
+                  >
+                    Catalogue p.{liliumPageNumber}
+                  </Button>
+                </Box>
+              )}
 
               {/* Ratings & reviews count */}
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2.5 }}>
@@ -650,6 +695,14 @@ export const ProductDetailPage: React.FC = () => {
           </Box>
         )}
       </Container>
+
+      {isLilium && (
+        <LiliumCatalogModal
+          open={catalogModalOpen}
+          onClose={() => setCatalogModalOpen(false)}
+          initialPage={liliumPageNumber}
+        />
+      )}
     </Box>
   );
 };

@@ -18,6 +18,8 @@ import CheckIcon from '@mui/icons-material/Check';
 import FavoriteIcon from '@mui/icons-material/Favorite';
 import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import VerifiedUserOutlinedIcon from '@mui/icons-material/VerifiedUserOutlined';
+import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined';
 import { useStore } from '../../context/StoreContext';
 import { ProductShade } from '../../types';
 import { formatCurrency } from '../../utils/format';
@@ -90,6 +92,10 @@ export const QuickViewModal: React.FC = () => {
                 component="img"
                 src={selectedImage || product.images[0]}
                 alt={product.name}
+                onError={(e: React.SyntheticEvent<HTMLImageElement>) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src = 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=800&q=80';
+                }}
                 sx={{
                   width: '100%',
                   maxHeight: 380,
@@ -107,6 +113,10 @@ export const QuickViewModal: React.FC = () => {
                       src={img}
                       alt={`Thumbnail ${i}`}
                       onClick={() => setSelectedImage(img)}
+                      onError={(e: React.SyntheticEvent<HTMLImageElement>) => {
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src = 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=400&q=80';
+                      }}
                       sx={{
                         width: 50,
                         height: 50,
@@ -132,6 +142,54 @@ export const QuickViewModal: React.FC = () => {
               <Typography variant="h5" sx={{ fontWeight: 700, color: '#1a1a1a', my: 0.5, lineHeight: 1.3 }}>
                 {product.name}
               </Typography>
+
+              {(product.sizeVolume || product.brand === 'Lilium' || product.authorizedSeller) && (
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, mb: 1.2 }}>
+                  {product.sizeVolume && (
+                    <Typography variant="caption" sx={{ color: '#555', fontWeight: 600 }}>
+                      Pack / Size: {product.sizeVolume}
+                    </Typography>
+                  )}
+                  {(product.brand === 'Lilium' || product.authorizedSeller) && (
+                    <Box
+                      sx={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 0.5,
+                        px: 1,
+                        py: 0.25,
+                        borderRadius: 1,
+                        bgcolor: 'rgba(140, 72, 82, 0.08)',
+                        color: '#8C4852',
+                        fontSize: '0.68rem',
+                        fontWeight: 700,
+                      }}
+                    >
+                      <VerifiedUserOutlinedIcon sx={{ fontSize: 13 }} />
+                      Authorized Seller &bull; Authentic Inventory
+                    </Box>
+                  )}
+                  {product.sourcePage && (
+                    <Typography
+                      component={Link}
+                      to={`/lilium/catalog?page=${product.sourcePage}`}
+                      onClick={() => setQuickViewProduct(null)}
+                      sx={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 0.4,
+                        fontSize: '0.7rem',
+                        fontWeight: 700,
+                        color: '#1A1A1A',
+                        textDecoration: 'underline',
+                      }}
+                    >
+                      <MenuBookOutlinedIcon sx={{ fontSize: 13 }} />
+                      Catalogue p.{product.sourcePage}
+                    </Typography>
+                  )}
+                </Box>
+              )}
 
               {/* Rating */}
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>

@@ -19,6 +19,8 @@ import {
 import CloseIcon from '@mui/icons-material/Close';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import ShoppingBagIcon from '@mui/icons-material/ShoppingBag';
+import VerifiedUserOutlinedIcon from '@mui/icons-material/VerifiedUserOutlined';
+import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined';
 import { useStore } from '../context/StoreContext';
 import { Product } from '../types';
 import { formatCurrency } from '../utils/format';
@@ -135,7 +137,16 @@ export const ComparePage: React.FC = () => {
                           <CloseIcon sx={{ fontSize: 14 }} />
                         </IconButton>
                       )}
-                      <Box component="img" src={p.images[0]} alt={p.name} sx={{ width: 100, height: 100, objectFit: 'contain', mx: 'auto', mb: 1 }} />
+                      <Box
+                        component="img"
+                        src={p.thumbnail || p.images[0]}
+                        alt={p.name}
+                        onError={(e: React.SyntheticEvent<HTMLImageElement>) => {
+                          e.currentTarget.onerror = null;
+                          e.currentTarget.src = 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=400&q=80';
+                        }}
+                        sx={{ width: 100, height: 100, objectFit: 'contain', mx: 'auto', mb: 1 }}
+                      />
                       <Typography variant="caption" sx={{ color: '#8C4852', fontWeight: 700, textTransform: 'uppercase' }}>
                         {p.brand}
                       </Typography>
@@ -255,11 +266,27 @@ export const ComparePage: React.FC = () => {
                 <TableCell sx={{ fontWeight: 700 }}>Authenticity & Returns</TableCell>
                 {displayProducts.map((p) => (
                   <TableCell key={p.id} align="center">
-                    <Typography variant="caption" sx={{ color: '#2E7D32', fontWeight: 600, display: 'block' }}>
-                      ✓ 100% Certified Authentic
+                    <Typography variant="caption" sx={{ color: p.brand === 'Lilium' || p.authorizedSeller ? '#8C4852' : '#2E7D32', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 0.4 }}>
+                      <VerifiedUserOutlinedIcon sx={{ fontSize: 14 }} />
+                      {p.brand === 'Lilium' || p.authorizedSeller
+                        ? 'Authorized Seller • Authentic Inventory'
+                        : '100% Certified Authentic'}
                     </Typography>
-                    <Typography variant="caption" sx={{ color: '#777' }}>
-                      15-Day Unopened Return Guarantee
+                    {p.sourcePage && (
+                      <Box sx={{ mt: 0.4 }}>
+                        <Typography
+                          component={Link}
+                          to={`/lilium/catalog?page=${p.sourcePage}`}
+                          variant="caption"
+                          sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.3, color: '#1A1A1A', fontWeight: 700, textDecoration: 'underline' }}
+                        >
+                          <MenuBookOutlinedIcon sx={{ fontSize: 12 }} />
+                          Catalogue p.{p.sourcePage}
+                        </Typography>
+                      </Box>
+                    )}
+                    <Typography variant="caption" sx={{ color: '#777', display: 'block', mt: 0.3 }}>
+                      {p.authenticity?.returnPolicy || '15-Day Unopened Return Guarantee'}
                     </Typography>
                   </TableCell>
                 ))}

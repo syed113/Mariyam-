@@ -182,7 +182,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, showCompare =
           ? product.lifestyleImage
           : isHovered && product.images.length > 1
           ? product.images[1]
-          : product.primaryImage || product.images[0];
+          : product.thumbnail || product.primaryImage || product.images[0];
 
         return (
           <Box

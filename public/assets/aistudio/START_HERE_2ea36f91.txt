@@ -1,0 +1,6 @@
+INDIA COSMETICS & SKINCARE — PRODUCT IMAGE PACK
+Master list: 50 SKUs from supplied rate sheet. Each SKU has its own folder.
+All included images were downloaded as image files and passed basic format/dimension validation. The archive records source-image URLs and source pages in each folder.
+Important: retailer/brand product images may depict a specific shade, market packaging or pack size. Compare against the stock you sell before publishing. Your seller authorization does not independently confirm image licensing; retain your supplier permission/brand approvals.
+This pack does not use AI-generated product packaging. Some SKUs may have fewer than 2 images where candidates could not be downloaded/validated. See MASTER_CATALOG.csv.
+Do not publish any image that does not match your actual stock.

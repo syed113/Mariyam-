@@ -17,9 +17,12 @@ import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined
 import VerifiedUserOutlinedIcon from '@mui/icons-material/VerifiedUserOutlined';
 import SpaOutlinedIcon from '@mui/icons-material/SpaOutlined';
 import StarIcon from '@mui/icons-material/Star';
+import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined';
 import { useStore } from '../context/StoreContext';
 import { ProductCard } from '../components/product/ProductCard';
+import { LiliumCatalogModal } from '../components/product/LiliumCatalogModal';
 import { INITIAL_ARTICLES } from '../data/initialCatalog';
+import { LILIUM_BRAND_META } from '../data/liliumCatalogData';
 import { HERO_ASSETS, CATEGORY_ASSETS } from '../data/visualAssets';
 import aiHubPovHero from '../assets/images/ai_hub_pov_hero_1798233244853.jpg';
 import aiHubWorkshopStudio from '../assets/images/ai_hub_workshop_studio_1798233245190.jpg';
@@ -28,8 +31,12 @@ const CATEGORY_CARDS = CATEGORY_ASSETS;
 
 export const HomePage: React.FC = () => {
   const { products, setIsAdvisorOpen } = useStore();
+  const [liliumCatalogOpen, setLiliumCatalogOpen] = React.useState(false);
 
-  const bestsellers = products.filter((p) => p.isBestseller || p.isFeatured).slice(0, 4);
+  const bestsellers = products.filter((p) => p.brand !== 'Lilium' && (p.isBestseller || p.isFeatured)).slice(0, 4);
+  const liliumFeatured = products
+    .filter((p) => p.brand === 'Lilium' && (p.isFeatured || p.isBestseller))
+    .slice(0, 4);
 
   return (
     <Box sx={{ overflowX: 'hidden' }}>
@@ -321,6 +328,104 @@ export const HomePage: React.FC = () => {
           </Grid>
         </Container>
       </Box>
+
+      {/* 4.5. Authorized Lilium Collection Showcase */}
+      {liliumFeatured.length > 0 && (
+        <Box
+          sx={{
+            py: { xs: 7, md: 10 },
+            bgcolor: '#FAF8F5',
+            borderTop: '1px solid rgba(183, 110, 121, 0.14)',
+          }}
+        >
+          <Container maxWidth="xl">
+            <Grid container spacing={4} alignItems="center" sx={{ mb: 5 }}>
+              <Grid item xs={12} md={8}>
+                <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.8, mb: 1 }}>
+                  <VerifiedUserOutlinedIcon sx={{ color: '#8C4852', fontSize: 16 }} />
+                  <Typography
+                    variant="overline"
+                    sx={{ color: '#8C4852', fontWeight: 700, letterSpacing: '0.18em', lineHeight: 1 }}
+                  >
+                    Authorized Seller &bull; 100% Authentic Inventory
+                  </Typography>
+                </Box>
+                <Typography
+                  variant="h2"
+                  sx={{
+                    fontFamily: '"Cormorant Garamond", Georgia, serif',
+                    fontSize: { xs: '2.2rem', md: '3.2rem' },
+                    fontWeight: 700,
+                    color: '#1a1a1a',
+                    lineHeight: 1.12,
+                  }}
+                >
+                  The Lilium Professional Collection
+                </Typography>
+                <Typography variant="body1" sx={{ color: '#555555', mt: 1.2, maxWidth: 640, lineHeight: 1.7 }}>
+                  Explore all 40 pages of salon-grade skincare, facial kits, sun protection, body care, haircare, and grooming essentials from Lilium Cosmetics Pvt. Ltd.
+                </Typography>
+              </Grid>
+              <Grid item xs={12} md={4}>
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, justifyContent: { xs: 'flex-start', md: 'flex-end' } }}>
+                  <Button
+                    component={Link}
+                    to="/shop?brand=Lilium"
+                    variant="contained"
+                    endIcon={<ArrowForwardIcon />}
+                    sx={{
+                      bgcolor: '#1A1A1A',
+                      color: '#FFFFFF',
+                      fontWeight: 700,
+                      borderRadius: 2,
+                      px: 3,
+                      py: 1.2,
+                      '&:hover': { bgcolor: '#333333' },
+                    }}
+                  >
+                    Shop Lilium
+                  </Button>
+                  <Button
+                    variant="outlined"
+                    startIcon={<MenuBookOutlinedIcon />}
+                    onClick={() => setLiliumCatalogOpen(true)}
+                    sx={{
+                      borderColor: '#8C4852',
+                      color: '#8C4852',
+                      fontWeight: 700,
+                      borderRadius: 2,
+                      px: 2.5,
+                      py: 1.2,
+                    }}
+                  >
+                    40-Page Catalogue
+                  </Button>
+                </Box>
+              </Grid>
+            </Grid>
+
+            <Grid container spacing={3.5}>
+              {liliumFeatured.map((product) => (
+                <Grid item xs={12} sm={6} md={3} key={product.id}>
+                  <ProductCard product={product} />
+                </Grid>
+              ))}
+            </Grid>
+
+            <Box sx={{ mt: 3.5, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+              <Box
+                component="img"
+                src={LILIUM_BRAND_META.catalogCover}
+                alt="Lilium Product Catalogue Cover"
+                sx={{ width: 44, height: 44, borderRadius: 1, objectFit: 'cover', border: '1px solid rgba(26,26,26,0.12)' }}
+              />
+              <Typography variant="caption" sx={{ color: '#666666' }}>
+                Direct authorized stock from {LILIUM_BRAND_META.manufacturer}. View the complete digital catalogue inside the storefront.
+              </Typography>
+            </Box>
+          </Container>
+        </Box>
+      )}
 
       {/* 5. Interactive AI Suite Banner */}
       <Box sx={{ py: { xs: 8, md: 10 }, bgcolor: '#161616', color: '#ffffff' }}>
@@ -616,6 +721,11 @@ export const HomePage: React.FC = () => {
           </Grid>
         </Container>
       </Box>
+
+      <LiliumCatalogModal
+        open={liliumCatalogOpen}
+        onClose={() => setLiliumCatalogOpen(false)}
+      />
     </Box>
   );
 };

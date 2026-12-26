@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Box,
   Container,
@@ -20,6 +21,7 @@ import {
 import CloseIcon from '@mui/icons-material/Close';
 import ShoppingBagIcon from '@mui/icons-material/ShoppingBag';
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
+import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined';
 import { INITIAL_ARTICLES } from '../data/initialCatalog';
 import { Article, Product } from '../types';
 import { useStore } from '../context/StoreContext';
@@ -57,6 +59,43 @@ export const ContentHubPage: React.FC = () => {
             Curated techniques, ingredient chemistry, and pro secrets from Mariyam’s atelier. Read expert guides and discover the products that make them possible.
           </Typography>
         </Box>
+
+        {/* Official Lilium 40-Page Catalogue Reference */}
+        <Paper
+          elevation={0}
+          sx={{
+            mb: 5,
+            p: { xs: 2.5, sm: 3 },
+            borderRadius: 3,
+            bgcolor: '#FFFFFF',
+            border: '1px solid rgba(183, 110, 121, 0.2)',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 2,
+          }}
+        >
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+            <MenuBookOutlinedIcon sx={{ color: '#8C4852', fontSize: 28 }} />
+            <Box>
+              <Typography variant="subtitle1" sx={{ fontWeight: 700, color: '#1A1A1A' }}>
+                Lilium Official 40-Page Product Catalogue
+              </Typography>
+              <Typography variant="caption" sx={{ color: '#666666' }}>
+                Browse all 40 sheets by page number, product name, or SKU &bull; Authorized Seller &bull; Authentic Inventory
+              </Typography>
+            </Box>
+          </Box>
+          <Box sx={{ display: 'flex', gap: 1.2 }}>
+            <Button component={Link} to="/lilium/catalog" variant="contained" size="small" sx={{ bgcolor: '#1A1A1A', fontWeight: 700 }}>
+              Open Catalogue
+            </Button>
+            <Button component={Link} to="/lilium" variant="outlined" size="small" sx={{ borderColor: '#8C4852', color: '#8C4852', fontWeight: 700 }}>
+              Shop Lilium
+            </Button>
+          </Box>
+        </Paper>
 
         {/* Categories Bar */}
         <Box sx={{ mb: 6, borderBottom: '1px solid rgba(183, 110, 121, 0.18)' }}>

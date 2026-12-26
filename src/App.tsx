@@ -15,6 +15,9 @@ import { SeoHead } from './components/common/SeoHead';
 
 import { HomePage } from './pages/HomePage';
 import { ProductsPage } from './pages/ProductsPage';
+import { LiliumCatalogPage } from './pages/LiliumCatalogPage';
+import { BeautyPersonalCarePage } from './pages/BeautyPersonalCarePage';
+import { BeautyPersonalCareDetailPage } from './pages/BeautyPersonalCareDetailPage';
 import { ProductDetailPage } from './pages/ProductDetailPage';
 import { BeautyQuizPage } from './pages/BeautyQuizPage';
 import { RoutineBuilderPage } from './pages/RoutineBuilderPage';
@@ -65,6 +68,10 @@ const AppRoutes: React.FC = () => {
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/shop" element={<ProductsPage />} />
+          <Route path="/lilium" element={<ProductsPage defaultLiliumTab />} />
+          <Route path="/lilium/catalog" element={<LiliumCatalogPage />} />
+          <Route path="/beauty-personal-care" element={<BeautyPersonalCarePage />} />
+          <Route path="/beauty-personal-care/:sku" element={<BeautyPersonalCareDetailPage />} />
           <Route path="/product/:slug" element={<ProductDetailPage />} />
           <Route path="/quiz" element={<BeautyQuizPage />} />
           <Route path="/routine-builder" element={<RoutineBuilderPage />} />

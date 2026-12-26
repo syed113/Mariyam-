@@ -94,6 +94,9 @@ export const Footer: React.FC = () => {
               <Typography component={Link} to="/shop?cat=Skincare" sx={{ color: '#A0A0A0', textDecoration: 'none', fontSize: '0.88rem', '&:hover': { color: '#ffffff' } }}>
                 Clinical Skincare
               </Typography>
+              <Typography component={Link} to="/beauty-personal-care" sx={{ color: '#A0A0A0', textDecoration: 'none', fontSize: '0.88rem', '&:hover': { color: '#ffffff' } }}>
+                Beauty &amp; Personal Care (Draft)
+              </Typography>
               <Typography component={Link} to="/quiz" sx={{ color: '#A0A0A0', textDecoration: 'none', fontSize: '0.88rem', '&:hover': { color: '#ffffff' } }}>
                 AI Shade Matcher
               </Typography>

@@ -26,14 +26,19 @@ import SearchIcon from '@mui/icons-material/Search';
 import FilterListIcon from '@mui/icons-material/FilterList';
 import CloseIcon from '@mui/icons-material/Close';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
+import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined';
+import VerifiedUserOutlinedIcon from '@mui/icons-material/VerifiedUserOutlined';
 import { useStore } from '../context/StoreContext';
 import { ProductCard } from '../components/product/ProductCard';
+import { LiliumCatalogModal } from '../components/product/LiliumCatalogModal';
 import { ProductCategory } from '../types';
 import { formatCurrency } from '../utils/format';
 
-const CATEGORIES: ProductCategory[] = ['All', 'Makeup', 'Skincare', 'Haircare', 'Fragrance', 'Bath & Body'];
+type ShopTabValue = ProductCategory | 'Lilium';
+const CATEGORIES: ShopTabValue[] = ['All', 'Lilium', 'Makeup', 'Skincare', 'Haircare', 'Fragrance', 'Bath & Body', "Men's Grooming"];
 const BRANDS = [
   'Mariyam Maquillage',
+  'Lilium',
   'Charlotte Tilbury',
   'Dior',
   'Huda Beauty',
@@ -47,35 +52,70 @@ const BRANDS = [
 ];
 const SKIN_TYPES = ['Oily', 'Dry', 'Combination', 'Normal', 'Sensitive'];
 
-export const ProductsPage: React.FC = () => {
+interface ProductsPageProps {
+  defaultLiliumTab?: boolean;
+}
+
+export const ProductsPage: React.FC<ProductsPageProps> = ({ defaultLiliumTab = false }) => {
   const { products } = useStore();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const categoryParam = (searchParams.get('cat') as ProductCategory) || 'All';
   const searchParam = searchParams.get('search') || '';
+  const brandParam = searchParams.get('brand') || (defaultLiliumTab ? 'Lilium' : '');
 
-  const [category, setCategory] = useState<ProductCategory>(categoryParam);
+  const [category, setCategory] = useState<ProductCategory>(defaultLiliumTab ? 'All' : categoryParam);
   const [searchQuery, setSearchQuery] = useState(searchParam);
-  const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
+  const [selectedBrands, setSelectedBrands] = useState<string[]>(brandParam ? [brandParam] : []);
   const [selectedSkinTypes, setSelectedSkinTypes] = useState<string[]>([]);
   const [priceRange, setPriceRange] = useState<number[]>([0, 5000]);
+  const [inStockOnly, setInStockOnly] = useState(false);
   const [sortBy, setSortBy] = useState('featured');
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+  const [liliumCatalogOpen, setLiliumCatalogOpen] = useState(false);
+
+  const activeTab: ShopTabValue =
+    selectedBrands.length === 1 && selectedBrands[0] === 'Lilium' && category === 'All'
+      ? 'Lilium'
+      : category;
 
   useEffect(() => {
+    if (defaultLiliumTab) {
+      setCategory('All');
+      setSelectedBrands(['Lilium']);
+      return;
+    }
     if (categoryParam) setCategory(categoryParam);
-  }, [categoryParam]);
+  }, [categoryParam, defaultLiliumTab]);
 
   useEffect(() => {
     if (searchParam) setSearchQuery(searchParam);
   }, [searchParam]);
 
-  const handleCategoryChange = (newCat: ProductCategory) => {
-    setCategory(newCat);
-    if (newCat === 'All') {
+  useEffect(() => {
+    if (brandParam) {
+      setSelectedBrands([brandParam]);
+    }
+  }, [brandParam]);
+
+  const handleCategoryChange = (newTab: ShopTabValue) => {
+    if (newTab === 'Lilium') {
+      setCategory('All');
+      setSelectedBrands(['Lilium']);
+      searchParams.delete('cat');
+      searchParams.set('brand', 'Lilium');
+      setSearchParams(searchParams);
+      return;
+    }
+    setCategory(newTab);
+    if (selectedBrands.length === 1 && selectedBrands[0] === 'Lilium') {
+      setSelectedBrands([]);
+      searchParams.delete('brand');
+    }
+    if (newTab === 'All') {
       searchParams.delete('cat');
     } else {
-      searchParams.set('cat', newCat);
+      searchParams.set('cat', newTab);
     }
     setSearchParams(searchParams);
   };
@@ -86,6 +126,7 @@ export const ProductsPage: React.FC = () => {
     setSelectedBrands([]);
     setSelectedSkinTypes([]);
     setPriceRange([0, 5000]);
+    setInStockOnly(false);
     setSortBy('featured');
     setSearchParams({});
   };
@@ -111,6 +152,8 @@ export const ProductsPage: React.FC = () => {
       }
       // Price
       if (p.price < priceRange[0] || p.price > priceRange[1]) return false;
+      // Availability
+      if (inStockOnly && (!p.inStock || p.stockCount <= 0)) return false;
 
       return true;
     });
@@ -127,7 +170,7 @@ export const ProductsPage: React.FC = () => {
     }
 
     return result;
-  }, [products, category, searchQuery, selectedBrands, selectedSkinTypes, priceRange, sortBy]);
+  }, [products, category, searchQuery, selectedBrands, selectedSkinTypes, priceRange, inStockOnly, sortBy]);
 
   const filterSidebar = (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3.5 }}>
@@ -204,6 +247,24 @@ export const ProductsPage: React.FC = () => {
         </FormGroup>
       </Box>
 
+      {/* Availability */}
+      <Box>
+        <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1, letterSpacing: '0.04em' }}>
+          Availability
+        </Typography>
+        <FormControlLabel
+          control={
+            <Checkbox
+              size="small"
+              checked={inStockOnly}
+              onChange={(e) => setInStockOnly(e.target.checked)}
+              sx={{ color: '#B76E79', '&.Mui-checked': { color: '#B76E79' }, p: 0.6 }}
+            />
+          }
+          label={<Typography sx={{ fontSize: '0.85rem' }}>In Stock Only</Typography>}
+        />
+      </Box>
+
       {/* Reset Button */}
       <Button
         variant="outlined"
@@ -226,15 +287,63 @@ export const ProductsPage: React.FC = () => {
             Complete Collection
           </Typography>
           <Typography variant="h2" sx={{ fontSize: { xs: '2.4rem', md: '3.4rem' }, fontWeight: 700, color: '#1a1a1a', mt: 0.5 }}>
-            {category === 'All' ? 'All Beauty Formulations' : `${category} Collection`}
+            {selectedBrands.length === 1 && selectedBrands[0] === 'Lilium'
+              ? 'Lilium Collection'
+              : category === 'All'
+              ? 'All Beauty Formulations'
+              : `${category} Collection`}
           </Typography>
+          <Box sx={{ mt: 2, display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 1.5 }}>
+            <Button
+              size="small"
+              variant={selectedBrands.includes('Lilium') ? 'contained' : 'outlined'}
+              onClick={() => {
+                if (selectedBrands.includes('Lilium')) {
+                  setSelectedBrands(selectedBrands.filter((b) => b !== 'Lilium'));
+                  searchParams.delete('brand');
+                } else {
+                  setSelectedBrands(['Lilium']);
+                  searchParams.set('brand', 'Lilium');
+                }
+                setSearchParams(searchParams);
+              }}
+              sx={{
+                borderRadius: 2,
+                fontWeight: 700,
+                bgcolor: selectedBrands.includes('Lilium') ? '#1A1A1A' : undefined,
+                borderColor: '#8C4852',
+                color: selectedBrands.includes('Lilium') ? '#FFFFFF' : '#8C4852',
+                '&:hover': { bgcolor: selectedBrands.includes('Lilium') ? '#333333' : undefined },
+              }}
+            >
+              {selectedBrands.includes('Lilium') ? 'Showing Lilium Collection' : 'Lilium Collection'}
+            </Button>
+            <Button
+              size="small"
+              variant="text"
+              startIcon={<MenuBookOutlinedIcon />}
+              onClick={() => setLiliumCatalogOpen(true)}
+              sx={{ color: '#8C4852', fontWeight: 700 }}
+            >
+              View 40-Page Lilium Catalogue
+            </Button>
+          </Box>
+          {selectedBrands.length === 1 && selectedBrands[0] === 'Lilium' && (
+            <Typography
+              variant="caption"
+              sx={{ mt: 1.2, display: 'inline-flex', alignItems: 'center', gap: 0.6, color: '#555555', fontWeight: 600 }}
+            >
+              <VerifiedUserOutlinedIcon sx={{ fontSize: 15, color: '#8C4852' }} />
+              Authorized Seller &bull; Authentic Inventory
+            </Typography>
+          )}
         </Box>
 
         {/* Category Tabs */}
         <Box sx={{ mb: 5, borderBottom: '1px solid rgba(183, 110, 121, 0.18)' }}>
           <Tabs
-            value={category}
-            onChange={(_, val) => handleCategoryChange(val)}
+            value={activeTab}
+            onChange={(_, val) => handleCategoryChange(val as ShopTabValue)}
             centered
             variant="scrollable"
             scrollButtons="auto"
@@ -386,6 +495,11 @@ export const ProductsPage: React.FC = () => {
         </Box>
         {filterSidebar}
       </Drawer>
+
+      <LiliumCatalogModal
+        open={liliumCatalogOpen}
+        onClose={() => setLiliumCatalogOpen(false)}
+      />
     </Box>
   );
 };

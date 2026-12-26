@@ -75,8 +75,14 @@ export interface Product {
   subcategory: string;
   price: number; // In INR (₹)
   mrp: number; // Maximum Retail Price in INR (₹)
+  priceInr?: number; // Explicit INR selling price alias
+  mrpInr?: number; // Explicit INR MRP alias
   compareAtPrice?: number;
   discountPercent?: number;
+  sourcePage?: number; // Catalog source page reference (1-40)
+  ingredientsOrSpecs?: string; // Consolidated ingredients / pack specifications
+  authorizedSeller?: boolean; // Verified authorized seller inventory flag
+  needsReview?: boolean; // True when pricing/stock requires manual verification
   rating: number;
   reviewCount: number;
   verifiedPurchaseCount?: number;
@@ -117,6 +123,39 @@ export interface Product {
   budgetAlternativeId?: string;
   premiumAlternativeId?: string;
   pincodeAvailability?: string[]; // Empty means pan-India
+  // Collection isolation & B2B/B2C catalog metadata
+  collection?: string;
+  b2cPrice?: number; // Explicit B2C selling rate from verified rate sheet (INR)
+  b2bPrice?: number; // Indicative B2B wholesale rate (INR, excl. 18% GST)
+  tradeMarginPercent?: number;
+  gstInfo?: string;
+  packSize?: string;
+  marketTier?: string;
+  publishStatus?: 'Draft' | 'Published' | 'Archived';
+  isPublished?: boolean;
+  stockKnown?: boolean;
+  seoTitle?: string;
+  seoDescription?: string;
+  searchKeywords?: string[];
+  imageSources?: ProductImageSource[];
+  imageRightsStatus?: 'Pending Verification' | 'Approved' | 'Rejected';
+  variantVerificationStatus?: 'Verified' | 'Needs Shade Verification' | 'Needs Pack Verification' | 'Not Required';
+  reviewFlags?: string[];
+  incompleteFields?: string[];
+}
+
+export interface ProductImageSource {
+  file: string;
+  localUrl: string;
+  thumbUrl: string;
+  sourceImageUrl: string;
+  sourcePageUrl: string;
+  width: number;
+  height: number;
+  originalBytes?: number;
+  originalFile?: string;
+  rightsStatus: 'Pending Verification' | 'Approved' | 'Rejected';
+  note?: string;
 }
 
 export interface CartItem {
@@ -130,6 +169,9 @@ export interface CartItem {
   image: string;
   quantity: number;
   selectedShade?: ProductShade;
+  sizeVolume?: string;
+  sourcePage?: number;
+  authorizedSeller?: boolean;
 }
 
 export interface ShippingAddress {

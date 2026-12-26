@@ -15,7 +15,16 @@ import {
   calculateAnalytics,
   validateBulkImport,
   commitBulkImport,
+  bulkUpdateServerProducts,
 } from './src/server/adminService';
+import {
+  getBpcProducts,
+  getBpcProductBySku,
+  getBpcSummary,
+  updateBpcProduct,
+  importBpcCatalogIdempotent,
+  rollbackBpcImport,
+} from './src/server/bpcService';
 import {
   getAuthStatus,
   claimInitialPasscode,
@@ -204,6 +213,16 @@ async function startServer() {
     res.json(updated);
   });
 
+  app.post('/api/admin/products/bulk-update', requireHubAdmin, (req: Request, res: Response) => {
+    const rows = req.body?.rows;
+    if (!Array.isArray(rows)) {
+      return res.status(400).json({ error: 'Rows array is required.' });
+    }
+    const actor = String(res.locals.adminSubject || 'admin');
+    const result = bulkUpdateServerProducts(rows, actor);
+    res.json(result);
+  });
+
   app.delete('/api/admin/products/:id', requireHubAdmin, (req: Request, res: Response) => {
     const actor = String(res.locals.adminSubject || 'admin');
     const success = deleteServerProduct(req.params.id, actor);
@@ -263,6 +282,48 @@ async function startServer() {
     } catch (err: unknown) {
       res.status(500).json(errorPayload('Failed to commit bulk items.', err));
     }
+  });
+
+  // ==========================================
+  // BEAUTY & PERSONAL CARE (50 SKUs — ISOLATED)
+  // ==========================================
+  app.get('/api/bpc-products', (req: Request, res: Response) => {
+    const includeDrafts = req.query.includeDrafts === 'true';
+    res.json(getBpcProducts({ includeDrafts }));
+  });
+
+  app.get('/api/bpc-products/:sku', (req: Request, res: Response) => {
+    const item = getBpcProductBySku(req.params.sku);
+    if (!item) {
+      return res.status(404).json({ error: 'Beauty & Personal Care SKU not found.' });
+    }
+    res.json(item);
+  });
+
+  app.get('/api/admin/bpc-products', requireHubAdmin, (_req: Request, res: Response) => {
+    res.json({
+      products: getBpcProducts({ includeDrafts: true }),
+      summary: getBpcSummary(),
+    });
+  });
+
+  app.put('/api/admin/bpc-products/:sku', requireHubAdmin, (req: Request, res: Response) => {
+    const actor = String(res.locals.adminSubject || 'admin');
+    const result = updateBpcProduct(req.params.sku, req.body || {}, actor);
+    if (!result.ok) {
+      return res.status(result.status).json({ error: result.error });
+    }
+    res.json(result.product);
+  });
+
+  app.post('/api/admin/bpc-products/import', requireHubAdmin, (_req: Request, res: Response) => {
+    const actor = String(res.locals.adminSubject || 'admin');
+    res.json(importBpcCatalogIdempotent(actor));
+  });
+
+  app.post('/api/admin/bpc-products/rollback', requireHubAdmin, (_req: Request, res: Response) => {
+    const actor = String(res.locals.adminSubject || 'admin');
+    res.json(rollbackBpcImport(actor));
   });
 
   // ==========================================

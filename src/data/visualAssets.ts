@@ -223,3 +223,13 @@ export const getSubcategoryImages = (subcategory: string): string[] => {
     'https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&w=800&q=80',
   ];
 };
+
+export {
+  LILIUM_CATALOG_MANIFEST,
+  LILIUM_PAGE_MANIFEST,
+  LILIUM_THUMB_MANIFEST,
+  LILIUM_FALLBACK_IMAGE,
+  handleLiliumImageError,
+  getLiliumPageEntry,
+} from './liliumCatalog';
+
