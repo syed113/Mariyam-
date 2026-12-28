@@ -70,12 +70,12 @@ export const checkPincodeServiceability = (pin: string): PincodeInfo => {
 export const INDIAN_FOUNDATION_SHADES: ProductShade[] = [
   { id: 'sh-101', name: '110 Porcelain Glow', hexCode: '#F8E5D3', undertone: 'cool', description: 'Very fair with cool pink nuances', swatchUrl: 'https://images.unsplash.com/photo-1616683693504-3ea7e9ad6fec?auto=format&fit=crop&w=300&q=80', image: 'https://images.unsplash.com/photo-1631729371254-42c2892f0e6e?auto=format&fit=crop&w=600&q=80' },
   { id: 'sh-102', name: '128 Warm Sand', hexCode: '#F1D1B5', undertone: 'warm', description: 'Fair-light with warm yellow undertone', swatchUrl: 'https://images.unsplash.com/photo-1616683693504-3ea7e9ad6fec?auto=format&fit=crop&w=300&q=80', image: 'https://images.unsplash.com/photo-1631729371254-42c2892f0e6e?auto=format&fit=crop&w=600&q=80' },
-  { id: 'sh-103', name: '220 Golden Beige', hexCode: '#E4BD9A', undertone: 'warm', description: 'Medium with golden undertones (Most Popular in India)', swatchUrl: 'https://images.unsplash.com/photo-1516972810927-80185027ca84?auto=format&fit=crop&w=300&q=80', image: 'https://images.unsplash.com/photo-1631729371254-42c2892f0e6e?auto=format&fit=crop&w=600&q=80' },
-  { id: 'sh-104', name: '230 Natural Olive', hexCode: '#D8AE89', undertone: 'olive', description: 'Medium with muted greenish-olive undertone', swatchUrl: 'https://images.unsplash.com/photo-1516972810927-80185027ca84?auto=format&fit=crop&w=300&q=80', image: 'https://images.unsplash.com/photo-1631729371254-42c2892f0e6e?auto=format&fit=crop&w=600&q=80' },
-  { id: 'sh-105', name: '310 Honey Caramel', hexCode: '#C8976C', undertone: 'warm', description: 'Tan complexion with radiant warm amber tones', swatchUrl: 'https://images.unsplash.com/photo-1516972810927-80185027ca84?auto=format&fit=crop&w=300&q=80', image: 'https://images.unsplash.com/photo-1631729371254-42c2892f0e6e?auto=format&fit=crop&w=600&q=80' },
-  { id: 'sh-106', name: '330 Warm Chestnut', hexCode: '#A7734E', undertone: 'neutral', description: 'Dusky skin with balanced neutral undertones', swatchUrl: 'https://images.unsplash.com/photo-1516972810927-80185027ca84?auto=format&fit=crop&w=300&q=80', image: 'https://images.unsplash.com/photo-1631729371254-42c2892f0e6e?auto=format&fit=crop&w=600&q=80' },
-  { id: 'sh-107', name: '410 Deep Espresso', hexCode: '#7A472E', undertone: 'warm', description: 'Deep rich skin with warm red/bronze nuances', swatchUrl: 'https://images.unsplash.com/photo-1516972810927-80185027ca84?auto=format&fit=crop&w=300&q=80', image: 'https://images.unsplash.com/photo-1631729371254-42c2892f0e6e?auto=format&fit=crop&w=600&q=80' },
-  { id: 'sh-108', name: '440 Rich Ebony', hexCode: '#512F1F', undertone: 'cool', description: 'Deepest skin tone with cool undertones', swatchUrl: 'https://images.unsplash.com/photo-1516972810927-80185027ca84?auto=format&fit=crop&w=300&q=80', image: 'https://images.unsplash.com/photo-1631729371254-42c2892f0e6e?auto=format&fit=crop&w=600&q=80' },
+  { id: 'sh-103', name: '220 Golden Beige', hexCode: '#E4BD9A', undertone: 'warm', description: 'Medium with golden undertones (Most Popular in India)', swatchUrl: 'https://images.unsplash.com/photo-1512496015851-a90fb38ba796?auto=format&fit=crop&w=300&q=80', image: 'https://images.unsplash.com/photo-1631729371254-42c2892f0e6e?auto=format&fit=crop&w=600&q=80' },
+  { id: 'sh-104', name: '230 Natural Olive', hexCode: '#D8AE89', undertone: 'olive', description: 'Medium with muted greenish-olive undertone', swatchUrl: 'https://images.unsplash.com/photo-1512496015851-a90fb38ba796?auto=format&fit=crop&w=300&q=80', image: 'https://images.unsplash.com/photo-1631729371254-42c2892f0e6e?auto=format&fit=crop&w=600&q=80' },
+  { id: 'sh-105', name: '310 Honey Caramel', hexCode: '#C8976C', undertone: 'warm', description: 'Tan complexion with radiant warm amber tones', swatchUrl: 'https://images.unsplash.com/photo-1512496015851-a90fb38ba796?auto=format&fit=crop&w=300&q=80', image: 'https://images.unsplash.com/photo-1631729371254-42c2892f0e6e?auto=format&fit=crop&w=600&q=80' },
+  { id: 'sh-106', name: '330 Warm Chestnut', hexCode: '#A7734E', undertone: 'neutral', description: 'Dusky skin with balanced neutral undertones', swatchUrl: 'https://images.unsplash.com/photo-1512496015851-a90fb38ba796?auto=format&fit=crop&w=300&q=80', image: 'https://images.unsplash.com/photo-1631729371254-42c2892f0e6e?auto=format&fit=crop&w=600&q=80' },
+  { id: 'sh-107', name: '410 Deep Espresso', hexCode: '#7A472E', undertone: 'warm', description: 'Deep rich skin with warm red/bronze nuances', swatchUrl: 'https://images.unsplash.com/photo-1512496015851-a90fb38ba796?auto=format&fit=crop&w=300&q=80', image: 'https://images.unsplash.com/photo-1631729371254-42c2892f0e6e?auto=format&fit=crop&w=600&q=80' },
+  { id: 'sh-108', name: '440 Rich Ebony', hexCode: '#512F1F', undertone: 'cool', description: 'Deepest skin tone with cool undertones', swatchUrl: 'https://images.unsplash.com/photo-1512496015851-a90fb38ba796?auto=format&fit=crop&w=300&q=80', image: 'https://images.unsplash.com/photo-1631729371254-42c2892f0e6e?auto=format&fit=crop&w=600&q=80' },
 ];
 
 export const INDIAN_LIP_SHADES: ProductShade[] = [
@@ -111,7 +111,7 @@ export const FLAGSHIP_PRODUCTS: Product[] = [
       'https://images.unsplash.com/photo-1631729371254-42c2892f0e6e?auto=format&fit=crop&w=800&q=80',
       'https://images.unsplash.com/photo-1616683693504-3ea7e9ad6fec?auto=format&fit=crop&w=800&q=80',
       'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=800&q=80',
-      'https://images.unsplash.com/photo-1516972810927-80185027ca84?auto=format&fit=crop&w=800&q=80',
+      'https://images.unsplash.com/photo-1512496015851-a90fb38ba796?auto=format&fit=crop&w=800&q=80',
     ],
     primaryImage: 'https://images.unsplash.com/photo-1631729371254-42c2892f0e6e?auto=format&fit=crop&w=800&q=80',
     thumbnail: 'https://images.unsplash.com/photo-1631729371254-42c2892f0e6e?auto=format&fit=crop&w=400&q=80',
@@ -119,14 +119,14 @@ export const FLAGSHIP_PRODUCTS: Product[] = [
       'https://images.unsplash.com/photo-1631729371254-42c2892f0e6e?auto=format&fit=crop&w=800&q=80',
       'https://images.unsplash.com/photo-1616683693504-3ea7e9ad6fec?auto=format&fit=crop&w=800&q=80',
       'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=800&q=80',
-      'https://images.unsplash.com/photo-1516972810927-80185027ca84?auto=format&fit=crop&w=800&q=80',
+      'https://images.unsplash.com/photo-1512496015851-a90fb38ba796?auto=format&fit=crop&w=800&q=80',
     ],
     lifestyleImage: 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=800&q=80',
     alternateViews: [
       'https://images.unsplash.com/photo-1616683693504-3ea7e9ad6fec?auto=format&fit=crop&w=800&q=80',
-      'https://images.unsplash.com/photo-1516972810927-80185027ca84?auto=format&fit=crop&w=800&q=80',
+      'https://images.unsplash.com/photo-1512496015851-a90fb38ba796?auto=format&fit=crop&w=800&q=80',
     ],
-    swatchImage: 'https://images.unsplash.com/photo-1516972810927-80185027ca84?auto=format&fit=crop&w=800&q=80',
+    swatchImage: 'https://images.unsplash.com/photo-1512496015851-a90fb38ba796?auto=format&fit=crop&w=800&q=80',
     shades: INDIAN_FOUNDATION_SHADES,
     skinTypeCompatibility: ['Dry', 'Normal', 'Combination'],
     undertones: ['warm', 'neutral', 'olive'],
@@ -240,13 +240,13 @@ export const FLAGSHIP_PRODUCTS: Product[] = [
     reviewCount: 410,
     verifiedPurchaseCount: 380,
     images: [
-      'https://images.unsplash.com/photo-1608248597359-00994f17fa39?auto=format&fit=crop&w=800&q=80',
+      'https://images.unsplash.com/photo-1547887537-6158d64c35b3?auto=format&fit=crop&w=800&q=80',
       'https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&w=800&q=80',
     ],
-    primaryImage: 'https://images.unsplash.com/photo-1608248597359-00994f17fa39?auto=format&fit=crop&w=800&q=80',
-    thumbnail: 'https://images.unsplash.com/photo-1608248597359-00994f17fa39?auto=format&fit=crop&w=400&q=80',
+    primaryImage: 'https://images.unsplash.com/photo-1547887537-6158d64c35b3?auto=format&fit=crop&w=800&q=80',
+    thumbnail: 'https://images.unsplash.com/photo-1547887537-6158d64c35b3?auto=format&fit=crop&w=400&q=80',
     gallery: [
-      'https://images.unsplash.com/photo-1608248597359-00994f17fa39?auto=format&fit=crop&w=800&q=80',
+      'https://images.unsplash.com/photo-1547887537-6158d64c35b3?auto=format&fit=crop&w=800&q=80',
       'https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&w=800&q=80',
     ],
     lifestyleImage: 'https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&w=800&q=80',
@@ -348,13 +348,13 @@ export const FLAGSHIP_PRODUCTS: Product[] = [
     reviewCount: 290,
     images: [
       'https://images.unsplash.com/photo-1620916566398-39f1143ab7be?auto=format&fit=crop&w=800&q=80',
-      'https://images.unsplash.com/photo-1608248597359-00994f17fa39?auto=format&fit=crop&w=800&q=80',
+      'https://images.unsplash.com/photo-1547887537-6158d64c35b3?auto=format&fit=crop&w=800&q=80',
     ],
     primaryImage: 'https://images.unsplash.com/photo-1620916566398-39f1143ab7be?auto=format&fit=crop&w=800&q=80',
     thumbnail: 'https://images.unsplash.com/photo-1620916566398-39f1143ab7be?auto=format&fit=crop&w=400&q=80',
     gallery: [
       'https://images.unsplash.com/photo-1620916566398-39f1143ab7be?auto=format&fit=crop&w=800&q=80',
-      'https://images.unsplash.com/photo-1608248597359-00994f17fa39?auto=format&fit=crop&w=800&q=80',
+      'https://images.unsplash.com/photo-1547887537-6158d64c35b3?auto=format&fit=crop&w=800&q=80',
     ],
     skinTypeCompatibility: ['Oily', 'Dry', 'Combination', 'Normal'],
     concerns: ['Dullness', 'Dehydration'],
@@ -818,13 +818,13 @@ export const FLAGSHIP_PRODUCTS: Product[] = [
     reviewCount: 1980,
     images: [
       'https://images.unsplash.com/photo-1527799820374-dcf8d9d4a388?auto=format&fit=crop&w=800&q=80',
-      'https://images.unsplash.com/photo-1608248597359-00994f17fa39?auto=format&fit=crop&w=800&q=80',
+      'https://images.unsplash.com/photo-1547887537-6158d64c35b3?auto=format&fit=crop&w=800&q=80',
     ],
     primaryImage: 'https://images.unsplash.com/photo-1527799820374-dcf8d9d4a388?auto=format&fit=crop&w=800&q=80',
     thumbnail: 'https://images.unsplash.com/photo-1527799820374-dcf8d9d4a388?auto=format&fit=crop&w=400&q=80',
     gallery: [
       'https://images.unsplash.com/photo-1527799820374-dcf8d9d4a388?auto=format&fit=crop&w=800&q=80',
-      'https://images.unsplash.com/photo-1608248597359-00994f17fa39?auto=format&fit=crop&w=800&q=80',
+      'https://images.unsplash.com/photo-1547887537-6158d64c35b3?auto=format&fit=crop&w=800&q=80',
     ],
     skinTypeCompatibility: ['Normal'],
     hairTypeCompatibility: ['All Hair Types', 'Straight', 'Wavy', 'Curly', 'Coily'],
@@ -1069,7 +1069,7 @@ const DEPARTMENTS_DATA: {
       'https://images.unsplash.com/photo-1556228720-195a672e8a03?auto=format&fit=crop&w=600&q=80',
       'https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?auto=format&fit=crop&w=600&q=80',
       'https://images.unsplash.com/photo-1620916566398-39f1143ab7be?auto=format&fit=crop&w=600&q=80',
-      'https://images.unsplash.com/photo-1608248597359-00994f17fa39?auto=format&fit=crop&w=600&q=80',
+      'https://images.unsplash.com/photo-1547887537-6158d64c35b3?auto=format&fit=crop&w=600&q=80',
     ],
   },
   {
@@ -1201,7 +1201,7 @@ const generateProceduralCatalog = (): Product[] => {
           gallery: prodImages,
           lifestyleImage: secondaryImg,
           swatchImage: subcat.includes('Foundation')
-            ? 'https://images.unsplash.com/photo-1516972810927-80185027ca84?auto=format&fit=crop&w=400&q=80'
+            ? 'https://images.unsplash.com/photo-1512496015851-a90fb38ba796?auto=format&fit=crop&w=400&q=80'
             : subcat.includes('Lipstick')
             ? 'https://images.unsplash.com/photo-1586495777744-4413f21062fa?auto=format&fit=crop&w=400&q=80'
             : undefined,
@@ -1431,7 +1431,7 @@ export const INITIAL_INDIAN_ORDERS: Order[] = [
         price: 1199,
         mrp: 1499,
         quantity: 1,
-        image: 'https://images.unsplash.com/photo-1608248597359-00994f17fa39?auto=format&fit=crop&w=800&q=80',
+        image: 'https://images.unsplash.com/photo-1547887537-6158d64c35b3?auto=format&fit=crop&w=800&q=80',
       },
     ],
     subtotal: 3098,

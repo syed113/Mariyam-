@@ -13,6 +13,7 @@ import {
   AuditLog,
 } from '../types';
 import { INITIAL_PRODUCTS, INITIAL_ORDERS } from '../data/initialCatalog';
+import { LILIUM_PRICE_REV } from '../data/liliumCatalogData';
 import { getCurrentUser, loginWithDemoRole, logoutUser } from '../services/authService';
 
 interface UserProfile {
@@ -27,15 +28,16 @@ interface UserProfile {
 interface PromoCode {
   code: string;
   discountPercent: number;
+  minOrder: number;
   description: string;
 }
 
 const VALID_PROMOS: Record<string, PromoCode> = {
-  LUXE20: { code: 'LUXE20', discountPercent: 20, description: '20% Off Launch Special' },
-  GLAM15: { code: 'GLAM15', discountPercent: 15, description: '15% Off Beauty Lover Discount' },
-  MARIYAM10: { code: 'MARIYAM10', discountPercent: 10, description: '10% Welcome VIP Code' },
-  REWARD200: { code: 'REWARD200', discountPercent: 15, description: '₹200 Loyalty Voucher' },
-  REWARD500: { code: 'REWARD500', discountPercent: 25, description: '₹500 VIP Loyalty Voucher' },
+  LUXE20: { code: 'LUXE20', discountPercent: 20, minOrder: 999, description: '20% Off Launch Special' },
+  GLAM15: { code: 'GLAM15', discountPercent: 15, minOrder: 499, description: '15% Off Beauty Lover Discount' },
+  MARIYAM10: { code: 'MARIYAM10', discountPercent: 10, minOrder: 0, description: '10% Welcome VIP Code' },
+  REWARD200: { code: 'REWARD200', discountPercent: 15, minOrder: 1500, description: '₹200 Loyalty Voucher' },
+  REWARD500: { code: 'REWARD500', discountPercent: 25, minOrder: 2500, description: '₹500 VIP Loyalty Voucher' },
 };
 
 const INITIAL_TICKETS: SupportTicket[] = [
@@ -150,12 +152,16 @@ interface StoreContextType {
 const StoreContext = createContext<StoreContextType | undefined>(undefined);
 
 export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  // Load products (migrate stale Lilium image paths from older cached catalogs)
+  // Load products (migrate stale Lilium image paths and pre-PDF pricing from older cached catalogs)
   const [products, setProducts] = useState<Product[]>(() => {
     const saved = localStorage.getItem('mm_products');
-    if (!saved) return INITIAL_PRODUCTS;
+    if (!saved) {
+      localStorage.setItem('mm_lilium_price_rev', LILIUM_PRICE_REV);
+      return INITIAL_PRODUCTS;
+    }
     try {
       const parsed: Product[] = JSON.parse(saved);
+      const needsLiliumPriceSync = localStorage.getItem('mm_lilium_price_rev') !== LILIUM_PRICE_REV;
       const initialMap = new Map(INITIAL_PRODUCTS.map((p) => [p.id, p]));
       const merged = parsed
         .filter((item) => item.catalogAuditStatus !== 'Quarantined Synthetic' && !item.id.startsWith('sku-'))
@@ -167,12 +173,35 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
             (item.thumbnail || '').includes('/lilium/thumb-');
           return {
             ...item,
-            priceInr: item.priceInr ?? item.price,
-            mrpInr: item.mrpInr ?? item.mrp,
+            ...(needsLiliumPriceSync
+              ? {
+                  price: seed.price,
+                  mrp: seed.mrp,
+                  priceInr: seed.priceInr,
+                  mrpInr: seed.mrpInr,
+                  b2cPrice: seed.b2cPrice,
+                  b2bPrice: seed.b2bPrice,
+                  tradeMarginPercent: seed.tradeMarginPercent,
+                  gstInfo: seed.gstInfo,
+                  compareAtPrice: seed.compareAtPrice,
+                  discountPercent: seed.discountPercent,
+                  description: seed.description,
+                  inStock: seed.inStock,
+                  stockCount: seed.stockCount,
+                  status: seed.status,
+                  needsReview: seed.needsReview,
+                  reviewFlags: seed.reviewFlags,
+                  publishStatus: seed.publishStatus,
+                  isPublished: seed.isPublished,
+                }
+              : {
+                  priceInr: item.priceInr ?? item.price,
+                  mrpInr: item.mrpInr ?? item.mrp,
+                  needsReview: item.needsReview ?? seed.needsReview,
+                }),
             sourcePage: item.sourcePage ?? seed.sourcePage,
             ingredientsOrSpecs: item.ingredientsOrSpecs ?? seed.ingredientsOrSpecs,
             authorizedSeller: item.authorizedSeller ?? true,
-            needsReview: item.needsReview ?? seed.needsReview,
             ...(hasOldPath
               ? {
                   images: seed.images,
@@ -184,6 +213,9 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
               : {}),
           };
         });
+      if (needsLiliumPriceSync) {
+        localStorage.setItem('mm_lilium_price_rev', LILIUM_PRICE_REV);
+      }
       const existingIds = new Set(merged.map((p) => p.id));
       const missingInitial = INITIAL_PRODUCTS.filter((p) => !existingIds.has(p.id));
       return missingInitial.length > 0 ? [...merged, ...missingInitial] : merged;
@@ -609,6 +641,9 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   // Cart operations
   const addToCart = (product: Product, quantity = 1, shade?: ProductShade) => {
+    if (!product.inStock || !Number.isFinite(product.price) || product.price <= 0) {
+      return;
+    }
     const shadeKey = shade ? shade.id : 'default';
     const itemId = `${product.id}-${shadeKey}`;
 
@@ -627,7 +662,7 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         price: product.price,
         compareAtPrice: product.compareAtPrice,
         mrp: product.mrp,
-        image: product.thumbnail || product.images[0] || 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e',
+        image: product.thumbnail || product.images[0] || 'https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&w=600&q=80',
         quantity,
         selectedShade: shade,
         sizeVolume: product.sizeVolume,
@@ -659,14 +694,15 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setAppliedPromo(null);
   };
 
-  // Promo code
+  // Promo code (enforces server-aligned minimum order thresholds)
   const applyPromo = (code: string) => {
     const upper = code.trim().toUpperCase();
-    if (VALID_PROMOS[upper]) {
-      setAppliedPromo(VALID_PROMOS[upper]);
-      return true;
-    }
-    return false;
+    const rule = VALID_PROMOS[upper];
+    if (!rule) return false;
+    const subtotalNow = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+    if (subtotalNow < rule.minOrder) return false;
+    setAppliedPromo(rule);
+    return true;
   };
 
   const removePromo = () => {
@@ -691,7 +727,7 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setUser((prev) => ({ ...prev, ...updated }));
   };
 
-  // Create order
+  // Create order (preview mode: never marks non-COD orders as Paid without live payment verification)
   const createOrder = ({
     shippingAddress,
     paymentMethod,
@@ -706,6 +742,7 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const expressSurcharge = shippingMethod === 'express' ? 150 : 0;
     const effectiveShipping = cartShipping + expressSurcharge;
     const effectiveTotal = cartTotal + expressSurcharge;
+    const isCod = paymentMethod === 'Cash on Delivery';
 
     const orderItems = cart.map((c) => ({
       productId: c.productId,
@@ -721,14 +758,14 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       id: `ord-${Date.now()}`,
       orderNumber,
       date: new Date().toLocaleDateString('en-IN', { month: 'long', day: 'numeric', year: 'numeric' }),
-      status: 'Confirmed',
+      status: isCod ? 'Confirmed' : 'Processing',
       items: orderItems,
       subtotal: cartSubtotal,
       shippingCost: effectiveShipping,
       discount: cartDiscount,
       total: effectiveTotal,
       paymentMethod,
-      paymentStatus: paymentMethod === 'Cash on Delivery' ? 'Pending COD' : 'Paid',
+      paymentStatus: isCod ? 'Pending COD' : 'Pending',
       city: shippingAddress.city || selectedCity || 'Bengaluru',
       pincode: shippingAddress.postalCode || selectedPincode || '560038',
       shippingAddress,
@@ -741,20 +778,22 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       }),
       trackingSteps: [
         {
-          title: 'Order Confirmed & Payment Verified',
+          title: isCod ? 'Preview Order Recorded (COD Pending)' : 'Preview Order Recorded (Payment Pending)',
           date: 'Just now',
           completed: true,
-          description: 'Payment authorized with 100% authenticity guarantee and invoice generated.',
+          description: isCod
+            ? 'Recorded in browser preview mode. Live backend dispatch activates after production deployment.'
+            : 'Recorded in browser preview mode. No real payment was charged.',
         },
         {
           title: `Atelier Packing at ${selectedCity} Fulfilment Hub`,
-          date: 'Within 6 hours',
+          date: 'Pending confirmation',
           completed: false,
           description: 'Sanitized clinical packing in thermal eco-luxury protective boxes.',
         },
         {
           title: 'Dispatched with Delhivery Express Courier',
-          date: 'Tomorrow, 09:00 AM',
+          date: 'Pending dispatch',
           completed: false,
           description: 'Carrier tracking scan and executive contact SMS dispatched.',
         },
@@ -769,12 +808,14 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
     setOrders((prev) => [newOrder, ...prev]);
 
-    // Award rewards points: 1 point per ₹10 spent
-    const earnedPoints = Math.round(cartTotal / 10);
-    setUser((prev) => ({
-      ...prev,
-      rewardPoints: prev.rewardPoints + earnedPoints,
-    }));
+    // Award rewards points: 1 point per ₹10 spent (preview local tracking only)
+    if (isCod) {
+      const earnedPoints = Math.round(cartTotal / 10);
+      setUser((prev) => ({
+        ...prev,
+        rewardPoints: prev.rewardPoints + earnedPoints,
+      }));
+    }
 
     clearCart();
     return newOrder;
@@ -791,7 +832,8 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   }, 0);
   const baseSavings = Math.max(0, totalMrp - cartSubtotal);
 
-  const cartDiscount = appliedPromo
+  const promoEligible = appliedPromo && cartSubtotal >= appliedPromo.minOrder;
+  const cartDiscount = promoEligible
     ? Math.round(((cartSubtotal * appliedPromo.discountPercent) / 100) * 100) / 100
     : 0;
 

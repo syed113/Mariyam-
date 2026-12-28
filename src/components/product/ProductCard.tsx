@@ -375,7 +375,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, showCompare =
             color="primary"
             fullWidth
             onClick={handleAdd}
-            disabled={product.inStock === false}
+            disabled={product.inStock === false || product.price <= 0}
             startIcon={justAdded ? <CheckIcon sx={{ fontSize: 13 }} /> : <ShoppingBagIcon sx={{ fontSize: 13 }} />}
             sx={{
               py: { xs: 0.55, sm: 0.7 },
@@ -391,7 +391,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, showCompare =
               '&:hover': { bgcolor: justAdded ? '#1B5E20' : undefined },
             }}
           >
-            {justAdded ? 'Added' : 'Add to Bag'}
+            {product.price <= 0 ? 'Price TBA' : product.inStock === false ? 'Unavailable' : justAdded ? 'Added' : 'Add to Bag'}
           </Button>
 
           {/* Bottom Secondary Affordance: Compare checkbox */}

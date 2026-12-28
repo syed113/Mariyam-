@@ -36,20 +36,6 @@ import { formatCurrency } from '../utils/format';
 
 type ShopTabValue = ProductCategory | 'Lilium';
 const CATEGORIES: ShopTabValue[] = ['All', 'Lilium', 'Makeup', 'Skincare', 'Haircare', 'Fragrance', 'Bath & Body', "Men's Grooming"];
-const BRANDS = [
-  'Mariyam Maquillage',
-  'Lilium',
-  'Charlotte Tilbury',
-  'Dior',
-  'Huda Beauty',
-  'NARS',
-  'Kay Beauty',
-  'Lakmé',
-  'SUGAR Cosmetics',
-  'PAC Cosmetics',
-  'Minimalist',
-  'Laneige',
-];
 const SKIN_TYPES = ['Oily', 'Dry', 'Combination', 'Normal', 'Sensitive'];
 
 interface ProductsPageProps {
@@ -60,6 +46,18 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ defaultLiliumTab = f
   const { products } = useStore();
   const [searchParams, setSearchParams] = useSearchParams();
 
+  const availableBrands = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const p of products) {
+      counts.set(p.brand, (counts.get(p.brand) || 0) + 1);
+    }
+    const pinned = ['Mariyam Maquillage', 'Lilium'];
+    const rest = Array.from(counts.keys())
+      .filter((b) => !pinned.includes(b))
+      .sort((a, b) => a.localeCompare(b));
+    return [...pinned.filter((b) => counts.has(b)), ...rest];
+  }, [products]);
+
   const categoryParam = (searchParams.get('cat') as ProductCategory) || 'All';
   const searchParam = searchParams.get('search') || '';
   const brandParam = searchParams.get('brand') || (defaultLiliumTab ? 'Lilium' : '');
@@ -68,7 +66,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ defaultLiliumTab = f
   const [searchQuery, setSearchQuery] = useState(searchParam);
   const [selectedBrands, setSelectedBrands] = useState<string[]>(brandParam ? [brandParam] : []);
   const [selectedSkinTypes, setSelectedSkinTypes] = useState<string[]>([]);
-  const [priceRange, setPriceRange] = useState<number[]>([0, 5000]);
+  const [priceRange, setPriceRange] = useState<number[]>([0, 10000]);
   const [inStockOnly, setInStockOnly] = useState(false);
   const [sortBy, setSortBy] = useState('featured');
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
@@ -85,18 +83,20 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ defaultLiliumTab = f
       setSelectedBrands(['Lilium']);
       return;
     }
-    if (categoryParam) setCategory(categoryParam);
+    setCategory(categoryParam || 'All');
   }, [categoryParam, defaultLiliumTab]);
 
   useEffect(() => {
-    if (searchParam) setSearchQuery(searchParam);
+    setSearchQuery(searchParam);
   }, [searchParam]);
 
   useEffect(() => {
     if (brandParam) {
       setSelectedBrands([brandParam]);
+    } else if (!defaultLiliumTab) {
+      setSelectedBrands([]);
     }
-  }, [brandParam]);
+  }, [brandParam, defaultLiliumTab]);
 
   const handleCategoryChange = (newTab: ShopTabValue) => {
     if (newTab === 'Lilium') {
@@ -125,7 +125,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ defaultLiliumTab = f
     setSearchQuery('');
     setSelectedBrands([]);
     setSelectedSkinTypes([]);
-    setPriceRange([0, 5000]);
+    setPriceRange([0, 10000]);
     setInStockOnly(false);
     setSortBy('featured');
     setSearchParams({});
@@ -135,13 +135,21 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ defaultLiliumTab = f
     const result = products.filter((p) => {
       // Category
       if (category !== 'All' && p.category !== category) return false;
-      // Search
+      // Search (matches name, brand, SKU, subcategory, concerns, and description)
       if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const matchesName = p.name.toLowerCase().includes(q);
-        const matchesBrand = p.brand.toLowerCase().includes(q);
-        const matchesDesc = p.description.toLowerCase().includes(q);
-        if (!matchesName && !matchesBrand && !matchesDesc) return false;
+        const q = searchQuery.trim().toLowerCase();
+        const haystack = [
+          p.name,
+          p.brand,
+          p.sku,
+          p.subcategory,
+          p.category,
+          p.description,
+          ...(p.concerns || []),
+        ]
+          .join(' ')
+          .toLowerCase();
+        if (!haystack.includes(q)) return false;
       }
       // Brand
       if (selectedBrands.length > 0 && !selectedBrands.includes(p.brand)) return false;
@@ -180,7 +188,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ defaultLiliumTab = f
           Brand
         </Typography>
         <FormGroup>
-          {BRANDS.map((brand) => (
+          {availableBrands.map((brand) => (
             <FormControlLabel
               key={brand}
               control={
@@ -215,8 +223,8 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ defaultLiliumTab = f
           onChange={(_, val) => setPriceRange(val as number[])}
           valueLabelDisplay="auto"
           min={0}
-          max={5000}
-          step={50}
+          max={10000}
+          step={100}
           sx={{ color: '#B76E79' }}
         />
       </Box>

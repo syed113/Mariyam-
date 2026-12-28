@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   AppBar,
   Toolbar,
@@ -14,7 +14,6 @@ import {
   Box,
   Container,
   Badge,
-  InputBase,
 } from '@mui/material';
 import MenuIcon from '@mui/icons-material/Menu';
 import CloseIcon from '@mui/icons-material/Close';
@@ -35,25 +34,13 @@ const navItems = [
   { label: 'AI Matcher', path: '/quiz', highlight: true },
   { label: 'Routine', path: '/routine-builder' },
   { label: 'AI Hub', path: '/ai-hub' },
-  { label: 'Admin', path: '/admin' },
 ];
 
 export const Navbar: React.FC = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
 
-  const { cartCount, wishlist, setIsCartOpen, setIsAdvisorOpen, user } = useStore();
-  const navigate = useNavigate();
+  const { cartCount, wishlist, setIsCartOpen, setIsAdvisorOpen, setIsSearchOpen, user } = useStore();
   const location = useLocation();
-
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (searchQuery.trim()) {
-      navigate(`/shop?search=${encodeURIComponent(searchQuery.trim())}`);
-      setSearchOpen(false);
-    }
-  };
 
   return (
     <>
@@ -205,47 +192,13 @@ export const Navbar: React.FC = () => {
 
             {/* Zone 3: Actions (Search, Wishlist, Account, Cart) */}
             <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 0.25, sm: 0.75, lg: 0.35, xl: 1 }, flexShrink: 0 }}>
-              {/* Desktop Search expander */}
-              {searchOpen ? (
-                <Box
-                  component="form"
-                  onSubmit={handleSearchSubmit}
-                  sx={{
-                    display: { xs: 'none', lg: 'flex' },
-                    alignItems: 'center',
-                    bgcolor: '#FAF8F5',
-                    borderRadius: 2,
-                    px: 1.2,
-                    py: 0.3,
-                    border: '1px solid #B76E79',
-                  }}
-                >
-                  <InputBase
-                    placeholder="Search..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    autoFocus
-                    sx={{ fontSize: '0.8rem', width: 135 }}
-                  />
-                  <IconButton type="submit" size="small" aria-label="Submit search">
-                    <SearchIcon sx={{ fontSize: 17, color: '#B76E79' }} />
-                  </IconButton>
-                  <IconButton size="small" onClick={() => setSearchOpen(false)} aria-label="Close search">
-                    <CloseIcon sx={{ fontSize: 15, color: '#888' }} />
-                  </IconButton>
-                </Box>
-              ) : (
-                <IconButton onClick={() => setSearchOpen(true)} sx={{ color: '#2c2c2c', p: { xs: 0.75, sm: 0.9, lg: 0.7 } }} aria-label="Search">
-                  <SearchIcon sx={{ fontSize: { xs: 21, sm: 22 } }} />
-                </IconButton>
-              )}
-
-              {/* Mobile toggle when search is open */}
-              {searchOpen && (
-                <IconButton onClick={() => setSearchOpen(false)} sx={{ display: { xs: 'inline-flex', lg: 'none' }, color: '#2c2c2c', p: 0.75 }} aria-label="Close search">
-                  <CloseIcon sx={{ fontSize: 21 }} />
-                </IconButton>
-              )}
+              <IconButton
+                onClick={() => setIsSearchOpen(true)}
+                sx={{ color: '#2c2c2c', p: { xs: 0.75, sm: 0.9, lg: 0.7 } }}
+                aria-label="Search"
+              >
+                <SearchIcon sx={{ fontSize: { xs: 21, sm: 22 } }} />
+              </IconButton>
 
               {/* Wishlist (hidden on tiny <600px phones; available in Account & Drawer) */}
               <IconButton
@@ -287,35 +240,6 @@ export const Navbar: React.FC = () => {
               </IconButton>
             </Box>
           </Toolbar>
-
-          {/* Mobile & Tablet Search Row (prevents toolbar overflow) */}
-          {searchOpen && (
-            <Box
-              component="form"
-              onSubmit={handleSearchSubmit}
-              sx={{
-                display: { xs: 'flex', lg: 'none' },
-                alignItems: 'center',
-                bgcolor: '#FAF8F5',
-                borderRadius: 2,
-                px: 1.5,
-                py: 0.5,
-                mb: 1.25,
-                border: '1px solid #B76E79',
-              }}
-            >
-              <InputBase
-                placeholder="Search lipstick, serum, shade..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                autoFocus
-                sx={{ fontSize: '0.88rem', flex: 1 }}
-              />
-              <IconButton type="submit" size="small" aria-label="Submit search">
-                <SearchIcon sx={{ fontSize: 19, color: '#B76E79' }} />
-              </IconButton>
-            </Box>
-          )}
         </Container>
       </AppBar>
 
@@ -335,7 +259,7 @@ export const Navbar: React.FC = () => {
               MAQUILLAGE
             </Typography>
           </Box>
-          <IconButton onClick={() => setMobileOpen(false)}>
+          <IconButton onClick={() => setMobileOpen(false)} aria-label="Close menu">
             <CloseIcon />
           </IconButton>
         </Box>
@@ -360,20 +284,6 @@ export const Navbar: React.FC = () => {
           <ListItem disablePadding sx={{ mt: 1 }}>
             <ListItemButton
               component={Link}
-              to="/beauty-personal-care"
-              onClick={() => setMobileOpen(false)}
-              sx={{
-                borderRadius: 2,
-                border: '1px solid rgba(183,110,121,0.2)',
-                bgcolor: location.pathname.startsWith('/beauty-personal-care') ? 'rgba(183, 110, 121, 0.12)' : 'transparent',
-              }}
-            >
-              <ListItemText primary="Beauty & Personal Care (50)" primaryTypographyProps={{ fontWeight: 600 }} />
-            </ListItemButton>
-          </ListItem>
-          <ListItem disablePadding sx={{ mt: 1 }}>
-            <ListItemButton
-              component={Link}
               to="/ai-hub/join"
               onClick={() => setMobileOpen(false)}
               sx={{ borderRadius: 2, border: '1px solid rgba(183,110,121,0.2)' }}
@@ -390,6 +300,16 @@ export const Navbar: React.FC = () => {
             >
               <PersonOutlineOutlinedIcon sx={{ mr: 1, color: '#B76E79' }} />
               <ListItemText primary="My Account / Orders" primaryTypographyProps={{ fontWeight: 600 }} />
+            </ListItemButton>
+          </ListItem>
+          <ListItem disablePadding sx={{ mt: 1 }}>
+            <ListItemButton
+              component={Link}
+              to="/admin"
+              onClick={() => setMobileOpen(false)}
+              sx={{ borderRadius: 2, color: '#777' }}
+            >
+              <ListItemText primary="Admin Portal" primaryTypographyProps={{ fontSize: '0.88rem', fontWeight: 500 }} />
             </ListItemButton>
           </ListItem>
         </List>

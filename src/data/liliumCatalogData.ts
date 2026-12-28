@@ -210,9 +210,9 @@ function buildLiliumProduct(seed: LiliumProductSeed): Product {
       ? Math.round(((effectiveMrp - priceEntry.b2bRateWithGst) / effectiveMrp) * 1000) / 10
       : undefined;
   const hasFlaggedNote = Boolean(priceEntry?.note) || isUnpriced;
-  const pricingNote = isUnpriced
-    ? 'MP_SUPER_PRICE_LIST.pdf row 21 (Facial Kit In Pouch 60 GM) has blank MRP/rate; price pending supplier confirmation.'
-    : `MRP verified from MP_SUPER_PRICE_LIST.pdf row ${priceEntry.pdfRow} (${priceEntry.pdfWeight}, ${priceEntry.gstInfo}).${priceEntry.note ? ` ${priceEntry.note}` : ''}`;
+  const publicPackNote = isUnpriced
+    ? 'Pricing and availability pending final confirmation.'
+    : `Official catalogue p.${seed.page} · ${seed.sizeVolume}.`;
   const ingredientsOrSpecs = `${seed.keyIngredients.join(', ')} • ${seed.sizeVolume} • Catalog p.${seed.page}`;
 
   return {
@@ -255,7 +255,7 @@ function buildLiliumProduct(seed: LiliumProductSeed): Product {
     concerns: seed.concerns,
     keyIngredients: seed.keyIngredients,
     shortDescription: seed.shortDescription,
-    description: `${seed.description} (Catalog p.${seed.page}. ${pricingNote})`,
+    description: `${seed.description} (${publicPackNote})`,
     benefits: seed.benefits,
     ingredients: `${seed.keyIngredients.join(', ')}, Aqua, Glycerin, Gentle Stabilizer Base. Refer to physical pack for complete INCI list.`,
     howToUse: seed.howToUse,
@@ -1803,6 +1803,8 @@ const LILIUM_SEEDS: LiliumProductSeed[] = [
 ];
 
 export const LILIUM_PRODUCTS: Product[] = LILIUM_SEEDS.map(buildLiliumProduct);
+
+export const LILIUM_PRICE_REV = 'mp-super-2026-12-v2';
 
 export const LILIUM_PRICE_REVIEW_FLAG = {
   needsManualReview: true,

@@ -8,10 +8,10 @@
 export const HERO_ASSETS = {
   // Main Homepage Campaign Flatlay: Luxury beauty cosmetics on marble with rose petals and gold accents
   homeHero: 'https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&w=1200&q=85',
-  homeHeroSecondary: 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=1000&q=85',
+  homeHeroSecondary: 'https://images.unsplash.com/photo-1547887537-6158d64c35b3?auto=format&fit=crop&w=1000&q=85',
 
   // Luxury flatlay used by the homepage hero card
-  luxuryFlatlay: 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=1200&q=85',
+  luxuryFlatlay: 'https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&w=1200&q=85',
 
   // Bridal Atelier: Opulent bridal beauty trousseau with golden kundan jewelry & camera-flash perfection
   bridalHero: 'https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?auto=format&fit=crop&w=1200&q=85',
@@ -22,7 +22,7 @@ export const HERO_ASSETS = {
   giftingUnboxing: 'https://images.unsplash.com/photo-1513885535751-8b9238bd345a?auto=format&fit=crop&w=1000&q=85',
 
   // AI Shade & Complexion Studio: Diverse South Asian foundation swatch drips and pipette drops
-  aiComplexion: 'https://images.unsplash.com/photo-1516972810927-80185027ca84?auto=format&fit=crop&w=1000&q=85',
+  aiComplexion: 'https://images.unsplash.com/photo-1512496015851-a90fb38ba796?auto=format&fit=crop&w=1000&q=85',
 
   // Clinical Skincare Science: Dropper bottles and botanical formulation laboratory
   skincareScience: 'https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?auto=format&fit=crop&w=1000&q=85',
@@ -55,9 +55,9 @@ export const CATEGORY_ASSETS = [
   },
   {
     title: 'Bath & Body Luxury',
-    subtitle: 'Whipped Shea Butters & Gourmet Vanilla Creams',
+    subtitle: 'Whipped Shea Butters & Botanical Body Care',
     cat: 'Bath & Body',
-    image: 'https://images.unsplash.com/photo-1608248597359-00994f17fa39?auto=format&fit=crop&w=800&q=80',
+    image: 'https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?auto=format&fit=crop&w=800&q=80',
   },
   {
     title: 'Men\'s Grooming',
@@ -67,9 +67,16 @@ export const CATEGORY_ASSETS = [
   },
   {
     title: 'Artisanal Tools',
-    subtitle: 'Taklon Fiber Brushes & Ergonomic Velvet Sponges',
+    subtitle: 'Rose-Gold Brushes & Velvet Blending Essentials',
     cat: 'Tools & Appliances',
-    image: 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=800&q=80',
+    image: 'https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&w=800&q=80',
+  },
+  {
+    title: 'Lilium Professional',
+    subtitle: 'Authorized Salon Skincare, Kits & Grooming',
+    cat: 'Lilium',
+    href: '/lilium',
+    image: '/images/products/lilium/pages/page-01.webp',
   },
 ];
 
@@ -106,10 +113,10 @@ export const SUBCATEGORY_IMAGE_REGISTRY: Record<string, string[]> = {
   ],
   Highlighter: [
     'https://images.unsplash.com/photo-1616683693504-3ea7e9ad6fec?auto=format&fit=crop&w=800&q=80', // Liquid illuminator
-    'https://images.unsplash.com/photo-1516972810927-80185027ca84?auto=format&fit=crop&w=800&q=80', // Champagne pearl
+    'https://images.unsplash.com/photo-1512496015851-a90fb38ba796?auto=format&fit=crop&w=800&q=80', // Champagne pearl
   ],
   'Setting Spray': [
-    'https://images.unsplash.com/photo-1608248597359-00994f17fa39?auto=format&fit=crop&w=800&q=80', // Fine mist spray bottle
+    'https://images.unsplash.com/photo-1547887537-6158d64c35b3?auto=format&fit=crop&w=800&q=80', // Fine mist spray bottle
     'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=800&q=80', // Setting mist
   ],
   Eyeshadow: [
@@ -137,12 +144,12 @@ export const SUBCATEGORY_IMAGE_REGISTRY: Record<string, string[]> = {
     'https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?auto=format&fit=crop&w=800&q=80', // Foaming pump
   ],
   Toner: [
-    'https://images.unsplash.com/photo-1608248597359-00994f17fa39?auto=format&fit=crop&w=800&q=80', // Clarifying essence bottle
+    'https://images.unsplash.com/photo-1547887537-6158d64c35b3?auto=format&fit=crop&w=800&q=80', // Clarifying essence bottle
     'https://images.unsplash.com/photo-1620916566398-39f1143ab7be?auto=format&fit=crop&w=800&q=80', // Rose essence
   ],
   Serum: [
     'https://images.unsplash.com/photo-1620916566398-39f1143ab7be?auto=format&fit=crop&w=800&q=80', // Amber serum dropper
-    'https://images.unsplash.com/photo-1608248597359-00994f17fa39?auto=format&fit=crop&w=800&q=80', // Peptide elixir
+    'https://images.unsplash.com/photo-1547887537-6158d64c35b3?auto=format&fit=crop&w=800&q=80', // Peptide elixir
     'https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?auto=format&fit=crop&w=800&q=80', // Active serum
   ],
   Moisturizer: [
@@ -154,7 +161,7 @@ export const SUBCATEGORY_IMAGE_REGISTRY: Record<string, string[]> = {
     'https://images.unsplash.com/photo-1620916566398-39f1143ab7be?auto=format&fit=crop&w=800&q=80', // Lightweight gel tube
   ],
   'Face Oil': [
-    'https://images.unsplash.com/photo-1608248597359-00994f17fa39?auto=format&fit=crop&w=800&q=80', // Botanical face oil
+    'https://images.unsplash.com/photo-1547887537-6158d64c35b3?auto=format&fit=crop&w=800&q=80', // Botanical face oil
     'https://images.unsplash.com/photo-1620916566398-39f1143ab7be?auto=format&fit=crop&w=800&q=80', // Rosehip oil
   ],
   'Sheet Mask': [
@@ -178,12 +185,12 @@ export const SUBCATEGORY_IMAGE_REGISTRY: Record<string, string[]> = {
     'https://images.unsplash.com/photo-1556228720-195a672e8a03?auto=format&fit=crop&w=800&q=80', // Argan hair butter
   ],
   'Hair Oil': [
-    'https://images.unsplash.com/photo-1608248597359-00994f17fa39?auto=format&fit=crop&w=800&q=80', // Rosemary herbal oil
+    'https://images.unsplash.com/photo-1547887537-6158d64c35b3?auto=format&fit=crop&w=800&q=80', // Rosemary herbal oil
     'https://images.unsplash.com/photo-1620916566398-39f1143ab7be?auto=format&fit=crop&w=800&q=80', // Cold-pressed hair elixir
   ],
   'Hair Serum': [
     'https://images.unsplash.com/photo-1535585209827-a15fcdbc4c2d?auto=format&fit=crop&w=800&q=80', // Gloss anti-frizz serum
-    'https://images.unsplash.com/photo-1608248597359-00994f17fa39?auto=format&fit=crop&w=800&q=80', // Heat protectant serum
+    'https://images.unsplash.com/photo-1547887537-6158d64c35b3?auto=format&fit=crop&w=800&q=80', // Heat protectant serum
   ],
   'Eau de Parfum': [
     'https://images.unsplash.com/photo-1547887537-6158d64c35b3?auto=format&fit=crop&w=800&q=80', // Crystal perfume flacon
@@ -195,23 +202,23 @@ export const SUBCATEGORY_IMAGE_REGISTRY: Record<string, string[]> = {
     'https://images.unsplash.com/photo-1547887537-6158d64c35b3?auto=format&fit=crop&w=800&q=80',
   ],
   'Body Butter': [
-    'https://images.unsplash.com/photo-1608248597359-00994f17fa39?auto=format&fit=crop&w=800&q=80', // Whipped vanilla body butter
+    'https://images.unsplash.com/photo-1547887537-6158d64c35b3?auto=format&fit=crop&w=800&q=80', // Whipped vanilla body butter
     'https://images.unsplash.com/photo-1556228720-195a672e8a03?auto=format&fit=crop&w=800&q=80', // Shea butter jar
   ],
   'Body Wash': [
     'https://images.unsplash.com/photo-1556228720-195a672e8a03?auto=format&fit=crop&w=800&q=80', // Luxe body wash bottle
-    'https://images.unsplash.com/photo-1608248597359-00994f17fa39?auto=format&fit=crop&w=800&q=80', // Botanical wash
+    'https://images.unsplash.com/photo-1547887537-6158d64c35b3?auto=format&fit=crop&w=800&q=80', // Botanical wash
   ],
   'Beard Oil': [
     'https://images.unsplash.com/photo-1621607512214-68297480165e?auto=format&fit=crop&w=800&q=80', // Dark amber beard oil
-    'https://images.unsplash.com/photo-1608248597359-00994f17fa39?auto=format&fit=crop&w=800&q=80', // Vetiver beard drop
+    'https://images.unsplash.com/photo-1547887537-6158d64c35b3?auto=format&fit=crop&w=800&q=80', // Vetiver beard drop
   ],
   'Makeup Brushes': [
     'https://images.unsplash.com/photo-1516914943479-89db7d9ae7f2?auto=format&fit=crop&w=800&q=80', // 12-piece brush set
     'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=800&q=80', // Bristle detail
   ],
   'Beauty Sponges': [
-    'https://images.unsplash.com/photo-1516972810927-80185027ca84?auto=format&fit=crop&w=800&q=80', // Teardrop blender sponge
+    'https://images.unsplash.com/photo-1512496015851-a90fb38ba796?auto=format&fit=crop&w=800&q=80', // Teardrop blender sponge
     'https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&w=800&q=80', // Velvet cosmetic sponge
   ],
 };

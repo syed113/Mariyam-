@@ -52,7 +52,7 @@ export const CartDrawer: React.FC = () => {
       setPromoInput('');
       setPromoError('');
     } else {
-      setPromoError('Invalid promo code. Try LUXE20 or GLAM15');
+      setPromoError('Invalid code or minimum order not met (MARIYAM10: any order, GLAM15: ₹499+, LUXE20: ₹999+).');
     }
   };
 
@@ -86,7 +86,7 @@ export const CartDrawer: React.FC = () => {
             Shopping Bag ({cart.length})
           </Typography>
         </Box>
-        <IconButton onClick={() => setIsCartOpen(false)} sx={{ color: '#666' }}>
+        <IconButton onClick={() => setIsCartOpen(false)} aria-label="Close shopping bag" sx={{ color: '#666' }}>
           <CloseIcon />
         </IconButton>
       </Box>
@@ -172,7 +172,7 @@ export const CartDrawer: React.FC = () => {
                       <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#1a1a1a', lineHeight: 1.3, fontSize: '0.85rem' }}>
                         {item.name}
                       </Typography>
-                      <IconButton size="small" onClick={() => removeFromCart(item.id)} sx={{ color: '#999', p: 0.2 }}>
+                      <IconButton size="small" aria-label={`Remove ${item.name}`} onClick={() => removeFromCart(item.id)} sx={{ color: '#999', p: 0.2 }}>
                         <DeleteOutlineIcon sx={{ fontSize: 18 }} />
                       </IconButton>
                     </Box>
@@ -222,13 +222,13 @@ export const CartDrawer: React.FC = () => {
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 1 }}>
                     {/* Stepper */}
                     <Box sx={{ display: 'flex', alignItems: 'center', border: '1px solid #ddd', borderRadius: 1 }}>
-                      <IconButton size="small" onClick={() => updateQuantity(item.id, item.quantity - 1)} sx={{ p: 0.3 }}>
+                      <IconButton size="small" aria-label={`Decrease quantity of ${item.name}`} onClick={() => updateQuantity(item.id, item.quantity - 1)} sx={{ p: 0.3 }}>
                         <RemoveIcon sx={{ fontSize: 14 }} />
                       </IconButton>
                       <Typography sx={{ px: 1, fontSize: '0.8rem', fontWeight: 600 }}>
                         {item.quantity}
                       </Typography>
-                      <IconButton size="small" onClick={() => updateQuantity(item.id, item.quantity + 1)} sx={{ p: 0.3 }}>
+                      <IconButton size="small" aria-label={`Increase quantity of ${item.name}`} onClick={() => updateQuantity(item.id, item.quantity + 1)} sx={{ p: 0.3 }}>
                         <AddIcon sx={{ fontSize: 14 }} />
                       </IconButton>
                     </Box>

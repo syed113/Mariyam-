@@ -268,21 +268,32 @@ export const QuickViewModal: React.FC = () => {
               {/* Stepper and Add to Bag */}
               <Box sx={{ display: 'flex', gap: 1.5, mt: 'auto', pt: 1 }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', border: '1px solid #ccc', borderRadius: 2, px: 0.5 }}>
-                  <Button size="small" onClick={() => setQuantity(Math.max(1, quantity - 1))} sx={{ minWidth: 28, p: 0.5 }}>-</Button>
+                  <Button size="small" aria-label="Decrease quantity" onClick={() => setQuantity(Math.max(1, quantity - 1))} sx={{ minWidth: 28, p: 0.5 }}>-</Button>
                   <Typography sx={{ px: 1.5, fontWeight: 700, fontSize: '0.85rem' }}>{quantity}</Typography>
-                  <Button size="small" onClick={() => setQuantity(quantity + 1)} sx={{ minWidth: 28, p: 0.5 }}>+</Button>
+                  <Button size="small" aria-label="Increase quantity" onClick={() => setQuantity(quantity + 1)} sx={{ minWidth: 28, p: 0.5 }}>+</Button>
                 </Box>
                 <Button
                   variant="contained"
                   color="primary"
                   fullWidth
+                  disabled={product.inStock === false || product.price <= 0}
                   onClick={handleAddToCart}
                   startIcon={justAdded ? <CheckIcon /> : <ShoppingBagIcon />}
                   sx={{ borderRadius: 2, fontWeight: 700, fontSize: '0.82rem' }}
                 >
-                  {justAdded ? 'Added to Bag!' : `Add to Bag · ${formatCurrency(product.price * quantity)}`}
+                  {product.price <= 0
+                    ? 'Price TBA'
+                    : product.inStock === false
+                    ? 'Out of Stock'
+                    : justAdded
+                    ? 'Added to Bag!'
+                    : `Add to Bag · ${formatCurrency(product.price * quantity)}`}
                 </Button>
-                <IconButton onClick={() => toggleWishlist(product.id)} sx={{ border: '1px solid #ddd', borderRadius: 2, color: wishlisted ? '#E91E63' : '#666' }}>
+                <IconButton
+                  aria-label={wishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
+                  onClick={() => toggleWishlist(product.id)}
+                  sx={{ border: '1px solid #ddd', borderRadius: 2, color: wishlisted ? '#E91E63' : '#666' }}
+                >
                   {wishlisted ? <FavoriteIcon /> : <FavoriteBorderIcon />}
                 </IconButton>
               </Box>
