@@ -195,7 +195,8 @@ export const ProductDetailPage: React.FC = () => {
                     sx={{
                       width: { xs: 60, sm: 80 },
                       height: { xs: 60, sm: 80 },
-                      objectFit: 'cover',
+                      objectFit: 'contain',
+                      bgcolor: '#fff',
                       borderRadius: 2,
                       cursor: 'pointer',
                       border: selectedImage === img ? '2px solid #B76E79' : '1px solid #ddd',

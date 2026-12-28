@@ -80,7 +80,7 @@ const RATE_SHEET_ROWS: RateSheetRow[] = [
   { sku: 'IND-COS-001', brand: 'Maybelline New York', name: 'Fit Me Matte + Poreless Liquid Foundation', packSize: '30 ml', tier: 'Mass / Daily', pdfCategory: 'Makeup', department: 'Makeup', subcategory: 'Face Makeup', brandType: 'International', b2cPrice: 329, b2bPrice: 237, tradeMarginPercent: 28, variantStatus: 'Needs Shade Verification' },
   { sku: 'IND-COS-002', brand: 'Maybelline New York', name: 'Lash Sensational Sky High Waterproof Mascara', packSize: '6 ml', tier: 'Mass / Daily', pdfCategory: 'Makeup', department: 'Makeup', subcategory: 'Eye Makeup', brandType: 'International', b2cPrice: 599, b2bPrice: 431, tradeMarginPercent: 28, variantStatus: 'Not Required' },
   { sku: 'IND-COS-003', brand: 'Lakmé', name: '9 to 5 Powerplay Priming Matte Lipstick', packSize: '3.6 g', tier: 'Mass / Daily', pdfCategory: 'Makeup', department: 'Makeup', subcategory: 'Lipsticks & Lip Care', brandType: 'Indian', b2cPrice: 390, b2bPrice: 292, tradeMarginPercent: 25, variantStatus: 'Needs Shade Verification' },
-  { sku: 'IND-COS-004', brand: 'MAC Cosmetics', name: 'MACximal / Retro Matte Lipstick - Ruby Woo', packSize: '3 g', tier: 'Luxury / Prestige', pdfCategory: 'Makeup', department: 'Makeup', subcategory: 'Premium Beauty', brandType: 'International', b2cPrice: 2300, b2bPrice: 1932, tradeMarginPercent: 16, variantStatus: 'Verified' },
+  { sku: 'IND-COS-004', brand: 'MAC Cosmetics', name: 'MACximal / Retro Matte Lipstick - Ruby Woo', packSize: '3 g', tier: 'Luxury / Prestige', pdfCategory: 'Makeup', department: 'Makeup', subcategory: 'Premium Beauty', brandType: 'International', b2cPrice: 2300, b2bPrice: 1932, tradeMarginPercent: 16, variantStatus: 'Verified', extraFlags: ['Mandatory pricing exception: verify 3 g vs 3.5 g pack discrepancy against physical SKU before final pricing (PDF lists 3 g; Excel workbook not supplied in repo)'] },
   { sku: 'IND-COS-005', brand: 'RENEE Cosmetics', name: 'Bollywood Filter Face Primer', packSize: '45 g', tier: 'D2C / Masstige', pdfCategory: 'Makeup', department: 'Makeup', subcategory: 'Face Makeup', brandType: 'Indian', b2cPrice: 649, b2bPrice: 441, tradeMarginPercent: 32, variantStatus: 'Verified', extraFlags: ['Clean 45 g single-pack shot (image_02.webp) promoted to primary; 15 g/45 g comparison graphic excluded from public gallery'] },
   { sku: 'IND-COS-006', brand: 'Cetaphil', name: 'Gentle Skin Cleanser', packSize: '125 ml', tier: 'Dermocosmetic', pdfCategory: 'Skincare', department: 'Skincare', subcategory: 'Face Wash & Cleansers', brandType: 'International', b2cPrice: 367, b2bPrice: 294, tradeMarginPercent: 20, variantStatus: 'Not Required' },
   { sku: 'IND-COS-007', brand: 'Minimalist', name: '10% Niacinamide Face Serum with Zinc', packSize: '30 ml', tier: 'D2C / Masstige', pdfCategory: 'Skincare', department: 'Skincare', subcategory: 'Face Serums', brandType: 'Indian', b2cPrice: 599, b2bPrice: 419, tradeMarginPercent: 30, variantStatus: 'Not Required' },
@@ -96,7 +96,7 @@ const RATE_SHEET_ROWS: RateSheetRow[] = [
   { sku: 'IND-COS-017', brand: 'Colorbar', name: 'Velvet Matte Lipstick', packSize: '4.2 g', tier: 'D2C / Masstige', pdfCategory: 'Makeup', department: 'Makeup', subcategory: 'Lipsticks & Lip Care', brandType: 'Indian', b2cPrice: 367, b2bPrice: 257, tradeMarginPercent: 30, variantStatus: 'Needs Shade Verification' },
   { sku: 'IND-COS-018', brand: "L'Oréal Paris", name: 'Infallible 32H Fresh Wear Foundation SPF 25', packSize: '30 ml', tier: 'D2C / Masstige', pdfCategory: 'Makeup', department: 'Makeup', subcategory: 'Face Makeup', brandType: 'International', b2cPrice: 989, b2bPrice: 732, tradeMarginPercent: 26, variantStatus: 'Needs Shade Verification' },
   { sku: 'IND-COS-019', brand: 'Plum', name: 'Green Tea Mattifying Moisturizer', packSize: '50 ml', tier: 'D2C / Masstige', pdfCategory: 'Skincare', department: 'Skincare', subcategory: 'Moisturizers', brandType: 'Indian', b2cPrice: 376, b2bPrice: 256, tradeMarginPercent: 32, variantStatus: 'Not Required' },
-  { sku: 'IND-COS-020', brand: 'Mamaearth', name: 'Ubtan Natural Glow Face Wash', packSize: '100 ml', tier: 'D2C / Masstige', pdfCategory: 'Skincare', department: 'Skincare', subcategory: 'Face Wash & Cleansers', brandType: 'Indian', b2cPrice: 249, b2bPrice: 174, tradeMarginPercent: 30, variantStatus: 'Needs Pack Verification', extraFlags: ['Primary source URL references 50 ml while rate sheet lists 100 ml; front label does not print volume'] },
+  { sku: 'IND-COS-020', brand: 'Mamaearth', name: 'Ubtan Natural Glow Face Wash', packSize: '100 ml', tier: 'D2C / Masstige', pdfCategory: 'Skincare', department: 'Skincare', subcategory: 'Face Wash & Cleansers', brandType: 'Indian', b2cPrice: 249, b2bPrice: 174, tradeMarginPercent: 30, variantStatus: 'Needs Pack Verification', extraFlags: ['Mandatory pricing exception: primary source URL references 50 ml while rate sheet lists 100 ml; front label does not print volume'] },
   { sku: 'IND-COS-021', brand: 'Faces Canada', name: 'Ultime Pro HD Intense Matte Lips + Primer', packSize: '1.4 g', tier: 'D2C / Masstige', pdfCategory: 'Makeup', department: 'Makeup', subcategory: 'Lipsticks & Lip Care', brandType: 'International', b2cPrice: 809, b2bPrice: 566, tradeMarginPercent: 30, variantStatus: 'Needs Shade Verification' },
   { sku: 'IND-COS-022', brand: 'Kay Beauty', name: 'Matte Drama Long Stay Lipstick', packSize: '4.2 g', tier: 'D2C / Masstige', pdfCategory: 'Makeup', department: 'Makeup', subcategory: 'Lipsticks & Lip Care', brandType: 'Indian', b2cPrice: 649, b2bPrice: 467, tradeMarginPercent: 28, variantStatus: 'Needs Shade Verification' },
   { sku: 'IND-COS-023', brand: 'Insight Cosmetics', name: 'Non Transfer Lip Color', packSize: '4 ml', tier: 'Mass / Daily', pdfCategory: 'Makeup', department: 'Makeup', subcategory: 'Lipsticks & Lip Care', brandType: 'Indian', b2cPrice: 130, b2bPrice: 91, tradeMarginPercent: 30, variantStatus: 'Needs Shade Verification' },
@@ -116,12 +116,12 @@ const RATE_SHEET_ROWS: RateSheetRow[] = [
   { sku: 'IND-COS-037', brand: 'Neutrogena', name: 'Ultra Sheer Dry-Touch Sunblock SPF 50+', packSize: '88 ml', tier: 'Dermocosmetic', pdfCategory: 'Sun Care', department: 'Skincare', subcategory: 'Sunscreens', brandType: 'International', b2cPrice: 579, b2bPrice: 452, tradeMarginPercent: 22, variantStatus: 'Not Required' },
   { sku: 'IND-COS-038', brand: 'Sebamed', name: 'Multi Protect Sun Lotion SPF 50+', packSize: '150 ml', tier: 'Dermocosmetic', pdfCategory: 'Sun Care', department: 'Skincare', subcategory: 'Sunscreens', brandType: 'International', b2cPrice: 1450, b2bPrice: 1160, tradeMarginPercent: 20, variantStatus: 'Verified', extraFlags: ['Back bottle label in image_02.webp confirms Net Contents: 150 ml e, Made in Germany (R.C. No.: COS228/16); confirm amber vs red cap edition against physical stock'] },
   { sku: 'IND-COS-039', brand: 'COSRX', name: 'Advanced Snail 96 Mucin Power Essence', packSize: '100 ml', tier: 'D2C / Masstige', pdfCategory: 'Skincare', department: 'Skincare', subcategory: 'Face Serums', brandType: 'International', b2cPrice: 1038, b2bPrice: 778, tradeMarginPercent: 25, variantStatus: 'Not Required' },
-  { sku: 'IND-COS-040', brand: 'Dove', name: '6% Hydrating Serum Hydration Boost Body Wash', packSize: '300 ml', tier: 'Mass / Daily', pdfCategory: 'Body & Lip Care', department: 'Bath & Body', subcategory: 'Body Care', brandType: 'International', b2cPrice: 280, b2bPrice: 213, tradeMarginPercent: 24, variantStatus: 'Not Required' },
+  { sku: 'IND-COS-040', brand: 'Dove', name: '6% Hydrating Serum Hydration Boost Body Wash', packSize: '300 ml', tier: 'Mass / Daily', pdfCategory: 'Body & Lip Care', department: 'Bath & Body', subcategory: 'Body Care', brandType: 'International', b2cPrice: 280, b2bPrice: 213, tradeMarginPercent: 24, variantStatus: 'Not Required', extraFlags: ['Mandatory pricing exception: verify exact front-label product title against physical bottle before final pricing (Excel workbook not supplied in repo)'] },
   { sku: 'IND-COS-041', brand: 'Clinique', name: 'Almost Lipstick - Black Honey', packSize: '1.9 g', tier: 'Luxury / Prestige', pdfCategory: 'Makeup', department: 'Makeup', subcategory: 'Premium Beauty', brandType: 'International', b2cPrice: 2400, b2bPrice: 2016, tradeMarginPercent: 16, variantStatus: 'Verified' },
   { sku: 'IND-COS-042', brand: 'Estée Lauder', name: 'Double Wear Stay-in-Place Foundation SPF 10', packSize: '30 ml', tier: 'Luxury / Prestige', pdfCategory: 'Makeup', department: 'Makeup', subcategory: 'Premium Beauty', brandType: 'International', b2cPrice: 4600, b2bPrice: 3864, tradeMarginPercent: 16, variantStatus: 'Needs Shade Verification' },
   { sku: 'IND-COS-043', brand: 'Charlotte Tilbury', name: 'Hollywood Flawless Filter Complexion Booster', packSize: '30 ml', tier: 'Luxury / Prestige', pdfCategory: 'Makeup', department: 'Makeup', subcategory: 'Premium Beauty', brandType: 'International', b2cPrice: 4600, b2bPrice: 3910, tradeMarginPercent: 15, variantStatus: 'Needs Shade Verification' },
   { sku: 'IND-COS-044', brand: 'Bobbi Brown', name: 'Skin Long-Wear Weightless Foundation SPF 15', packSize: '30 ml', tier: 'Luxury / Prestige', pdfCategory: 'Makeup', department: 'Makeup', subcategory: 'Premium Beauty', brandType: 'International', b2cPrice: 4840, b2bPrice: 4066, tradeMarginPercent: 16, variantStatus: 'Needs Shade Verification' },
-  { sku: 'IND-COS-045', brand: 'Huda Beauty', name: 'Nude Obsessions Mini Eyeshadow Palette', packSize: '7.02 g (9 Shades)', tier: 'Luxury / Prestige', pdfCategory: 'Makeup', department: 'Makeup', subcategory: 'Premium Beauty', brandType: 'International', b2cPrice: 2041, b2bPrice: 1674, tradeMarginPercent: 18, variantStatus: 'Needs Shade Verification', extraFlags: ['image_01.webp displays the "NUDE Light" 9-shade edition; confirm exact variant against physical stock'] },
+  { sku: 'IND-COS-045', brand: 'Huda Beauty', name: 'Nude Obsessions Mini Eyeshadow Palette', packSize: '7.02 g (9 Shades)', tier: 'Luxury / Prestige', pdfCategory: 'Makeup', department: 'Makeup', subcategory: 'Premium Beauty', brandType: 'International', b2cPrice: 2041, b2bPrice: 1674, tradeMarginPercent: 18, variantStatus: 'Needs Shade Verification', extraFlags: ['Mandatory pricing exception: image_01.webp displays the "NUDE Light" 9-shade edition; confirm exact variant and pack before final pricing'] },
   { sku: 'IND-COS-046', brand: 'Forest Essentials', name: 'Delicate Facial Cleanser Kashmiri Saffron & Neem', packSize: '130 ml', tier: 'Luxury / Prestige', pdfCategory: 'Skincare', department: 'Skincare', subcategory: 'Premium Beauty', brandType: 'Indian', b2cPrice: 1395, b2bPrice: 1116, tradeMarginPercent: 20, variantStatus: 'Not Required' },
   { sku: 'IND-COS-047', brand: 'Kama Ayurveda', name: 'Natural Sun Protection Lotion SPF 21', packSize: '60 g', tier: 'Luxury / Prestige', pdfCategory: 'Sun Care', department: 'Skincare', subcategory: 'Sunscreens', brandType: 'Indian', b2cPrice: 1640, b2bPrice: 1312, tradeMarginPercent: 20, variantStatus: 'Not Required' },
   { sku: 'IND-COS-048', brand: 'Innisfree', name: 'Green Tea Hyaluronic Moist Sun Serum SPF 50+ PA++++', packSize: '50 ml', tier: 'D2C / Masstige', pdfCategory: 'Sun Care', department: 'Skincare', subcategory: 'Sunscreens', brandType: 'International', b2cPrice: 1116, b2bPrice: 848, tradeMarginPercent: 24, variantStatus: 'Not Required' },
@@ -367,6 +367,85 @@ export function validateBpcCatalog(catalog: Product[] = BEAUTY_PERSONAL_CARE_CAT
     ).length,
     needsShadeSkus: catalog.filter((p) => p.variantVerificationStatus === 'Needs Shade Verification').map((p) => p.sku),
     needsPackSkus: catalog.filter((p) => p.variantVerificationStatus === 'Needs Pack Verification').map((p) => p.sku),
+  };
+}
+
+export interface BpcVerificationMatrix {
+  sku: string;
+  imageVerificationStatus: 'Verified' | 'Needs Verification' | 'Missing Image';
+  descriptionVerificationStatus: 'Verified' | 'Partial' | 'Needs Verification';
+  priceVerificationStatus: 'Verified' | 'Conflict — Hold' | 'Needs MRP & Cost Verification';
+  packVerificationStatus: 'Verified' | 'Needs Pack Verification';
+  shadeVerificationStatus: 'Verified' | 'Needs Shade Verification' | 'Not Required';
+  supplierVerificationStatus: 'Confirmed' | 'Pending';
+  publishEligible: boolean;
+  blockers: string[];
+}
+
+const PRICING_EXCEPTION_SKUS = new Set(['IND-COS-004', 'IND-COS-020', 'IND-COS-040', 'IND-COS-045']);
+
+export function computeBpcVerificationMatrix(product: Product): BpcVerificationMatrix {
+  const imageVerificationStatus: BpcVerificationMatrix['imageVerificationStatus'] =
+    product.images.length === 0
+      ? 'Missing Image'
+      : product.imageRightsStatus === 'Approved'
+      ? 'Verified'
+      : 'Needs Verification';
+
+  const hasDesc = Boolean(product.description && product.description.trim().length > 20);
+  const hasHow = Boolean(product.howToUse && product.howToUse.trim().length > 10);
+  const hasInci = Boolean(product.ingredients && product.ingredients.trim().length > 3);
+  const descriptionVerificationStatus: BpcVerificationMatrix['descriptionVerificationStatus'] =
+    hasDesc && hasHow && hasInci
+      ? 'Verified'
+      : hasDesc || hasHow
+      ? 'Partial'
+      : 'Needs Verification';
+
+  const hasPricingException = PRICING_EXCEPTION_SKUS.has(product.sku.toUpperCase());
+  const priceVerificationStatus: BpcVerificationMatrix['priceVerificationStatus'] = hasPricingException
+    ? 'Conflict — Hold'
+    : product.mrp > 0 && product.price > 0 && product.price <= product.mrp && product.stockKnown
+    ? 'Verified'
+    : 'Needs MRP & Cost Verification';
+
+  const packVerificationStatus: BpcVerificationMatrix['packVerificationStatus'] =
+    product.variantVerificationStatus === 'Needs Pack Verification' || !product.packSize
+      ? 'Needs Pack Verification'
+      : 'Verified';
+
+  const shadeVerificationStatus: BpcVerificationMatrix['shadeVerificationStatus'] =
+    product.variantVerificationStatus === 'Needs Shade Verification'
+      ? 'Needs Shade Verification'
+      : product.variantVerificationStatus === 'Verified'
+      ? 'Verified'
+      : 'Not Required';
+
+  const supplierVerificationStatus: BpcVerificationMatrix['supplierVerificationStatus'] =
+    product.authorizationRecord?.authenticityConfirmed && product.authorizationRecord?.supplierAuthorized
+      ? 'Confirmed'
+      : 'Pending';
+
+  const blockers: string[] = [];
+  if (imageVerificationStatus !== 'Verified') blockers.push('Image verification');
+  if (product.mrp <= 0) blockers.push('Verified printed MRP');
+  if (!product.stockKnown) blockers.push('Verified stock quantity');
+  if (product.mrp > 0 && product.price > product.mrp) blockers.push('Price exceeds MRP');
+  if (packVerificationStatus !== 'Verified') blockers.push('Pack size verification');
+  if (shadeVerificationStatus === 'Needs Shade Verification') blockers.push('Shade/variant verification');
+  if (hasPricingException) blockers.push('Pricing/identity exception hold');
+  if (supplierVerificationStatus !== 'Confirmed') blockers.push('Supplier authorization');
+
+  return {
+    sku: product.sku,
+    imageVerificationStatus,
+    descriptionVerificationStatus,
+    priceVerificationStatus,
+    packVerificationStatus,
+    shadeVerificationStatus,
+    supplierVerificationStatus,
+    publishEligible: blockers.length === 0,
+    blockers,
   };
 }
 

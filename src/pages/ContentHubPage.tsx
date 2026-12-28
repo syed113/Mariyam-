@@ -230,7 +230,7 @@ export const ContentHubPage: React.FC = () => {
                         <Grid item xs={12} sm={6} key={p.id}>
                           <Paper sx={{ p: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderRadius: 2 }}>
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                              <Box component="img" src={p.images[0]} alt={p.name} sx={{ width: 50, height: 50, borderRadius: 1.5, objectFit: 'cover' }} />
+                              <Box component="img" src={p.images[0]} alt={p.name} sx={{ width: 50, height: 50, borderRadius: 1.5, objectFit: 'contain', bgcolor: '#fff', p: 0.5, border: '1px solid rgba(0,0,0,0.08)', flexShrink: 0 }} />
                               <Box>
                                 <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.85rem' }}>{p.name}</Typography>
                                 <Typography variant="caption" sx={{ color: '#B76E79', fontWeight: 700 }}>{formatCurrency(p.price)}</Typography>

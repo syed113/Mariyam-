@@ -349,7 +349,8 @@ export const LiliumCatalogViewer: React.FC<LiliumCatalogViewerProps> = ({
                       sx={{
                         width: 64,
                         height: 64,
-                        objectFit: 'cover',
+                        objectFit: 'contain',
+                        bgcolor: '#fff',
                         borderRadius: 1,
                         border: isSelected ? '2px solid #8C4852' : '1px solid rgba(26,26,26,0.14)',
                         opacity: isSelected ? 1 : 0.72,

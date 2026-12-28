@@ -252,6 +252,14 @@ export function updateBpcProduct(
     next.mrpInr = Math.round(val);
   }
 
+  if (next.mrp > 0 && next.price > next.mrp) {
+    return {
+      ok: false,
+      status: 400,
+      error: `Selling price (₹${next.price}) cannot exceed verified printed MRP (₹${next.mrp}).`,
+    };
+  }
+
   if (next.mrp > 0 && next.mrp > next.price) {
     next.compareAtPrice = next.mrp;
     next.discountPercent = Math.round(((next.mrp - next.price) / next.mrp) * 100);

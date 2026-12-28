@@ -380,7 +380,7 @@ export const RoutineBuilderPage: React.FC = () => {
                           component="img"
                           src={st.product.images[0]}
                           alt={st.product.name}
-                          sx={{ width: 56, height: 56, borderRadius: 1.5, objectFit: 'cover' }}
+                          sx={{ width: 56, height: 56, borderRadius: 1.5, objectFit: 'contain', bgcolor: '#fff', p: 0.5, border: '1px solid rgba(0,0,0,0.08)', flexShrink: 0 }}
                         />
                         <Box>
                           <Typography variant="caption" sx={{ color: '#8C4852', fontWeight: 700 }}>
