@@ -331,7 +331,7 @@ export const ProductDetailPage: React.FC = () => {
               {/* Price */}
               <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5, mb: 3 }}>
                 <Typography variant="h4" sx={{ fontWeight: 700, color: '#1a1a1a', fontVariantNumeric: 'tabular-nums' }}>
-                  {formatCurrency(product.price)}
+                  {product.price > 0 ? formatCurrency(product.price) : 'Price TBA'}
                 </Typography>
                 {product.compareAtPrice && (
                   <Typography variant="h6" sx={{ color: '#888', textDecoration: 'line-through' }}>

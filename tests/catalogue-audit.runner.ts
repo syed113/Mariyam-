@@ -2,6 +2,8 @@
  * Automated Catalogue SKU-to-Image, SKU-to-Pricing & Verification Tests.
  */
 import { BEAUTY_PERSONAL_CARE_CATALOG, computeBpcVerificationMatrix } from '../src/data/beautyPersonalCareData';
+import { LILIUM_PRODUCTS, LILIUM_PRICE_LIST_BY_SKU } from '../src/data/liliumCatalogData';
+import { calculateCheckout } from '../src/server/checkoutService';
 import { updateBpcProduct, resetBpcStoreToBaseline } from '../src/server/bpcService';
 import { runCatalogueValidation } from '../scripts/validate-catalogue';
 
@@ -56,6 +58,53 @@ const validMrp = updateBpcProduct('IND-COS-001', { b2cPrice: 300, mrp: 400 }, 't
 check(validMrp.ok && validMrp.product.discountPercent === 25, 'Server computes exact 25% discount (₹300 vs MRP ₹400)');
 
 resetBpcStoreToBaseline();
+
+// Lilium MP_SUPER_PRICE_LIST.pdf pricing assertions (all 83 SKUs)
+check(LILIUM_PRODUCTS.length === 83, `All 83 Lilium SKUs present (got ${LILIUM_PRODUCTS.length})`);
+const overMrpLilium = LILIUM_PRODUCTS.filter((p) => p.mrp > 0 && p.price > p.mrp);
+check(overMrpLilium.length === 0, `Zero Lilium SKUs exceed official printed MRP (found ${overMrpLilium.length})`);
+
+const pricedLilium = LILIUM_PRODUCTS.filter((p) => p.price > 0);
+check(pricedLilium.length === 79, `79 Lilium SKUs priced directly from MP_SUPER_PRICE_LIST.pdf (got ${pricedLilium.length})`);
+
+const blankRow21Skus = ['LIL-FK60-01', 'LIL-FK60-02', 'LIL-FK60-03', 'LIL-FK60-04'];
+const blankOk = blankRow21Skus.every((sku) => {
+  const p = LILIUM_PRODUCTS.find((x) => x.sku === sku);
+  return Boolean(p && p.price === 0 && p.mrp === 0 && !p.inStock && p.needsReview && p.publishStatus === 'Draft');
+});
+check(blankOk, 'Blank PDF row 21 SKUs (LIL-FK60-01..04) remain unpriced, Draft, out-of-stock, and flagged for review');
+
+const fk60Checkout = calculateCheckout({ items: [{ productId: 'LIL-FK60-01', quantity: 1 }] });
+check(!fk60Checkout.valid, 'Checkout blocks unpriced blank PDF row 21 SKU (LIL-FK60-01)');
+
+// Key PDF row spot checks
+const expectedSpots: Record<string, { mrp: number; b2b: number; gst: string }> = {
+  'LIL-SHV-01': { mrp: 70, b2b: 30.86, gst: '5% GST' },
+  'LIL-SHV-02': { mrp: 80, b2b: 33.34, gst: '5% GST' },
+  'LIL-SHM-01': { mrp: 360, b2b: 180, gst: '5% GST' },
+  'LIL-SHF-01': { mrp: 250, b2b: 88.89, gst: '18% GST' },
+  'LIL-SCT-01': { mrp: 200, b2b: 70.8, gst: '18% GST' },
+  'LIL-SPF-45': { mrp: 350, b2b: 175, gst: '18% GST' },
+  'LIL-SPF-60': { mrp: 360, b2b: 180, gst: '18% GST' },
+  'LIL-SPF-70': { mrp: 400, b2b: 200, gst: '18% GST' },
+  'LIL-FS-01': { mrp: 450, b2b: 225, gst: '18% GST' },
+  'LIL-FK5-01': { mrp: 800, b2b: 400, gst: '18% GST' },
+  'LIL-FK7-01': { mrp: 3000, b2b: 1500, gst: '18% GST' },
+  'LIL-FKS-1100': { mrp: 1400, b2b: 700, gst: '18% GST' },
+  'LIL-BL-270': { mrp: 550, b2b: 275, gst: '18% GST' },
+  'LIL-BL-1KG': { mrp: 900, b2b: 450, gst: '18% GST' },
+  'LIL-WXC-01': { mrp: 410, b2b: 205, gst: '18% GST' },
+  'LIL-WXC-02': { mrp: 500, b2b: 250, gst: '18% GST' },
+  'LIL-WAX-600': { mrp: 220, b2b: 104.9, gst: '18% GST' },
+};
+const spotsMatch = Object.entries(expectedSpots).every(([sku, exp]) => {
+  const p = LILIUM_PRODUCTS.find((x) => x.sku === sku);
+  return Boolean(p && p.price === exp.mrp && p.mrp === exp.mrp && p.b2bPrice === exp.b2b && p.gstInfo === exp.gst && p.discountPercent === 0);
+});
+check(spotsMatch, 'All 17 key Lilium PDF row spot checks match exact MRP, distributor/super rate, GST slab, and 0% discount');
+
+const row12Entry = LILIUM_PRICE_LIST_BY_SKU['LIL-MC-250'];
+check(Boolean(row12Entry && row12Entry.basicExGst === 254.24 && row12Entry.note?.includes('164.46')), 'PDF row 12 GST-column typo (164.46 vs 254.24) documented on LIL-MC-250');
 
 console.log('\n======================================================');
 console.log(` CATALOGUE RESULTS: ${passed} PASSED, ${failed} FAILED`);
