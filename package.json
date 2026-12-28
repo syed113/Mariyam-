@@ -10,6 +10,8 @@
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "preview": "vite preview",
     "test": "tsx tests/runner.ts",
+    "test:security": "tsx tests/security.regression.runner.ts",
+    "test:db": "tsx tests/db.integration.runner.ts",
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
@@ -21,13 +23,15 @@
     "cors": "^2.8.6",
     "express": "^5.2.1",
     "firebase": "^13.5.1",
+    "pg": "^8.23.1",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "react-router-dom": "^6.20.0"
+    "react-router-dom": "^6.30.6"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
+    "@types/pg": "^8.23.1",
     "@types/react": "^18.2.37",
     "@types/react-dom": "^18.2.15",
     "@typescript-eslint/eslint-plugin": "^6.10.0",
@@ -40,6 +44,6 @@
     "tsx": "^4.23.15",
     "typescript": "^5.2.2",
     "vite": "^5.0.0",
-    "vitest": "^5.0.3"
+    "vitest": "^2.1.9"
   }
 }

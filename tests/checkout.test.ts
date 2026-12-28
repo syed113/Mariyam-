@@ -70,8 +70,8 @@ describe('Server-Side Checkout & Pricing Security', () => {
     });
 
     expect(order.orderNumber).toMatch(/^MM-IN-\d{6}$/);
-    expect(order.status).toBe('Confirmed');
-    expect(order.paymentStatus).toBe('Paid');
+    expect(order.status).toBe('Processing');
+    expect(order.paymentStatus).toBe('Pending');
     expect(order.courierName).toContain('Delhivery Express');
     expect(order.trackingSteps.length).toBeGreaterThan(3);
   });

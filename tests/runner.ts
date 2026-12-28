@@ -117,8 +117,18 @@ async function runAllTests() {
       pincode: '560038',
     });
     assert(order.orderNumber.startsWith('MM-IN-'), `Order number format valid: ${order.orderNumber}`);
-    assert(order.paymentStatus === 'Paid', 'UPI payment marked Paid on server');
+    assert(order.paymentStatus === 'Pending', 'UPI order starts Pending until payment verification');
     assert(order.trackingSteps.length >= 4, 'Fulfillment tracking stages generated');
+
+    // Duplicate-SKU line-item stock bypass regression test
+    const dupBypass = calculateCheckout({
+      items: [
+        { productId: targetProduct.id, quantity: targetProduct.stockCount },
+        { productId: targetProduct.id, quantity: 1 },
+      ],
+      pincode: '560038',
+    });
+    assert(dupBypass.valid === false, 'Duplicate line items cannot bypass stock limit');
 
     // Payment verification
     const payVerify = verifyPaymentServer({
@@ -301,7 +311,13 @@ async function runAllTests() {
     const reimport = importBpcCatalogIdempotent('test');
     assert(reimport.inserted === 0 && reimport.skippedDuplicates === 50 && reimport.totalProducts === 50, 'Idempotent re-import creates 0 duplicates');
 
-    const upd = updateBpcProduct('IND-COS-001', { mrp: 399, stockCount: 10, imageRightsStatus: 'Approved', publishStatus: 'Published' }, 'test');
+    const blockedUnverified = updateBpcProduct('IND-COS-001', { mrp: 399, stockCount: 10, imageRightsStatus: 'Approved', publishStatus: 'Published' }, 'test');
+    assert(!blockedUnverified.ok && blockedUnverified.status === 422, 'Publish gate rejects SKU with unresolved shade verification (422)');
+
+    const blockedNoImg = updateBpcProduct('IND-COS-002', { mrp: 599, stockCount: 10, imageRightsStatus: 'Approved', variantVerificationStatus: 'Verified', publishStatus: 'Published' }, 'test');
+    assert(!blockedNoImg.ok && blockedNoImg.status === 422, 'Publish gate rejects SKU with 0 images (422)');
+
+    const upd = updateBpcProduct('IND-COS-001', { mrp: 399, stockCount: 10, imageRightsStatus: 'Approved', variantVerificationStatus: 'Verified', publishStatus: 'Published' }, 'test');
     assert(upd.ok && upd.product.isPublished === true && upd.product.mrp === 399 && upd.product.stockCount === 10, 'Admin update publishes verified SKU accurately');
     assert(getBpcProducts({ includeDrafts: false }).length === 1, 'Published SKU becomes visible while 49 remain Draft');
 

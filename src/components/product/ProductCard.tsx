@@ -95,7 +95,19 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, showCompare =
       }}
     >
       {/* Top Badges */}
-      <Box sx={{ position: 'absolute', top: 10, left: 10, zIndex: 3, display: 'flex', flexDirection: 'column', gap: 0.6 }}>
+      <Box
+        sx={{
+          position: 'absolute',
+          top: { xs: 6, sm: 10 },
+          left: { xs: 6, sm: 10 },
+          zIndex: 3,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'flex-start',
+          gap: { xs: 0.4, sm: 0.6 },
+          maxWidth: 'calc(100% - 46px)',
+        }}
+      >
         {product.isBestseller && (
           <Chip
             label="BESTSELLER"
@@ -103,10 +115,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, showCompare =
             sx={{
               bgcolor: '#1a1a1a',
               color: '#D4A373',
-              fontSize: '0.62rem',
+              fontSize: { xs: '0.52rem', sm: '0.62rem' },
               fontWeight: 700,
-              letterSpacing: '0.08em',
-              height: 20,
+              letterSpacing: { xs: '0.04em', sm: '0.08em' },
+              height: { xs: 17, sm: 20 },
+              '& .MuiChip-label': { px: { xs: 0.6, sm: 1 } },
             }}
           />
         )}
@@ -117,10 +130,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, showCompare =
             sx={{
               bgcolor: '#B76E79',
               color: '#ffffff',
-              fontSize: '0.62rem',
+              fontSize: { xs: '0.52rem', sm: '0.62rem' },
               fontWeight: 700,
-              letterSpacing: '0.08em',
-              height: 20,
+              letterSpacing: { xs: '0.04em', sm: '0.08em' },
+              height: { xs: 17, sm: 20 },
+              '& .MuiChip-label': { px: { xs: 0.6, sm: 1 } },
             }}
           />
         )}
@@ -131,9 +145,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, showCompare =
             sx={{
               bgcolor: '#E91E63',
               color: '#ffffff',
-              fontSize: '0.62rem',
+              fontSize: { xs: '0.52rem', sm: '0.62rem' },
               fontWeight: 700,
-              height: 20,
+              height: { xs: 17, sm: 20 },
+              '& .MuiChip-label': { px: { xs: 0.6, sm: 1 } },
             }}
           />
         )}

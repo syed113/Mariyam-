@@ -79,18 +79,41 @@ export function getServerProducts(): Product[] {
 }
 
 export function addServerProduct(product: Product, actor = 'admin'): Product {
-  serverProducts.unshift(product);
-  serverWarehouseInventory.set(product.id, {
-    productId: product.id,
-    sku: product.sku,
-    central: Math.round(product.stockCount * 0.6),
-    bengaluru: Math.round(product.stockCount * 0.25),
-    bhopal: Math.round(product.stockCount * 0.15),
+  const safeStock =
+    Number.isFinite(Number(product.stockCount)) && Number(product.stockCount) >= 0
+      ? Math.floor(Number(product.stockCount))
+      : 0;
+  const safePrice =
+    Number.isFinite(Number(product.price)) && Number(product.price) > 0
+      ? Math.round(Number(product.price))
+      : 0;
+  const safeMrp =
+    Number.isFinite(Number(product.mrp)) && Number(product.mrp) >= safePrice
+      ? Math.round(Number(product.mrp))
+      : safePrice;
+
+  const normalized: Product = {
+    ...product,
+    price: safePrice,
+    priceInr: safePrice,
+    mrp: safeMrp,
+    mrpInr: safeMrp,
+    stockCount: safeStock,
+    inStock: safeStock > 0,
+  };
+
+  serverProducts.unshift(normalized);
+  serverWarehouseInventory.set(normalized.id, {
+    productId: normalized.id,
+    sku: normalized.sku,
+    central: Math.round(safeStock * 0.6),
+    bengaluru: Math.round(safeStock * 0.25),
+    bhopal: Math.round(safeStock * 0.15),
     lowStockThreshold: 15,
   });
 
-  logAuditAction(actor, 'superadmin', 'PRODUCT_CREATE', 'Product', product.id, `Created product "${product.name}" (${product.sku}) at ₹${product.price}`);
-  return product;
+  logAuditAction(actor, 'superadmin', 'PRODUCT_CREATE', 'Product', normalized.id, `Created product "${normalized.name}" (${normalized.sku}) at ₹${normalized.price}`);
+  return normalized;
 }
 
 export function updateServerProduct(id: string, updates: Partial<Product>, actor = 'admin'): Product | null {
@@ -110,6 +133,7 @@ export function updateServerProduct(id: string, updates: Partial<Product>, actor
   serverProducts[index] = {
     ...current,
     ...updates,
+    id: current.id,
     price: safePrice,
     priceInr: safePrice,
     mrp: safeMrp,
@@ -190,7 +214,20 @@ export function updateWarehouseStock(productId: string, stockUpdates: Partial<Wa
   const current = serverWarehouseInventory.get(productId);
   if (!current) return null;
 
-  const updated: WarehouseStock = { ...current, ...stockUpdates };
+  const sanitizeCount = (value: unknown, fallback: number): number => {
+    if (value === undefined) return fallback;
+    const n = Number(value);
+    return Number.isFinite(n) && n >= 0 ? Math.floor(n) : fallback;
+  };
+
+  const updated: WarehouseStock = {
+    productId: current.productId,
+    sku: current.sku,
+    central: sanitizeCount(stockUpdates.central, current.central),
+    bengaluru: sanitizeCount(stockUpdates.bengaluru, current.bengaluru),
+    bhopal: sanitizeCount(stockUpdates.bhopal, current.bhopal),
+    lowStockThreshold: sanitizeCount(stockUpdates.lowStockThreshold, current.lowStockThreshold),
+  };
   serverWarehouseInventory.set(productId, updated);
 
   const product = serverProducts.find((p) => p.id === productId);
@@ -290,11 +327,16 @@ export function validateBulkImport(rawRows: any[]): BulkImportReport {
     if (!name) {
       errors.push('Missing product name.');
     }
-    if (price <= 0) {
+    if (!Number.isFinite(price) || price <= 0) {
       errors.push('Price must be greater than ₹0.');
     }
-    if (mrp < price) {
+    if (!Number.isFinite(mrp) || mrp < 0) {
+      errors.push('MRP must be a non-negative number.');
+    } else if (Number.isFinite(price) && mrp < price) {
       warnings.push(`MRP (₹${mrp}) is lower than Selling Price (₹${price}); adjusted MRP to match price.`);
+    }
+    if (!Number.isFinite(stock) || stock < 0) {
+      errors.push('Stock quantity must be a non-negative number.');
     }
 
     let isDup = false;
@@ -350,9 +392,10 @@ export function validateBulkImport(rawRows: any[]): BulkImportReport {
 }
 
 export function commitBulkImport(validRows: BulkImportRow[], actor = 'admin'): Product[] {
+  const revalidated = validateBulkImport(validRows);
   const importedProducts: Product[] = [];
 
-  for (const row of validRows) {
+  for (const row of revalidated.rows) {
     if (row.status === 'valid' || row.status === 'warning') {
       const newProduct: Product = {
         id: `mm-prod-${Date.now()}-${Math.floor(Math.random() * 1000)}`,

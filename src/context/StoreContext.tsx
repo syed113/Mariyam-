@@ -123,7 +123,11 @@ interface StoreContextType {
   isWishlisted: (productId: string) => boolean;
   saveBeautyProfile: (profile: BeautyProfile) => void;
   updateUserProfile: (profile: Partial<UserProfile>) => void;
-  createOrder: (data: { shippingAddress: ShippingAddress; paymentMethod: any }) => Order;
+  createOrder: (data: {
+    shippingAddress: ShippingAddress;
+    paymentMethod: any;
+    shippingMethod?: 'standard' | 'express';
+  }) => Order;
   // Admin Operations
   addProduct: (product: Product) => void;
   updateProduct: (id: string, updates: Partial<Product>) => void;
@@ -691,12 +695,17 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const createOrder = ({
     shippingAddress,
     paymentMethod,
+    shippingMethod = 'standard',
   }: {
     shippingAddress: ShippingAddress;
     paymentMethod: any;
+    shippingMethod?: 'standard' | 'express';
   }) => {
     const randomSuffix = Math.floor(10000 + Math.random() * 90000);
     const orderNumber = `MM-IN-${randomSuffix}`;
+    const expressSurcharge = shippingMethod === 'express' ? 150 : 0;
+    const effectiveShipping = cartShipping + expressSurcharge;
+    const effectiveTotal = cartTotal + expressSurcharge;
 
     const orderItems = cart.map((c) => ({
       productId: c.productId,
@@ -711,13 +720,13 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const newOrder: Order = {
       id: `ord-${Date.now()}`,
       orderNumber,
-      date: new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
+      date: new Date().toLocaleDateString('en-IN', { month: 'long', day: 'numeric', year: 'numeric' }),
       status: 'Confirmed',
       items: orderItems,
       subtotal: cartSubtotal,
-      shippingCost: cartShipping,
+      shippingCost: effectiveShipping,
       discount: cartDiscount,
-      total: cartTotal,
+      total: effectiveTotal,
       paymentMethod,
       paymentStatus: paymentMethod === 'Cash on Delivery' ? 'Pending COD' : 'Paid',
       city: shippingAddress.city || selectedCity || 'Bengaluru',
@@ -725,7 +734,7 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       shippingAddress,
       trackingNumber: `MM-TRK-${Math.floor(100000000 + Math.random() * 900000000)}`,
       courierName: `${selectedCity} Hub Delhivery Express`,
-      estimatedDelivery: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toLocaleDateString('en-US', {
+      estimatedDelivery: new Date(Date.now() + (shippingMethod === 'express' ? 1 : 2) * 24 * 60 * 60 * 1000).toLocaleDateString('en-IN', {
         month: 'long',
         day: 'numeric',
         year: 'numeric',

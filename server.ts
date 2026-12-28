@@ -1,4 +1,4 @@
-import express, { Request, Response } from 'express';
+import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import path from 'path';
 import { askBeautyAdvisor } from './src/server/aiService';
@@ -6,8 +6,25 @@ import { lookupPincode } from './src/server/pincodeService';
 import {
   calculateCheckout,
   createOrderWithIdempotency,
+  getPersistedOrders,
+  markOrderPaymentVerified,
   verifyPaymentServer,
 } from './src/server/checkoutService';
+import {
+  checkDatabaseHealth,
+  isDatabaseConfigured,
+  runMigrations,
+} from './src/server/db';
+import {
+  createOrderInDbTransactional,
+  getUserBySessionToken,
+  listOrdersForUserFromDb,
+  loginUserInDb,
+  recordPaymentVerificationInDb,
+  registerUserInDb,
+  revokeSessionInDb,
+  seedCatalogIfEmpty,
+} from './src/server/pgRepository';
 import {
   getServerProducts,
   addServerProduct,
@@ -64,6 +81,10 @@ import {
 const isProduction = process.env.NODE_ENV === 'production';
 const PORT = parseInt(process.env.PORT || '3000', 10);
 
+function paramString(value: string | string[] | undefined): string {
+  return Array.isArray(value) ? (value[0] || '') : (value || '');
+}
+
 async function startServer() {
   const app = express();
 
@@ -81,29 +102,50 @@ async function startServer() {
   );
 
   app.use(
-    cors({
-      origin(origin, callback) {
-        // Allow same-origin / non-browser requests without an Origin header.
-        if (!origin) {
-          callback(null, true);
-          return;
-        }
-        const normalized = origin.trim().replace(/\/+$/, '');
-        if (allowedOrigins.has(normalized) || !isProduction) {
-          callback(null, true);
-          return;
-        }
-        callback(new Error('Origin not allowed by CORS policy.'));
-      },
-      credentials: false,
-      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'Authorization', 'X-Admin-Hub-Key', 'Idempotency-Key'],
+    '/api',
+    cors((req, callback) => {
+      const rawOrigin = req.headers.origin;
+      const origin = Array.isArray(rawOrigin) ? rawOrigin[0] : rawOrigin;
+      if (!origin || !isProduction) {
+        callback(null, {
+          origin: true,
+          credentials: false,
+          methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+          allowedHeaders: ['Content-Type', 'Authorization', 'X-Admin-Hub-Key', 'Idempotency-Key'],
+        });
+        return;
+      }
+
+      const normalized = origin.trim().replace(/\/+$/, '');
+      let matchesHost = false;
+      try {
+        const forwarded = req.headers['x-forwarded-host'];
+        const rawHost = Array.isArray(forwarded) ? forwarded[0] : (forwarded || req.headers.host || '');
+        const host = String(rawHost).split(',')[0].trim();
+        matchesHost = Boolean(host && new URL(normalized).host === host);
+      } catch {
+        matchesHost = false;
+      }
+
+      if (allowedOrigins.has(normalized) || matchesHost) {
+        callback(null, {
+          origin: true,
+          credentials: false,
+          methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+          allowedHeaders: ['Content-Type', 'Authorization', 'X-Admin-Hub-Key', 'Idempotency-Key'],
+        });
+        return;
+      }
+
+      callback(new Error('Origin not allowed by CORS policy.'));
     })
   );
 
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
     next();
   });
 
@@ -114,6 +156,18 @@ async function startServer() {
   });
 
   app.use(express.json({ limit: '2mb' }));
+
+  app.use((err: Error & { type?: string }, _req: Request, res: Response, next: NextFunction) => {
+    if (err?.message === 'Origin not allowed by CORS policy.') {
+      res.status(403).json({ error: 'Origin not allowed by CORS policy.' });
+      return;
+    }
+    if (err?.type === 'entity.parse.failed') {
+      res.status(400).json({ error: 'Invalid JSON request payload.' });
+      return;
+    }
+    next(err);
+  });
 
   const publicApiRateLimit = createRateLimiter({ bucket: 'public_api', maxRequests: 60, windowMs: 10 * 60 * 1000 });
   const errorPayload = (message: string, err?: unknown) =>
@@ -126,17 +180,108 @@ async function startServer() {
   // ==========================================
 
   // Health & Environment info
-  app.get('/api/health', (_req: Request, res: Response) => {
+  app.get('/api/health', async (_req: Request, res: Response) => {
+    const dbHealth = await checkDatabaseHealth();
     res.json({
       status: 'healthy',
       brand: 'Mariyam Maquillage',
       tagline: 'Your Beauty, Your Power!',
       environment: process.env.NODE_ENV || 'development',
       geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
+      storageMode: dbHealth.connected ? 'postgres' : dbHealth.configured ? 'postgres-degraded' : 'file-fallback',
+      database: dbHealth,
       hubs: ['Bengaluru Central', 'Bhopal Regional', 'Pan-India Surface'],
       currency: 'INR (₹)',
       version: '1.0.0-production',
     });
+  });
+
+  // Customer Accounts & Sessions (PostgreSQL-backed; returns 503 when DATABASE_URL is unset)
+  const extractBearer = (req: Request): string => {
+    const h = req.headers.authorization || '';
+    return h.startsWith('Bearer ') ? h.slice(7).trim() : '';
+  };
+
+  app.post('/api/auth/register', publicApiRateLimit, async (req: Request, res: Response) => {
+    if (!isDatabaseConfigured()) {
+      return res.status(503).json({ error: 'Account persistence requires DATABASE_URL to be configured.' });
+    }
+    try {
+      const { email, password, name, phone } = req.body || {};
+      if (typeof email !== 'string' || typeof password !== 'string' || typeof name !== 'string') {
+        return res.status(400).json({ error: 'email, password, and name are required.' });
+      }
+      const result = await registerUserInDb({
+        email,
+        password,
+        name,
+        phone: typeof phone === 'string' ? phone : undefined,
+      });
+      if (!result.ok) {
+        return res.status(result.status).json({ error: result.error });
+      }
+      res.status(201).json({ user: result.user, token: result.sessionToken });
+    } catch (err: unknown) {
+      res.status(500).json(errorPayload('Registration failed.', err));
+    }
+  });
+
+  app.post('/api/auth/login', publicApiRateLimit, async (req: Request, res: Response) => {
+    if (!isDatabaseConfigured()) {
+      return res.status(503).json({ error: 'Account persistence requires DATABASE_URL to be configured.' });
+    }
+    try {
+      const { email, password } = req.body || {};
+      if (typeof email !== 'string' || typeof password !== 'string') {
+        return res.status(400).json({ error: 'email and password are required.' });
+      }
+      const result = await loginUserInDb({ email, password });
+      if (!result.ok) {
+        return res.status(result.status).json({ error: result.error });
+      }
+      res.json({ user: result.user, token: result.sessionToken });
+    } catch (err: unknown) {
+      res.status(500).json(errorPayload('Sign-in failed.', err));
+    }
+  });
+
+  app.post('/api/auth/logout', async (req: Request, res: Response) => {
+    const token = extractBearer(req);
+    if (isDatabaseConfigured() && token) {
+      await revokeSessionInDb(token).catch(() => {});
+    }
+    res.json({ success: true });
+  });
+
+  app.get('/api/auth/me', async (req: Request, res: Response) => {
+    if (!isDatabaseConfigured()) {
+      return res.status(503).json({ error: 'Account persistence requires DATABASE_URL to be configured.' });
+    }
+    const token = extractBearer(req);
+    if (!token) {
+      return res.status(401).json({ error: 'Authentication required.' });
+    }
+    const user = await getUserBySessionToken(token);
+    if (!user) {
+      return res.status(401).json({ error: 'Invalid or expired session.' });
+    }
+    res.json({ user });
+  });
+
+  app.get('/api/orders/me', async (req: Request, res: Response) => {
+    if (!isDatabaseConfigured()) {
+      return res.status(503).json({ error: 'Order history persistence requires DATABASE_URL to be configured.' });
+    }
+    const token = extractBearer(req);
+    if (!token) {
+      return res.status(401).json({ error: 'Authentication required.' });
+    }
+    const user = await getUserBySessionToken(token);
+    if (!user) {
+      return res.status(401).json({ error: 'Invalid or expired session.' });
+    }
+    const orders = await listOrdersForUserFromDb(user.id);
+    res.json({ orders });
   });
 
   // Pincode Serviceability Engine
@@ -174,7 +319,7 @@ async function startServer() {
   });
 
   // Secure Order Creation (always recomputes prices, stock & draft checks server-side)
-  app.post('/api/checkout/create-order', publicApiRateLimit, (req: Request, res: Response) => {
+  app.post('/api/checkout/create-order', publicApiRateLimit, async (req: Request, res: Response) => {
     try {
       const { calculation, items, promoCode, deliveryMethod, shippingAddress, paymentMethod, city, pincode } = req.body;
       if ((!calculation && !Array.isArray(items)) || !shippingAddress || !paymentMethod) {
@@ -206,6 +351,50 @@ async function startServer() {
       const bodyKey = typeof req.body?.idempotencyKey === 'string' ? req.body.idempotencyKey : undefined;
       const idempotencyKey = (headerKey || bodyKey || '').trim().slice(0, 128) || undefined;
 
+      if (isDatabaseConfigured()) {
+        const bearer = extractBearer(req);
+        const sessionUser = bearer ? await getUserBySessionToken(bearer) : null;
+        const resolvedCity = typeof city === 'string' && city.trim() ? city.trim() : (shippingAddress?.city || 'Bengaluru');
+        const resolvedPin = typeof pincode === 'string' && pincode.trim() ? pincode.trim() : (shippingAddress?.postalCode || '560038');
+        const dbResult = await createOrderInDbTransactional({
+          userId: sessionUser?.id || null,
+          idempotencyKey,
+          items: authoritativeCalc.verifiedItems.map((i) => ({
+            productId: i.productId,
+            quantity: i.quantity,
+            shadeId: i.shadeId,
+          })),
+          shippingAddress,
+          paymentMethod,
+          promoCode: authoritativeCalc.appliedCoupon?.code,
+          subtotal: authoritativeCalc.subtotal,
+          shipping: authoritativeCalc.shipping,
+          discount: authoritativeCalc.discount,
+          tax: authoritativeCalc.tax,
+          total: authoritativeCalc.total,
+          city: resolvedCity,
+          pincode: resolvedPin,
+          courierName: resolvedPin.startsWith('560')
+            ? 'Delhivery Express Indiranagar Hub'
+            : resolvedPin.startsWith('462')
+            ? 'BlueDart Air MP Nagar Hub'
+            : 'Shadowfax Express Surface',
+          estimatedDelivery: resolvedPin.startsWith('560') || resolvedPin.startsWith('462') ? 'Tomorrow by 8:00 PM' : '3-4 Business Days',
+        });
+        if (!dbResult.ok) {
+          return res.status(dbResult.status).json({ error: dbResult.error });
+        }
+        return res.status(dbResult.duplicate ? 200 : 201).json({
+          id: dbResult.orderId,
+          orderNumber: dbResult.orderNumber,
+          total: dbResult.total,
+          status: dbResult.status,
+          paymentStatus: dbResult.paymentStatus,
+          duplicate: dbResult.duplicate,
+          persistedTo: 'postgres',
+        });
+      }
+
       const { order, duplicate } = createOrderWithIdempotency({
         calculation: authoritativeCalc,
         shippingAddress,
@@ -221,9 +410,22 @@ async function startServer() {
   });
 
   // Payment Verification
-  app.post('/api/payment/verify', publicApiRateLimit, (req: Request, res: Response) => {
+  app.post('/api/payment/verify', publicApiRateLimit, async (req: Request, res: Response) => {
     try {
       const result = verifyPaymentServer(req.body);
+      if (isDatabaseConfigured() && req.body?.orderId) {
+        await recordPaymentVerificationInDb({
+          orderId: String(req.body.orderId),
+          gateway: String(result.gateway || req.body?.paymentMethod || 'Razorpay'),
+          gatewayOrderId: typeof req.body?.razorpayOrderId === 'string' ? req.body.razorpayOrderId : undefined,
+          gatewayPaymentId: result.paymentId || undefined,
+          verified: result.verified,
+          isSandbox: result.isSandbox,
+          rawMeta: { message: result.message },
+        });
+      } else if (req.body?.orderId) {
+        markOrderPaymentVerified(String(req.body.orderId), result.verified);
+      }
       res.status(result.verified ? 200 : 400).json(result);
     } catch (err: unknown) {
       res.status(500).json(errorPayload('Payment verification failed.', err));
@@ -247,7 +449,7 @@ async function startServer() {
 
   app.put('/api/admin/products/:id', requireHubAdmin, (req: Request, res: Response) => {
     const actor = String(res.locals.adminSubject || 'admin');
-    const updated = updateServerProduct(req.params.id, req.body, actor);
+    const updated = updateServerProduct(paramString(req.params.id), req.body, actor);
     if (!updated) {
       return res.status(404).json({ error: 'Product not found.' });
     }
@@ -266,7 +468,7 @@ async function startServer() {
 
   app.delete('/api/admin/products/:id', requireHubAdmin, (req: Request, res: Response) => {
     const actor = String(res.locals.adminSubject || 'admin');
-    const success = deleteServerProduct(req.params.id, actor);
+    const success = deleteServerProduct(paramString(req.params.id), actor);
     if (!success) {
       return res.status(404).json({ error: 'Product not found.' });
     }
@@ -280,7 +482,7 @@ async function startServer() {
 
   app.put('/api/admin/inventory/:productId', requireHubAdmin, (req: Request, res: Response) => {
     const actor = String(res.locals.adminSubject || 'admin');
-    const updated = updateWarehouseStock(req.params.productId, req.body, actor);
+    const updated = updateWarehouseStock(paramString(req.params.productId), req.body, actor);
     if (!updated) {
       return res.status(404).json({ error: 'Inventory reference not found.' });
     }
@@ -294,7 +496,7 @@ async function startServer() {
 
   // Admin: Analytics
   app.get('/api/admin/analytics', requireHubAdmin, (_req: Request, res: Response) => {
-    res.json(calculateAnalytics());
+    res.json(calculateAnalytics(getPersistedOrders()));
   });
 
   // Admin: Bulk Import Validation & Commit
@@ -337,7 +539,7 @@ async function startServer() {
 
   app.get('/api/bpc-products/:sku', (req: Request, res: Response) => {
     const isAdmin = isHubAdminRequest(req);
-    const item = getBpcProductBySku(req.params.sku);
+    const item = getBpcProductBySku(paramString(req.params.sku));
     if (!item || (!isAdmin && (item.publishStatus !== 'Published' || !item.isPublished))) {
       return res.status(404).json({ error: 'Beauty & Personal Care SKU not found.' });
     }
@@ -353,7 +555,7 @@ async function startServer() {
 
   app.put('/api/admin/bpc-products/:sku', requireHubAdmin, (req: Request, res: Response) => {
     const actor = String(res.locals.adminSubject || 'admin');
-    const result = updateBpcProduct(req.params.sku, req.body || {}, actor);
+    const result = updateBpcProduct(paramString(req.params.sku), req.body || {}, actor);
     if (!result.ok) {
       return res.status(result.status).json({ error: result.error });
     }
@@ -378,7 +580,7 @@ async function startServer() {
 
   app.post('/api/admin/bpc-products/:sku/link-drive-asset', requireHubAdmin, (req: Request, res: Response) => {
     const actor = String(res.locals.adminSubject || 'admin');
-    const result = linkDriveAssetToBpcSku(req.params.sku, req.body || {}, actor);
+    const result = linkDriveAssetToBpcSku(paramString(req.params.sku), req.body || {}, actor);
     if (!result.ok) {
       return res.status(result.status).json({ error: result.error });
     }
@@ -449,6 +651,11 @@ async function startServer() {
   });
 
   app.post('/api/admin/ai-hub/setup', authRateLimit, (req: Request, res: Response) => {
+    if (isProduction && process.env.ALLOW_RUNTIME_ADMIN_SETUP !== 'true') {
+      return res.status(403).json({
+        error: 'Runtime admin setup is disabled in production. Configure ADMIN_HUB_KEY in your environment.',
+      });
+    }
     const passcode = typeof req.body?.passcode === 'string' ? req.body.passcode : '';
     const result = claimInitialPasscode(passcode);
     if (!result.ok) {
@@ -495,7 +702,7 @@ async function startServer() {
   });
 
   app.patch('/api/admin/ai-hub/hubs/:id', requireHubAdmin, (req: Request, res: Response) => {
-    const result = updateAdminHub(req.params.id, (req.body || {}) as Record<string, unknown>);
+    const result = updateAdminHub(paramString(req.params.id), (req.body || {}) as Record<string, unknown>);
     if (!result.ok) {
       return res.status(result.status).json({ error: result.error });
     }
@@ -515,7 +722,7 @@ async function startServer() {
   });
 
   app.patch('/api/admin/ai-hub/batches/:id', requireHubAdmin, (req: Request, res: Response) => {
-    const result = updateAdminBatch(req.params.id, (req.body || {}) as Record<string, unknown>);
+    const result = updateAdminBatch(paramString(req.params.id), (req.body || {}) as Record<string, unknown>);
     if (!result.ok) {
       return res.status(result.status).json({ error: result.error });
     }
@@ -531,11 +738,16 @@ async function startServer() {
   });
 
   app.patch('/api/admin/ai-hub/inquiries/:id', requireHubAdmin, (req: Request, res: Response) => {
-    const result = updateAdminVendorInquiry(req.params.id, (req.body || {}) as Record<string, unknown>);
+    const result = updateAdminVendorInquiry(paramString(req.params.id), (req.body || {}) as Record<string, unknown>);
     if (!result.ok) {
       return res.status(result.status).json({ error: result.error });
     }
     res.json(result.data);
+  });
+
+  // Never fall through to SPA index.html for unknown API routes
+  app.use('/api', (_req: Request, res: Response) => {
+    res.status(404).json({ error: 'API endpoint not found.' });
   });
 
   // ==========================================
@@ -550,13 +762,34 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     app.use(express.static(path.join(process.cwd(), 'dist')));
-    app.get('*', (_req: Request, res: Response) => {
-      res.sendFile(path.join(process.cwd(), 'dist', 'index.html'));
+    app.use((req: Request, res: Response) => {
+      if (req.method === 'GET' || req.method === 'HEAD') {
+        res.sendFile(path.join(process.cwd(), 'dist', 'index.html'));
+      } else {
+        res.status(404).json({ error: 'Not found.' });
+      }
     });
   }
 
+  if (isDatabaseConfigured()) {
+    try {
+      const mig = await runMigrations();
+      const seeded = await seedCatalogIfEmpty();
+      console.log(
+        `[Mariyam Maquillage DB] Connected. Migrations verified (${mig.applied.length}). Products seeded: ${seeded.productsSeeded}.`
+      );
+    } catch (err) {
+      console.error('[Mariyam Maquillage DB] Migration/seed error on boot:', err);
+      if (isProduction && process.env.ALLOW_DEGRADED_DB_BOOT !== 'true') {
+        throw err;
+      }
+    }
+  }
+
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`[Mariyam Maquillage Server] Running on http://0.0.0.0:${PORT} (env: ${process.env.NODE_ENV || 'development'})`);
+    console.log(
+      `[Mariyam Maquillage Server] Running on http://0.0.0.0:${PORT} (env: ${process.env.NODE_ENV || 'development'}, db: ${isDatabaseConfigured() ? 'postgres' : 'file-fallback'})`
+    );
   });
 }
 

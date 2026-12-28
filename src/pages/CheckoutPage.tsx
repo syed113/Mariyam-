@@ -65,9 +65,18 @@ export const CheckoutPage: React.FC = () => {
     );
   }
 
+  const EXPRESS_FEE = 150;
+
   const handlePlaceOrder = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!address.fullName || !address.phone || !address.addressLine1 || !address.city || !address.postalCode) {
+    if (
+      !address.fullName ||
+      !address.phone ||
+      !address.addressLine1 ||
+      !address.city ||
+      !address.state ||
+      !address.postalCode
+    ) {
       setErrorMsg('Please complete all required shipping fields.');
       return;
     }
@@ -76,6 +85,7 @@ export const CheckoutPage: React.FC = () => {
     const newOrder = createOrder({
       shippingAddress: address,
       paymentMethod,
+      shippingMethod,
     });
 
     setConfirmedOrder(newOrder);
@@ -300,7 +310,7 @@ export const CheckoutPage: React.FC = () => {
                             <Typography sx={{ fontWeight: 700, fontSize: '0.9rem' }}>VIP Next-Day Priority Courier (1 Business Day)</Typography>
                             <Typography sx={{ color: '#777', fontSize: '0.78rem' }}>Direct dispatch from Bengaluru / Bhopal Fulfilment Center</Typography>
                           </Box>
-                          <Typography sx={{ fontWeight: 700, color: '#1a1a1a', ml: 2 }}>+₹149</Typography>
+                          <Typography sx={{ fontWeight: 700, color: '#1a1a1a', ml: 2 }}>+₹150</Typography>
                         </Box>
                       }
                       sx={{ width: '100%', m: 0 }}
@@ -430,7 +440,7 @@ export const CheckoutPage: React.FC = () => {
                   startIcon={<LockOutlinedIcon />}
                   sx={{ py: 1.8, borderRadius: 2, fontWeight: 700, fontSize: '1rem', letterSpacing: '0.1em' }}
                 >
-                  Place Order · {formatCurrency(cartTotal + (shippingMethod === 'express' ? 149 : 0))}
+                  Place Order · {formatCurrency(cartTotal + (shippingMethod === 'express' ? EXPRESS_FEE : 0))}
                 </Button>
               </Box>
             </Card>
@@ -483,7 +493,11 @@ export const CheckoutPage: React.FC = () => {
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2 }}>
                   <Typography variant="body2" sx={{ color: '#666' }}>Shipping Method</Typography>
                   <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                    {shippingMethod === 'standard' ? (cartShipping === 0 ? 'FREE' : formatCurrency(cartShipping)) : '₹149'}
+                    {shippingMethod === 'standard'
+                      ? cartShipping === 0
+                        ? 'FREE'
+                        : formatCurrency(cartShipping)
+                      : formatCurrency(cartShipping + EXPRESS_FEE)}
                   </Typography>
                 </Box>
 
@@ -492,7 +506,7 @@ export const CheckoutPage: React.FC = () => {
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
                   <Typography variant="h5" sx={{ fontWeight: 700 }}>Total Due</Typography>
                   <Typography variant="h4" sx={{ fontWeight: 700, color: '#B76E79' }}>
-                    {formatCurrency(cartTotal + (shippingMethod === 'express' ? 149 : 0))}
+                    {formatCurrency(cartTotal + (shippingMethod === 'express' ? EXPRESS_FEE : 0))}
                   </Typography>
                 </Box>
               </Card>
