@@ -817,7 +817,7 @@ export const AiHubAdminPage: React.FC = () => {
                         placeholder="Search code, shop, owner..."
                         value={hubSearch}
                         onChange={(e) => setHubSearch(e.target.value)}
-                        sx={{ minWidth: 210 }}
+                        sx={{ minWidth: { xs: 0, sm: 210 }, width: { xs: '100%', sm: 'auto' } }}
                       />
                       <TextField
                         select

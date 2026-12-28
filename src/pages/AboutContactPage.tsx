@@ -52,14 +52,14 @@ export const AboutContactPage: React.FC = () => {
                   component="img"
                   image="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=800&q=80"
                   alt="Mariyam Lead Artist"
-                  sx={{ height: 500, objectFit: 'cover' }}
+                  sx={{ height: { xs: 340, sm: 440, md: 500 }, objectFit: 'cover' }}
                 />
               </Card>
               <Paper
                 sx={{
                   position: 'absolute',
                   bottom: -20,
-                  right: -20,
+                  right: { sm: -8, md: -20 },
                   p: 2.5,
                   borderRadius: 3,
                   bgcolor: '#ffffff',
@@ -132,13 +132,13 @@ export const AboutContactPage: React.FC = () => {
                   </Box>
                 </Box>
 
-                <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
-                  <EmailIcon sx={{ color: '#B76E79', fontSize: 24, mt: 0.2 }} />
-                  <Box>
+                <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, minWidth: 0 }}>
+                  <EmailIcon sx={{ color: '#B76E79', fontSize: 24, mt: 0.2, flexShrink: 0 }} />
+                  <Box sx={{ minWidth: 0 }}>
                     <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#1a1a1a' }}>
                       Direct Correspondence
                     </Typography>
-                    <Typography variant="body2" sx={{ color: '#666' }}>
+                    <Typography variant="body2" sx={{ color: '#666', overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
                       atelier@mariyam-maquillage.com
                     </Typography>
                   </Box>

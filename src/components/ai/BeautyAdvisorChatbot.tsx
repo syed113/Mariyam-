@@ -125,17 +125,17 @@ export const BeautyAdvisorChatbot: React.FC = () => {
             onClick={() => setIsAdvisorOpen(true)}
             sx={{
               position: 'fixed',
-              bottom: { xs: 20, md: 32 },
-              right: { xs: 20, md: 32 },
+              bottom: { xs: 72, md: 32 },
+              right: { xs: 12, md: 32 },
               zIndex: 1200,
               bgcolor: '#1a1a1a',
               color: '#ffffff',
               borderRadius: 30,
-              px: 2.5,
-              py: 1.4,
+              px: { xs: 1.5, sm: 2.5 },
+              py: { xs: 0.9, sm: 1.4 },
               display: 'flex',
               alignItems: 'center',
-              gap: 1.5,
+              gap: { xs: 1, sm: 1.5 },
               cursor: 'pointer',
               border: '1px solid rgba(212, 163, 115, 0.4)',
               boxShadow: '0 8px 30px rgba(0,0,0,0.2)',
@@ -148,13 +148,13 @@ export const BeautyAdvisorChatbot: React.FC = () => {
           >
             <Avatar
               src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=150&q=80"
-              sx={{ width: 34, height: 34, border: '2px solid #D4A373' }}
+              sx={{ width: { xs: 30, sm: 34 }, height: { xs: 30, sm: 34 }, border: '2px solid #D4A373' }}
             />
             <Box>
-              <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.85rem', color: '#fff', lineHeight: 1.1 }}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: { xs: '0.78rem', sm: '0.85rem' }, color: '#fff', lineHeight: 1.1 }}>
                 Ask Mariyam AI
               </Typography>
-              <Typography variant="caption" sx={{ color: '#D4A373', fontSize: '0.7rem' }}>
+              <Typography variant="caption" sx={{ display: { xs: 'none', sm: 'block' }, color: '#D4A373', fontSize: '0.7rem' }}>
                 Beauty Advisor Online
               </Typography>
             </Box>
@@ -171,8 +171,9 @@ export const BeautyAdvisorChatbot: React.FC = () => {
               position: 'fixed',
               bottom: { xs: 10, sm: 24 },
               right: { xs: 10, sm: 24 },
-              width: { xs: 'calc(100vw - 20px)', sm: 380, md: 410 },
-              height: { xs: '85vh', sm: 580 },
+              width: { xs: 'calc(100% - 20px)', sm: 380, md: 410 },
+              maxWidth: 410,
+              height: { xs: '80vh', sm: 580 },
               maxHeight: '90vh',
               zIndex: 1300,
               borderRadius: 3,

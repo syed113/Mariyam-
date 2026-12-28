@@ -102,10 +102,13 @@ export const ContentHubPage: React.FC = () => {
           <Tabs
             value={selectedCat}
             onChange={(_, val) => setSelectedCat(val)}
-            centered
+            variant="scrollable"
+            scrollButtons="auto"
+            allowScrollButtonsMobile
             sx={{
+              '& .MuiTabs-flexContainer': { justifyContent: { md: 'safe center' } },
               '& .MuiTabs-indicator': { bgcolor: '#B76E79', height: 3 },
-              '& .MuiTab-root': { fontWeight: 700, fontSize: '0.9rem', color: '#666', '&.Mui-selected': { color: '#8C4852' } },
+              '& .MuiTab-root': { fontWeight: 700, fontSize: { xs: '0.82rem', sm: '0.9rem' }, color: '#666', '&.Mui-selected': { color: '#8C4852' } },
             }}
           >
             {CATEGORIES.map((c) => (

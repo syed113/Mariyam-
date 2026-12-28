@@ -80,7 +80,18 @@ export const GiftingPage: React.FC = () => {
             <Chip
               icon={<CardGiftcardIcon sx={{ fontSize: '14px !important', color: '#D4A373' }} />}
               label="LUXURY BESPOKE GIFTING ENGINE"
-              sx={{ bgcolor: 'rgba(212, 163, 115, 0.15)', color: '#D4A373', fontWeight: 700, mb: 2, letterSpacing: '0.1em' }}
+              sx={{
+                bgcolor: 'rgba(212, 163, 115, 0.15)',
+                color: '#D4A373',
+                fontWeight: 700,
+                mb: 2,
+                fontSize: { xs: '0.68rem', sm: '0.78rem' },
+                letterSpacing: { xs: '0.06em', sm: '0.1em' },
+                maxWidth: '100%',
+                height: 'auto',
+                py: 0.4,
+                '& .MuiChip-label': { whiteSpace: 'normal', lineHeight: 1.3 },
+              }}
             />
             <Typography variant="h1" sx={{ fontFamily: '"Cormorant Garamond", serif', fontSize: { xs: '2.4rem', md: '3.8rem' }, fontWeight: 600, mb: 1.5 }}>
               Curate the Ultimate Beauty Gift Box
@@ -97,7 +108,7 @@ export const GiftingPage: React.FC = () => {
         <Grid container spacing={4}>
           {/* Controls */}
           <Grid item xs={12} md={5}>
-            <Paper sx={{ p: 4, borderRadius: 3.5, bgcolor: '#ffffff', border: '1px solid #ece4dc' }}>
+            <Paper sx={{ p: { xs: 2.5, md: 4 }, borderRadius: 3.5, bgcolor: '#ffffff', border: '1px solid #ece4dc' }}>
               {/* 1. Who is it for? */}
               <Typography variant="caption" sx={{ fontWeight: 700, color: '#8C4852', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
                 1. WHO IS THIS GIFT FOR?
@@ -187,8 +198,8 @@ export const GiftingPage: React.FC = () => {
 
           {/* Generated Gift Box Preview */}
           <Grid item xs={12} md={7}>
-            <Paper sx={{ p: 4, borderRadius: 3.5, bgcolor: '#ffffff', border: '1px solid #ece4dc' }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3, flexWrap: 'wrap', gap: 2 }}>
+            <Paper sx={{ p: { xs: 2.5, md: 4 }, borderRadius: 3.5, bgcolor: '#ffffff', border: '1px solid #ece4dc' }}>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'center' }, mb: 3, flexWrap: 'wrap', gap: 2 }}>
                 <Box>
                   <Chip
                     label="CURATED RECOMMENDATION"
@@ -203,7 +214,7 @@ export const GiftingPage: React.FC = () => {
                   </Typography>
                 </Box>
 
-                <Box sx={{ textAlign: 'right' }}>
+                <Box sx={{ textAlign: { xs: 'left', sm: 'right' }, width: { xs: '100%', sm: 'auto' } }}>
                   <Typography variant="h4" sx={{ fontWeight: 700, color: '#B76E79' }}>
                     {formatCurrency(boxTotal)}
                   </Typography>
@@ -212,7 +223,7 @@ export const GiftingPage: React.FC = () => {
                     color="primary"
                     onClick={handleAddGiftBox}
                     startIcon={boxAdded ? <CheckCircleIcon /> : <ShoppingBagIcon />}
-                    sx={{ mt: 1, borderRadius: 2, fontWeight: 700, px: 3 }}
+                    sx={{ mt: 1, borderRadius: 2, fontWeight: 700, px: 3, width: { xs: '100%', sm: 'auto' } }}
                   >
                     {boxAdded ? 'Gift Box Added!' : 'Build & Add My Gift Box'}
                   </Button>

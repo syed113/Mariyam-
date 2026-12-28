@@ -51,15 +51,22 @@ export const BridalStudioPage: React.FC = () => {
     return BRIDAL_EVENTS.find((e) => e.id === selectedEvent) || BRIDAL_EVENTS[3];
   }, [selectedEvent]);
 
-  // Curate products for bridal kit
+  // Curate products for bridal kit (deduplicated to guarantee unique React keys)
   const bridalKitProducts: Product[] = useMemo(() => {
-    const fnd = products.find((p) => p.subcategory === 'Foundation' || p.id === 'mm-prod-1') || products[0];
-    const lip = products.find((p) => p.subcategory === 'Lipstick' || p.id === 'mm-prod-2') || products[1];
-    const mist = products.find((p) => p.subcategory === 'Setting Spray' || p.id === 'mm-prod-3') || products[2];
-    const high = products.find((p) => p.subcategory === 'Highlighter' || p.id === 'mm-prod-4') || products[3];
-    const serum = products.find((p) => p.department === 'Skincare' || p.id === 'mm-prod-5') || products[4];
-
-    return [fnd, lip, mist, high, serum];
+    const picked: Product[] = [];
+    const pick = (predicate: (p: Product) => boolean, fallbackIdx: number) => {
+      const match =
+        products.find((p) => !picked.some((x) => x.id === p.id) && predicate(p)) ||
+        products.find((p) => !picked.some((x) => x.id === p.id) && p.id === products[fallbackIdx]?.id) ||
+        products.find((p) => !picked.some((x) => x.id === p.id));
+      if (match) picked.push(match);
+    };
+    pick((p) => p.subcategory === 'Foundation' || p.id === 'mm-prod-1', 0);
+    pick((p) => p.subcategory === 'Lipstick' || p.id === 'mm-prod-2', 1);
+    pick((p) => p.subcategory === 'Setting Spray' || p.id === 'mm-prod-3', 2);
+    pick((p) => p.subcategory === 'Highlighter' || p.id === 'mm-prod-4', 3);
+    pick((p) => p.department === 'Skincare' || p.id === 'mm-prod-5', 4);
+    return picked;
   }, [products]);
 
   const kitSubtotal = bridalKitProducts.reduce((sum, p) => sum + p.price, 0);
@@ -97,9 +104,13 @@ export const BridalStudioPage: React.FC = () => {
                   bgcolor: 'rgba(212, 163, 115, 0.15)',
                   color: '#D4A373',
                   fontWeight: 700,
-                  fontSize: '0.75rem',
-                  letterSpacing: '0.12em',
+                  fontSize: { xs: '0.68rem', sm: '0.75rem' },
+                  letterSpacing: { xs: '0.06em', sm: '0.12em' },
                   mb: 2,
+                  maxWidth: '100%',
+                  height: 'auto',
+                  py: 0.4,
+                  '& .MuiChip-label': { whiteSpace: 'normal', lineHeight: 1.3 },
                 }}
               />
               <Typography
@@ -316,8 +327,8 @@ export const BridalStudioPage: React.FC = () => {
             </Box>
 
             {/* Bundle Buy CTA */}
-            <Paper sx={{ p: 2, borderRadius: 2.5, bgcolor: '#ffffff', border: '1px solid #e8e2dc', textAlign: 'right' }}>
-              <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, justifyContent: 'flex-end' }}>
+            <Paper sx={{ p: 2, borderRadius: 2.5, bgcolor: '#ffffff', border: '1px solid #e8e2dc', width: { xs: '100%', sm: 'auto' }, textAlign: { xs: 'left', sm: 'right' } }}>
+              <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, flexWrap: 'wrap', justifyContent: { xs: 'flex-start', sm: 'flex-end' } }}>
                 <Typography variant="h5" sx={{ fontWeight: 700, color: '#B76E79' }}>
                   {formatCurrency(kitFinalTotal)}
                 </Typography>
@@ -330,7 +341,7 @@ export const BridalStudioPage: React.FC = () => {
                 variant="contained"
                 onClick={handleAddEntireKit}
                 startIcon={<ShoppingBagIcon />}
-                sx={{ mt: 1, borderRadius: 2, fontWeight: 700, px: 3 }}
+                sx={{ mt: 1, borderRadius: 2, fontWeight: 700, px: { xs: 2, sm: 3 }, width: { xs: '100%', sm: 'auto' } }}
               >
                 {bundleAdded ? 'Bridal Kit Added!' : 'Add Entire Bridal Kit to Bag'}
               </Button>

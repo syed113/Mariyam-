@@ -796,7 +796,7 @@ export const AdminDashboardPage: React.FC = () => {
                   placeholder="Search SKU, product title, or brand..."
                   value={productSearch}
                   onChange={(e) => setProductSearch(e.target.value)}
-                  sx={{ minWidth: 220, flex: 1 }}
+                  sx={{ minWidth: { xs: 0, sm: 220 }, width: { xs: '100%', sm: 'auto' }, flex: { sm: 1 } }}
                 />
                 <FormControl size="small" sx={{ minWidth: 150 }}>
                   <InputLabel>Brand</InputLabel>
@@ -1310,7 +1310,7 @@ export const AdminDashboardPage: React.FC = () => {
                   autoComplete={adminNeedsSetup ? 'new-password' : 'off'}
                   disabled={isUnlocking}
                   required
-                  sx={{ minWidth: 240, bgcolor: '#fff' }}
+                  sx={{ minWidth: { xs: 0, sm: 240 }, width: { xs: '100%', sm: 'auto' }, bgcolor: '#fff' }}
                 />
                 <Button type="submit" variant="outlined" size="small" disabled={isUnlocking} sx={{ fontWeight: 700 }}>
                   {isUnlocking ? 'Verifying...' : adminNeedsSetup ? 'Claim & Unlock' : 'Unlock Server Ops'}
@@ -1488,7 +1488,7 @@ export const AdminDashboardPage: React.FC = () => {
                     autoComplete={adminNeedsSetup ? 'new-password' : 'off'}
                     disabled={isUnlocking}
                     required
-                    sx={{ minWidth: 220, bgcolor: '#fff' }}
+                    sx={{ minWidth: { xs: 0, sm: 220 }, width: { xs: '100%', sm: 'auto' }, bgcolor: '#fff' }}
                   />
                   <Button type="submit" variant="contained" size="small" disabled={isUnlocking} sx={{ bgcolor: '#161616', fontWeight: 700, px: 2.5 }}>
                     {isUnlocking ? 'Verifying...' : adminNeedsSetup ? 'Claim & Unlock' : 'Unlock Server Ops'}

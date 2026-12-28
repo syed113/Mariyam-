@@ -567,7 +567,7 @@ export const GoogleDriveSupplierPanel: React.FC<GoogleDriveSupplierPanelProps> =
               Search
             </Button>
           </Box>
-          <FormControl size="small" sx={{ minWidth: 190 }}>
+          <FormControl size="small" sx={{ minWidth: { xs: 0, sm: 190 }, width: { xs: '100%', sm: 'auto' } }}>
             <InputLabel>File Type</InputLabel>
             <Select
               label="File Type"

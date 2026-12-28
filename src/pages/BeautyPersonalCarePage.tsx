@@ -181,6 +181,13 @@ export const BeautyPersonalCarePage: React.FC = () => {
             borderRadius: 2,
             border: '1px solid rgba(46, 125, 50, 0.25)',
             bgcolor: '#fff',
+            flexWrap: { xs: 'wrap', sm: 'nowrap' },
+            '& .MuiAlert-action': {
+              width: { xs: '100%', sm: 'auto' },
+              pl: { xs: 0, sm: 2 },
+              pt: { xs: 1, sm: 0.5 },
+              mr: 0,
+            },
           }}
           action={
             <Button component={Link} to="/admin" size="small" variant="outlined" sx={{ color: '#8C4852', borderColor: '#8C4852', whiteSpace: 'nowrap' }}>

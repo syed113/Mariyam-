@@ -63,7 +63,7 @@ export const HomePage: React.FC = () => {
               <Typography
                 variant="h1"
                 sx={{
-                  fontSize: { xs: '2.8rem', sm: '3.8rem', md: '4.6rem' },
+                  fontSize: { xs: '2.45rem', sm: '3.6rem', md: '4.6rem' },
                   lineHeight: 1.08,
                   fontWeight: 700,
                   color: '#1a1a1a',
@@ -171,7 +171,7 @@ export const HomePage: React.FC = () => {
                   sx={{
                     position: 'absolute',
                     bottom: { xs: -15, sm: 25 },
-                    left: { xs: 10, sm: -25 },
+                    left: { xs: 10, sm: 16, md: -20 },
                     p: 2.2,
                     borderRadius: 3,
                     bgcolor: 'rgba(255, 255, 255, 0.96)',
@@ -672,7 +672,7 @@ export const HomePage: React.FC = () => {
       {/* 6. Beauty Journal Teaser */}
       <Box sx={{ py: { xs: 8, md: 10 }, bgcolor: '#FAF8F5' }}>
         <Container maxWidth="xl">
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', mb: 5 }}>
+          <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'flex-end' }, gap: 1.5, mb: 5 }}>
             <Box>
               <Typography variant="overline" sx={{ color: '#B76E79', fontWeight: 700, letterSpacing: '0.2em' }}>
                 Editorial Wisdom

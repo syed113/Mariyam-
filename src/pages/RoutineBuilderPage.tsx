@@ -246,7 +246,11 @@ export const RoutineBuilderPage: React.FC = () => {
           <Tabs
             value={timeOfDay}
             onChange={(_, val) => setTimeOfDay(val)}
+            variant="scrollable"
+            scrollButtons="auto"
+            allowScrollButtonsMobile
             sx={{
+              maxWidth: '100%',
               bgcolor: '#ffffff',
               borderRadius: 2,
               p: 0.5,
@@ -254,10 +258,10 @@ export const RoutineBuilderPage: React.FC = () => {
               '& .MuiTabs-indicator': { bgcolor: '#B76E79', height: '100%', borderRadius: 1.5, zIndex: 0 },
               '& .MuiTab-root': {
                 fontWeight: 700,
-                fontSize: '0.88rem',
+                fontSize: { xs: '0.78rem', sm: '0.88rem' },
                 zIndex: 1,
                 minHeight: 44,
-                px: 4,
+                px: { xs: 2, sm: 4 },
                 color: '#666',
                 '&.Mui-selected': { color: '#ffffff' },
               },
@@ -298,7 +302,8 @@ export const RoutineBuilderPage: React.FC = () => {
                 borderRadius: 2.5,
                 bgcolor: '#FAF8F5',
                 border: '1px solid rgba(183, 110, 121, 0.25)',
-                minWidth: 260,
+                minWidth: { xs: 0, sm: 260 },
+                width: { xs: '100%', sm: 'auto' },
                 textAlign: { xs: 'left', sm: 'right' },
               }}
             >
@@ -363,13 +368,14 @@ export const RoutineBuilderPage: React.FC = () => {
                         borderRadius: 2,
                         bgcolor: '#FAF8F5',
                         display: 'flex',
-                        alignItems: 'center',
+                        alignItems: { xs: 'flex-start', sm: 'center' },
                         justifyContent: 'space-between',
+                        flexWrap: 'wrap',
                         border: '1px solid #eee',
-                        gap: 2,
+                        gap: 1.5,
                       }}
                     >
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0, flex: '1 1 180px' }}>
                         <Box
                           component="img"
                           src={st.product.images[0]}

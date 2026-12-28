@@ -367,6 +367,9 @@ export const AiHubConsentPage: React.FC = () => {
         <Tabs
           value={tab}
           onChange={(_, next: 'grant' | 'revoke') => setTab(next)}
+          variant="scrollable"
+          scrollButtons="auto"
+          allowScrollButtonsMobile
           sx={{
             mb: 3,
             borderBottom: '1px solid rgba(26, 26, 26, 0.12)',

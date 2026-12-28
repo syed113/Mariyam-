@@ -508,11 +508,14 @@ export const ProductDetailPage: React.FC = () => {
           <Tabs
             value={activeTab}
             onChange={(_, val) => setActiveTab(val)}
+            variant="scrollable"
+            scrollButtons="auto"
+            allowScrollButtonsMobile
             sx={{
               borderBottom: '1px solid #eee',
               mb: 4,
               '& .MuiTabs-indicator': { bgcolor: '#B76E79', height: 3 },
-              '& .MuiTab-root': { fontWeight: 700, fontSize: '0.9rem', color: '#666', '&.Mui-selected': { color: '#8C4852' } },
+              '& .MuiTab-root': { fontWeight: 700, fontSize: { xs: '0.8rem', sm: '0.9rem' }, color: '#666', '&.Mui-selected': { color: '#8C4852' } },
             }}
           >
             <Tab label="Description & Key Benefits" />

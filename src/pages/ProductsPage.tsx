@@ -323,7 +323,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ defaultLiliumTab = f
               variant="text"
               startIcon={<MenuBookOutlinedIcon />}
               onClick={() => setLiliumCatalogOpen(true)}
-              sx={{ color: '#8C4852', fontWeight: 700 }}
+              sx={{ color: '#8C4852', fontWeight: 700, textAlign: 'center', lineHeight: 1.3 }}
             >
               View 40-Page Lilium Catalogue
             </Button>
@@ -335,6 +335,8 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ defaultLiliumTab = f
               sx={{
                 borderRadius: 2,
                 fontWeight: 700,
+                textAlign: 'center',
+                lineHeight: 1.3,
                 borderColor: '#1A1A1A',
                 color: '#1A1A1A',
                 '&:hover': { bgcolor: 'rgba(26,26,26,0.06)', borderColor: '#1A1A1A' },
@@ -429,12 +431,12 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ defaultLiliumTab = f
           </Button>
 
           {/* Results Count & Sort Dropdown */}
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
             <Typography variant="body2" sx={{ color: '#777', fontWeight: 600 }}>
               {filteredProducts.length} {filteredProducts.length === 1 ? 'Product' : 'Products'}
             </Typography>
 
-            <FormControl size="small" sx={{ minWidth: 160 }}>
+            <FormControl size="small" sx={{ minWidth: { xs: 140, sm: 160 } }}>
               <InputLabel id="sort-label">Sort By</InputLabel>
               <Select
                 labelId="sort-label"
@@ -501,7 +503,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ defaultLiliumTab = f
         anchor="left"
         open={mobileFilterOpen}
         onClose={() => setMobileFilterOpen(false)}
-        PaperProps={{ sx: { width: 300, p: 3, bgcolor: '#FAF8F5' } }}
+        PaperProps={{ sx: { width: 300, maxWidth: '85vw', p: 3, bgcolor: '#FAF8F5' } }}
       >
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
           <Typography variant="h6" sx={{ fontWeight: 700 }}>

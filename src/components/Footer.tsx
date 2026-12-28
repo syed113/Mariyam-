@@ -40,12 +40,13 @@ export const Footer: React.FC = () => {
           {/* Brand Col */}
           <Grid item xs={12} md={4}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-              <AutoAwesomeIcon sx={{ color: '#D4A373' }} />
+              <AutoAwesomeIcon sx={{ color: '#D4A373', flexShrink: 0 }} />
               <Typography
                 variant="h5"
                 sx={{
                   fontFamily: '"Cormorant Garamond", serif',
-                  letterSpacing: '0.15em',
+                  letterSpacing: { xs: '0.08em', sm: '0.15em' },
+                  fontSize: { xs: '1.2rem', sm: '1.5rem' },
                   color: '#ffffff',
                   fontWeight: 700,
                   textTransform: 'uppercase',
@@ -80,7 +81,7 @@ export const Footer: React.FC = () => {
           </Grid>
 
           {/* Quick Links */}
-          <Grid item xs={6} sm={4} md={2}>
+          <Grid item xs={12} sm={4} md={2}>
             <Typography variant="h6" sx={{ color: '#D4A373', mb: 2.5, fontSize: '0.8rem', letterSpacing: '0.15em' }}>
               Online Store
             </Typography>
@@ -110,31 +111,31 @@ export const Footer: React.FC = () => {
           </Grid>
 
           {/* Customer Care & Policies */}
-          <Grid item xs={6} sm={4} md={3}>
+          <Grid item xs={12} sm={4} md={3}>
             <Typography variant="h6" sx={{ color: '#D4A373', mb: 2.5, fontSize: '0.8rem', letterSpacing: '0.15em' }}>
               Atelier & Support
             </Typography>
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
               <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
-                <LocationOnIcon sx={{ color: '#D4A373', fontSize: 20, mt: 0.2 }} />
+                <LocationOnIcon sx={{ color: '#D4A373', fontSize: 20, mt: 0.2, flexShrink: 0 }} />
                 <Typography variant="body2" sx={{ color: '#A0A0A0' }}>
                   450 Madison Avenue, 8th Fl<br />New York, NY 10022
                 </Typography>
               </Box>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <EmailIcon sx={{ color: '#D4A373', fontSize: 18 }} />
-                <Typography variant="body2" sx={{ color: '#A0A0A0' }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+                <EmailIcon sx={{ color: '#D4A373', fontSize: 18, flexShrink: 0 }} />
+                <Typography variant="body2" sx={{ color: '#A0A0A0', overflowWrap: 'anywhere', wordBreak: 'break-word', minWidth: 0 }}>
                   concierge@mariyammaquillage.com
                 </Typography>
               </Box>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <PhoneIcon sx={{ color: '#D4A373', fontSize: 18 }} />
+                <PhoneIcon sx={{ color: '#D4A373', fontSize: 18, flexShrink: 0 }} />
                 <Typography variant="body2" sx={{ color: '#A0A0A0' }}>
                   +1 (212) 555-GLAM
                 </Typography>
               </Box>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.5 }}>
-                <LocalShippingOutlinedIcon sx={{ color: '#D4A373', fontSize: 18 }} />
+                <LocalShippingOutlinedIcon sx={{ color: '#D4A373', fontSize: 18, flexShrink: 0 }} />
                 <Typography variant="caption" sx={{ color: '#bbb' }}>
                   Complimentary Express on orders ₹999+
                 </Typography>
@@ -194,11 +195,11 @@ export const Footer: React.FC = () => {
 
         <Divider sx={{ my: 5, borderColor: 'rgba(255, 255, 255, 0.08)' }} />
 
-        <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, justifyContent: 'space-between', alignItems: 'center', gap: 2 }}>
+        <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, justifyContent: 'space-between', alignItems: 'center', gap: 2, textAlign: { xs: 'center', sm: 'left' } }}>
           <Typography variant="caption" sx={{ color: '#666666' }}>
             © {new Date().getFullYear()} Mariyam Maquillage. Inspired by Nykaa & Sephora. All Rights Reserved.
           </Typography>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', justifyContent: 'center' }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 1.5, sm: 2 }, flexWrap: 'wrap', justifyContent: 'center' }}>
             <Typography
               component={Link}
               to="/ai-hub"
@@ -206,8 +207,8 @@ export const Footer: React.FC = () => {
               sx={{
                 color: '#A0A0A0',
                 textDecoration: 'none',
-                borderRight: '1px solid rgba(255,255,255,0.12)',
-                pr: 2,
+                borderRight: { xs: 'none', sm: '1px solid rgba(255,255,255,0.12)' },
+                pr: { xs: 0, sm: 2 },
                 '&:hover': { color: '#D4A373' },
               }}
             >
@@ -220,8 +221,8 @@ export const Footer: React.FC = () => {
               sx={{
                 color: '#A0A0A0',
                 textDecoration: 'none',
-                borderRight: '1px solid rgba(255,255,255,0.12)',
-                pr: 2,
+                borderRight: { xs: 'none', sm: '1px solid rgba(255,255,255,0.12)' },
+                pr: { xs: 0, sm: 2 },
                 '&:hover': { color: '#D4A373' },
               }}
             >

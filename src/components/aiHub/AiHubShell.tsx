@@ -40,6 +40,8 @@ export const AiHubShell: React.FC<AiHubShellProps> = ({
         minHeight: '100vh',
         display: 'flex',
         flexDirection: 'column',
+        width: '100%',
+        overflowX: 'clip',
         bgcolor: variant === 'ops' ? '#F6F5F3' : '#FAF8F5',
         color: '#1F1F1F',
       }}
@@ -56,14 +58,14 @@ export const AiHubShell: React.FC<AiHubShellProps> = ({
           borderBottom: '1px solid rgba(26, 26, 26, 0.08)',
         }}
       >
-        <Container maxWidth={variant === 'ops' ? false : 'lg'} sx={{ px: { xs: 2, md: 4 } }}>
+        <Container maxWidth={variant === 'ops' ? false : 'lg'} sx={{ px: { xs: 1.5, sm: 2, md: 4 } }}>
           <Box
             sx={{
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              gap: { xs: 2, md: 4 },
-              height: { xs: 60, md: 68 },
+              gap: { xs: 1, sm: 2, md: 4 },
+              height: { xs: 58, md: 68 },
             }}
           >
             {/* Zone 1: Single-line Wordmark */}
@@ -72,13 +74,16 @@ export const AiHubShell: React.FC<AiHubShellProps> = ({
               to="/"
               sx={{
                 fontFamily: '"Cormorant Garamond", Georgia, serif',
-                fontSize: { xs: '1.25rem', md: '1.45rem' },
+                fontSize: { xs: '1.05rem', sm: '1.25rem', md: '1.45rem' },
                 fontWeight: 700,
-                letterSpacing: '0.06em',
+                letterSpacing: { xs: '0.03em', sm: '0.06em' },
                 color: '#1A1A1A',
                 textDecoration: 'none',
                 whiteSpace: 'nowrap',
-                flexShrink: 0,
+                flexShrink: 1,
+                minWidth: 0,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
               }}
             >
               Mariyam Maquillage
@@ -131,15 +136,15 @@ export const AiHubShell: React.FC<AiHubShellProps> = ({
                   bgcolor: '#1A1A1A',
                   backgroundImage: 'none',
                   color: '#FFFFFF',
-                  fontSize: '0.78rem',
+                  fontSize: { xs: '0.72rem', sm: '0.78rem' },
                   fontWeight: 600,
-                  letterSpacing: '0.04em',
+                  letterSpacing: '0.03em',
                   textTransform: 'none',
-                  px: { xs: 2, md: 2.6 },
-                  py: 1,
+                  px: { xs: 1.5, sm: 2, md: 2.6 },
+                  py: { xs: 0.75, sm: 1 },
                   borderRadius: '6px',
                   whiteSpace: 'nowrap',
-                  minHeight: 40,
+                  minHeight: { xs: 36, sm: 40 },
                   '&:hover': {
                     bgcolor: '#333333',
                     backgroundImage: 'none',
@@ -158,12 +163,13 @@ export const AiHubShell: React.FC<AiHubShellProps> = ({
       <Box
         sx={{
           display: { xs: 'flex', md: 'none' },
-          gap: 2.5,
-          px: 2,
-          py: 1.25,
+          gap: { xs: 1.3, sm: 2.5 },
+          px: { xs: 1.25, sm: 2 },
+          py: 1.1,
           bgcolor: '#FFFFFF',
           borderBottom: '1px solid rgba(26, 26, 26, 0.06)',
           overflowX: 'auto',
+          justifyContent: { xs: 'space-between', sm: 'center' },
         }}
       >
         {NAV_LINKS.map((item) => {
@@ -174,7 +180,7 @@ export const AiHubShell: React.FC<AiHubShellProps> = ({
               component={Link}
               to={item.to}
               sx={{
-                fontSize: '0.8rem',
+                fontSize: { xs: '0.72rem', sm: '0.8rem' },
                 fontWeight: active ? 600 : 500,
                 color: active ? '#8C4852' : '#555555',
                 textDecoration: 'none',

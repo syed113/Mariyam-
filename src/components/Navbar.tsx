@@ -62,36 +62,40 @@ export const Navbar: React.FC = () => {
         sx={{
           bgcolor: '#161616',
           color: '#FAF8F5',
-          py: 0.8,
-          px: 2,
+          py: { xs: 0.75, sm: 0.85 },
+          px: { xs: 1.5, sm: 2 },
           textAlign: 'center',
-          fontSize: { xs: '0.7rem', sm: '0.76rem' },
+          fontSize: { xs: '0.64rem', sm: '0.72rem', md: '0.76rem' },
           fontWeight: 600,
-          letterSpacing: '0.12em',
+          letterSpacing: { xs: '0.05em', sm: '0.1em' },
+          lineHeight: 1.4,
           borderBottom: '1px solid rgba(212, 163, 115, 0.25)',
           display: 'flex',
+          flexWrap: 'wrap',
           justifyContent: 'center',
           alignItems: 'center',
-          gap: 1.5,
+          columnGap: { xs: 1, sm: 1.5 },
+          rowGap: 0.25,
         }}
       >
-        <span>COMPLIMENTARY EXPRESS SHIPPING ON ORDERS OVER ₹999</span>
-        <span style={{ color: '#D4A373' }}>·</span>
+        <span>COMPLIMENTARY EXPRESS SHIPPING OVER ₹999</span>
+        <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' }, color: '#D4A373' }}>·</Box>
         <span style={{ color: '#D4A373' }}>USE CODE <strong>LUXE20</strong> FOR 20% OFF</span>
         <Box
           component="button"
           onClick={() => setIsAdvisorOpen(true)}
           sx={{
-            display: { xs: 'none', md: 'inline-flex' },
+            display: { xs: 'none', lg: 'inline-flex' },
             alignItems: 'center',
             gap: 0.5,
-            ml: 2,
+            ml: 1,
             background: 'none',
             border: 'none',
             color: '#fff',
             cursor: 'pointer',
             fontSize: '0.72rem',
             textDecoration: 'underline',
+            whiteSpace: 'nowrap',
             '&:hover': { color: '#D4A373' },
           }}
         >
@@ -110,11 +114,18 @@ export const Navbar: React.FC = () => {
           borderBottom: '1px solid rgba(183, 110, 121, 0.16)',
         }}
       >
-        <Container maxWidth="xl">
-          <Toolbar disableGutters sx={{ justifyContent: 'space-between', minHeight: { xs: 68, md: 80 } }}>
-            {/* Mobile Menu Icon */}
-            <Box sx={{ display: { xs: 'flex', md: 'none' } }}>
-              <IconButton onClick={() => setMobileOpen(true)} sx={{ color: '#1a1a1a' }}>
+        <Container maxWidth="xl" sx={{ px: { xs: 1, sm: 2, lg: 2.5, xl: 3 } }}>
+          <Toolbar
+            disableGutters
+            sx={{
+              justifyContent: 'space-between',
+              minHeight: { xs: 58, sm: 68, lg: 76 },
+              gap: { xs: 0.5, sm: 1, lg: 1.5 },
+            }}
+          >
+            {/* Mobile & Tablet Menu Icon */}
+            <Box sx={{ display: { xs: 'flex', lg: 'none' }, flexShrink: 0 }}>
+              <IconButton onClick={() => setMobileOpen(true)} sx={{ color: '#1a1a1a', p: { xs: 0.75, sm: 1 } }} aria-label="Open menu">
                 <MenuIcon />
               </IconButton>
             </Box>
@@ -128,27 +139,32 @@ export const Navbar: React.FC = () => {
                 color: 'inherit',
                 display: 'flex',
                 alignItems: 'center',
-                gap: 1,
+                gap: { xs: 0.6, sm: 0.85 },
+                minWidth: 0,
+                flexShrink: { xs: 1, lg: 0 },
               }}
             >
-              <AutoAwesomeIcon sx={{ color: '#B76E79', fontSize: { xs: 20, md: 24 } }} />
+              <AutoAwesomeIcon sx={{ color: '#B76E79', fontSize: { xs: 16, sm: 20, lg: 20, xl: 22 }, flexShrink: 0 }} />
               <Typography
                 variant="h5"
                 sx={{
                   fontFamily: '"Cormorant Garamond", Georgia, serif',
-                  letterSpacing: '0.14em',
+                  letterSpacing: { xs: '0.05em', sm: '0.1em', lg: '0.06em', xl: '0.12em' },
                   fontWeight: 700,
-                  fontSize: { xs: '1.25rem', md: '1.65rem' },
+                  fontSize: { xs: '0.96rem', sm: '1.28rem', lg: '1.22rem', xl: '1.5rem' },
                   color: '#1a1a1a',
                   textTransform: 'uppercase',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
                 }}
               >
                 Mariyam <span style={{ color: '#B76E79', fontStyle: 'italic', fontWeight: 300 }}>Maquillage</span>
               </Typography>
             </Box>
 
-            {/* Zone 2: Navigation Links (Desktop) */}
-            <Box sx={{ display: { xs: 'none', md: 'flex' }, alignItems: 'center', gap: 1 }}>
+            {/* Zone 2: Navigation Links (Desktop >= 1200px) */}
+            <Box sx={{ display: { xs: 'none', lg: 'flex' }, alignItems: 'center', gap: { lg: 0.15, xl: 0.6 }, minWidth: 0 }}>
               {navItems.map((item) => {
                 const [itemPath, itemQuery] = item.path.split('?');
                 const isActive = itemQuery
@@ -162,10 +178,11 @@ export const Navbar: React.FC = () => {
                     sx={{
                       color: isActive ? '#B76E79' : '#2c2c2c',
                       fontWeight: isActive ? 700 : 500,
-                      fontSize: '0.8rem',
-                      letterSpacing: '0.03em',
-                      px: 1.15,
-                      py: 0.8,
+                      fontSize: { lg: '0.69rem', xl: '0.78rem' },
+                      letterSpacing: { lg: '0.02em', xl: '0.03em' },
+                      minWidth: 0,
+                      px: { lg: 0.72, xl: 1.05 },
+                      py: 0.75,
                       whiteSpace: 'nowrap',
                       flexShrink: 0,
                       position: 'relative',
@@ -179,7 +196,7 @@ export const Navbar: React.FC = () => {
                       },
                     }}
                   >
-                    {item.highlight && <AutoAwesomeIcon sx={{ fontSize: 13, mr: 0.5, color: '#D4A373' }} />}
+                    {item.highlight && <AutoAwesomeIcon sx={{ fontSize: 12, mr: 0.35, color: '#D4A373' }} />}
                     {item.label}
                   </Button>
                 );
@@ -187,58 +204,70 @@ export const Navbar: React.FC = () => {
             </Box>
 
             {/* Zone 3: Actions (Search, Wishlist, Account, Cart) */}
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 0.5, sm: 1.5 } }}>
-              {/* Search expander */}
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 0.25, sm: 0.75, lg: 0.35, xl: 1 }, flexShrink: 0 }}>
+              {/* Desktop Search expander */}
               {searchOpen ? (
                 <Box
                   component="form"
                   onSubmit={handleSearchSubmit}
                   sx={{
-                    display: 'flex',
+                    display: { xs: 'none', lg: 'flex' },
                     alignItems: 'center',
                     bgcolor: '#FAF8F5',
                     borderRadius: 2,
-                    px: 1.5,
-                    py: 0.4,
+                    px: 1.2,
+                    py: 0.3,
                     border: '1px solid #B76E79',
                   }}
                 >
                   <InputBase
-                    placeholder="Search lipstick, serum..."
+                    placeholder="Search..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     autoFocus
-                    sx={{ fontSize: '0.85rem', width: { xs: 120, sm: 180 } }}
+                    sx={{ fontSize: '0.8rem', width: 135 }}
                   />
-                  <IconButton type="submit" size="small">
-                    <SearchIcon sx={{ fontSize: 18, color: '#B76E79' }} />
+                  <IconButton type="submit" size="small" aria-label="Submit search">
+                    <SearchIcon sx={{ fontSize: 17, color: '#B76E79' }} />
                   </IconButton>
-                  <IconButton size="small" onClick={() => setSearchOpen(false)}>
-                    <CloseIcon sx={{ fontSize: 16, color: '#888' }} />
+                  <IconButton size="small" onClick={() => setSearchOpen(false)} aria-label="Close search">
+                    <CloseIcon sx={{ fontSize: 15, color: '#888' }} />
                   </IconButton>
                 </Box>
               ) : (
-                <IconButton onClick={() => setSearchOpen(true)} sx={{ color: '#2c2c2c' }} aria-label="Search">
-                  <SearchIcon />
+                <IconButton onClick={() => setSearchOpen(true)} sx={{ color: '#2c2c2c', p: { xs: 0.75, sm: 0.9, lg: 0.7 } }} aria-label="Search">
+                  <SearchIcon sx={{ fontSize: { xs: 21, sm: 22 } }} />
                 </IconButton>
               )}
 
-              {/* Wishlist */}
-              <IconButton component={Link} to="/account?tab=wishlist" sx={{ color: '#2c2c2c' }} aria-label="Wishlist">
+              {/* Mobile toggle when search is open */}
+              {searchOpen && (
+                <IconButton onClick={() => setSearchOpen(false)} sx={{ display: { xs: 'inline-flex', lg: 'none' }, color: '#2c2c2c', p: 0.75 }} aria-label="Close search">
+                  <CloseIcon sx={{ fontSize: 21 }} />
+                </IconButton>
+              )}
+
+              {/* Wishlist (hidden on tiny <600px phones; available in Account & Drawer) */}
+              <IconButton
+                component={Link}
+                to="/account?tab=wishlist"
+                sx={{ display: { xs: 'none', sm: 'inline-flex' }, color: '#2c2c2c', p: { sm: 0.9, lg: 0.7 } }}
+                aria-label="Wishlist"
+              >
                 <Badge badgeContent={wishlist.length} color="primary" sx={{ '& .MuiBadge-badge': { bgcolor: '#B76E79' } }}>
-                  <FavoriteBorderOutlinedIcon />
+                  <FavoriteBorderOutlinedIcon sx={{ fontSize: 21 }} />
                 </Badge>
               </IconButton>
 
-              {/* Account (Hayah Laboratories inspired) */}
+              {/* Account (hidden on tiny <600px phones; available in Bottom Nav & Drawer) */}
               <IconButton
                 component={Link}
                 to="/account"
-                sx={{ color: '#2c2c2c' }}
+                sx={{ display: { xs: 'none', sm: 'inline-flex' }, color: '#2c2c2c', p: { sm: 0.9, lg: 0.7 } }}
                 aria-label="Account"
                 title={user ? `Signed in as ${user.name}` : 'My Account'}
               >
-                <PersonOutlineOutlinedIcon />
+                <PersonOutlineOutlinedIcon sx={{ fontSize: 22 }} />
               </IconButton>
 
               {/* Cart Drawer Button */}
@@ -247,16 +276,46 @@ export const Navbar: React.FC = () => {
                 sx={{
                   bgcolor: 'rgba(183, 110, 121, 0.1)',
                   color: '#8C4852',
+                  p: { xs: 0.75, sm: 0.9, lg: 0.75 },
                   '&:hover': { bgcolor: 'rgba(183, 110, 121, 0.2)' },
                 }}
                 aria-label="Shopping Bag"
               >
                 <Badge badgeContent={cartCount} color="error" sx={{ '& .MuiBadge-badge': { bgcolor: '#E91E63' } }}>
-                  <ShoppingBagOutlinedIcon />
+                  <ShoppingBagOutlinedIcon sx={{ fontSize: { xs: 20, sm: 21 } }} />
                 </Badge>
               </IconButton>
             </Box>
           </Toolbar>
+
+          {/* Mobile & Tablet Search Row (prevents toolbar overflow) */}
+          {searchOpen && (
+            <Box
+              component="form"
+              onSubmit={handleSearchSubmit}
+              sx={{
+                display: { xs: 'flex', lg: 'none' },
+                alignItems: 'center',
+                bgcolor: '#FAF8F5',
+                borderRadius: 2,
+                px: 1.5,
+                py: 0.5,
+                mb: 1.25,
+                border: '1px solid #B76E79',
+              }}
+            >
+              <InputBase
+                placeholder="Search lipstick, serum, shade..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                autoFocus
+                sx={{ fontSize: '0.88rem', flex: 1 }}
+              />
+              <IconButton type="submit" size="small" aria-label="Submit search">
+                <SearchIcon sx={{ fontSize: 19, color: '#B76E79' }} />
+              </IconButton>
+            </Box>
+          )}
         </Container>
       </AppBar>
 
@@ -265,7 +324,7 @@ export const Navbar: React.FC = () => {
         anchor="left"
         open={mobileOpen}
         onClose={() => setMobileOpen(false)}
-        PaperProps={{ sx: { width: 300, bgcolor: '#FAF8F5', p: 3 } }}
+        PaperProps={{ sx: { width: 300, maxWidth: '85vw', bgcolor: '#FAF8F5', p: 3 } }}
       >
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
           <Box>

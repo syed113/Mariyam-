@@ -338,9 +338,9 @@ export const BpcAdminPanel: React.FC<BpcAdminPanelProps> = ({ adminToken }) => {
               placeholder="Search SKU, brand, product..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              sx={{ minWidth: 240 }}
+              sx={{ minWidth: { xs: 0, sm: 220 }, width: { xs: '100%', sm: 'auto' } }}
             />
-            <FormControl size="small" sx={{ minWidth: 210 }}>
+            <FormControl size="small" sx={{ minWidth: { xs: 0, sm: 200 }, width: { xs: '100%', sm: 'auto' } }}>
               <InputLabel>Review Filter</InputLabel>
               <Select label="Review Filter" value={filter} onChange={(e) => setFilter(e.target.value as BpcFilter)}>
                 <MenuItem value="all">All ({counts.total})</MenuItem>

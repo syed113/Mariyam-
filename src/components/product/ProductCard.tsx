@@ -218,7 +218,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, showCompare =
               }}
             />
 
-            {/* Hover Quick Action Strip */}
+            {/* Hover Quick Action Strip (desktop/tablet hover) */}
             <Box
               sx={{
                 position: 'absolute',
@@ -228,10 +228,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, showCompare =
                 p: 1,
                 bgcolor: 'rgba(255,255,255,0.94)',
                 backdropFilter: 'blur(4px)',
-                display: 'flex',
+                display: { xs: 'none', sm: 'flex' },
                 justifyContent: 'center',
                 gap: 1,
-                transform: { xs: 'none', sm: isHovered ? 'translateY(0)' : 'translateY(100%)' },
+                transform: isHovered ? 'translateY(0)' : 'translateY(100%)',
                 transition: 'transform 0.25s ease',
                 borderTop: '1px solid rgba(183, 110, 121, 0.15)',
               }}
@@ -292,9 +292,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, showCompare =
         </Typography>
 
         {/* Rating & Reviews */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6, mb: 1 }}>
-          <Rating value={product.rating} precision={0.1} size="small" readOnly sx={{ color: '#D4A373', fontSize: '0.9rem' }} />
-          <Typography variant="caption" sx={{ color: '#666', fontSize: '0.74rem', fontWeight: 600 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6, mb: 1, flexWrap: 'wrap' }}>
+          <Rating value={product.rating} precision={0.1} size="small" readOnly sx={{ color: '#D4A373', fontSize: { xs: '0.78rem', sm: '0.9rem' } }} />
+          <Typography variant="caption" sx={{ color: '#666', fontSize: { xs: '0.66rem', sm: '0.74rem' }, fontWeight: 600 }}>
             {product.rating} ({product.reviewCount})
           </Typography>
         </Box>
@@ -364,12 +364,15 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, showCompare =
             startIcon={justAdded ? <CheckIcon sx={{ fontSize: 13 }} /> : <ShoppingBagIcon sx={{ fontSize: 13 }} />}
             sx={{
               py: { xs: 0.55, sm: 0.7 },
-              px: { xs: 0.75, sm: 1.5 },
-              fontSize: { xs: '0.68rem', sm: '0.76rem' },
+              px: { xs: 0.5, sm: 1.5 },
+              fontSize: { xs: '0.63rem', sm: '0.76rem' },
+              letterSpacing: { xs: '0.02em', sm: '0.05em' },
               fontWeight: 700,
               borderRadius: 1.8,
               whiteSpace: 'nowrap',
+              minWidth: 0,
               bgcolor: justAdded ? '#2E7D32' : undefined,
+              '& .MuiButton-startIcon': { mr: { xs: 0.4, sm: 0.75 } },
               '&:hover': { bgcolor: justAdded ? '#1B5E20' : undefined },
             }}
           >
@@ -378,21 +381,21 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, showCompare =
 
           {/* Bottom Secondary Affordance: Compare checkbox */}
           {showCompare && (
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mt: 0.8, pt: 0.6 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 0.5, mt: 0.8, pt: 0.6 }}>
               <Box
                 component="div"
                 onClick={handleCompareClick}
                 sx={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: 0.5,
+                  gap: 0.4,
                   cursor: 'pointer',
                   color: compared ? '#B76E79' : '#777',
                   '&:hover': { color: '#B76E79' },
                 }}
               >
-                <CompareArrowsIcon sx={{ fontSize: 15 }} />
-                <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.7rem' }}>
+                <CompareArrowsIcon sx={{ fontSize: 14 }} />
+                <Typography variant="caption" sx={{ fontWeight: 600, fontSize: { xs: '0.64rem', sm: '0.7rem' } }}>
                   {compared ? 'In Comparison' : 'Compare'}
                 </Typography>
               </Box>
@@ -402,7 +405,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, showCompare =
                   component="span"
                   onClick={handleFindMatch}
                   sx={{
-                    fontSize: '0.7rem',
+                    fontSize: { xs: '0.64rem', sm: '0.7rem' },
                     color: '#8C4852',
                     cursor: 'pointer',
                     fontWeight: 700,
