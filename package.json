@@ -12,6 +12,8 @@
     "test": "tsx tests/runner.ts",
     "test:security": "tsx tests/security.regression.runner.ts",
     "test:db": "tsx tests/db.integration.runner.ts",
+    "test:catalogue": "tsx tests/catalogue-audit.runner.ts",
+    "validate:catalogue": "tsx scripts/validate-catalogue.ts",
     "type-check": "tsc --noEmit"
   },
   "dependencies": {

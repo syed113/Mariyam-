@@ -121,7 +121,8 @@ export const QuickViewModal: React.FC = () => {
                         width: 50,
                         height: 50,
                         borderRadius: 1.5,
-                        objectFit: 'cover',
+                        objectFit: 'contain',
+                        bgcolor: '#fff',
                         cursor: 'pointer',
                         border: selectedImage === img ? '2px solid #B76E79' : '1px solid #ddd',
                       }}

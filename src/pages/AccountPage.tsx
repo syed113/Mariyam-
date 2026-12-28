@@ -256,7 +256,7 @@ export const AccountPage: React.FC = () => {
                         {ord.items.map((item, idx) => (
                           <Box key={idx} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', bgcolor: '#fff', p: 1.5, borderRadius: 1.5 }}>
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                              <Box component="img" src={item.image} alt={item.productName} sx={{ width: 48, height: 48, borderRadius: 1, objectFit: 'cover' }} />
+                              <Box component="img" src={item.image} alt={item.productName} sx={{ width: 48, height: 48, borderRadius: 1, objectFit: 'contain', bgcolor: '#fff', p: 0.5, border: '1px solid rgba(0,0,0,0.08)', flexShrink: 0 }} />
                               <Box>
                                 <Typography variant="subtitle2" sx={{ fontWeight: 600, fontSize: '0.85rem' }}>
                                   {item.productName}

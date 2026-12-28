@@ -459,7 +459,7 @@ export const CheckoutPage: React.FC = () => {
                   {cart.map((item) => (
                     <Box key={item.id} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5 }}>
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                        <Box component="img" src={item.image} alt={item.name} sx={{ width: 48, height: 48, borderRadius: 1.5, objectFit: 'cover' }} />
+                        <Box component="img" src={item.image} alt={item.name} sx={{ width: 48, height: 48, borderRadius: 1.5, objectFit: 'contain', bgcolor: '#fff', p: 0.5, border: '1px solid rgba(0,0,0,0.08)', flexShrink: 0 }} />
                         <Box>
                           <Typography variant="subtitle2" sx={{ fontWeight: 600, fontSize: '0.85rem' }}>
                             {item.name}

@@ -48,6 +48,9 @@ jobs:
       - name: Security regression tests
         run: npm run test:security
 
+      - name: Catalogue validation & mapping tests
+        run: npm run validate:catalogue && npm run test:catalogue
+
       - name: PostgreSQL integration tests
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/mariyam_test
