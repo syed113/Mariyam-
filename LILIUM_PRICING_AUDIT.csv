@@ -1,0 +1,84 @@
+SKU,Product Name,Catalog Pack Size,PDF Row,PDF Weight,Old Price (INR),Old MRP (INR),New Selling Price (INR),New Official MRP (INR),Distributor/Super Rate w/GST (INR),Basic Ex-GST (INR),GST Slab,Trade Margin %,Audit Status,Notes & Discrepancies
+LIL-FW-01,Lilium Gold Pearl Face Wash,100 ml,30,100 ML,212,249,180,180,90.00,76.27,18% GST,50.0,FIXED — Was ABOVE MRP,
+LIL-FW-02,Lilium Vitamin-C Face Wash,100 ml,30,100 ML,212,249,180,180,90.00,76.27,18% GST,50.0,FIXED — Was ABOVE MRP,
+LIL-FW-03,Lilium Ubtan Face Wash,100 ml,30,100 ML,207,235,180,180,90.00,76.27,18% GST,50.0,FIXED — Was ABOVE MRP,
+LIL-FW-04,Lilium Neem Face Wash,50 ml / 100 ml,30,100 ML,169,199,180,180,90.00,76.27,18% GST,50.0,FIXED — MRP updated,Default 100 ml MRP ₹180 (Dist ₹90). PDF row 29 lists 60 ML MRP ₹100 (Dist ₹50) rather than 50 ml.
+LIL-FW-05,Lilium Papaya Face Wash,50 ml / 100 ml,30,100 ML,179,210,180,180,90.00,76.27,18% GST,50.0,FIXED — MRP updated,Default 100 ml MRP ₹180 (Dist ₹90). PDF row 29 lists 60 ML MRP ₹100 (Dist ₹50) rather than 50 ml.
+LIL-FWP-01,Lilium Vitamin-C Pump Face Wash (Salon Size),500 ml,31,500 ML,409,499,380,380,190.00,161.02,18% GST,50.0,FIXED — Was ABOVE MRP,
+LIL-FWP-02,Lilium Neem Acne Care Pump Face Wash,500 ml,31,500 ML,404,475,380,380,190.00,161.02,18% GST,50.0,FIXED — Was ABOVE MRP,
+LIL-FWP-03,Lilium Mix Fruit Pump Face Wash,500 ml,31,500 ML,404,475,380,380,190.00,161.02,18% GST,50.0,FIXED — Was ABOVE MRP,
+LIL-FWP-04,Lilium Papaya AHA/BHA Pump Face Wash,500 ml,31,500 ML,409,499,380,380,190.00,161.02,18% GST,50.0,FIXED — Was ABOVE MRP,
+LIL-CH-01,Lilium Activated Charcoal Peel Off Mask,100 ml,42,100 ML,234,275,180,180,90.00,76.27,18% GST,50.0,FIXED — Was ABOVE MRP,
+LIL-CH-02,Lilium Charcoal Face Wash,100 ml,42,100 ML,219,249,180,180,90.00,76.27,18% GST,50.0,FIXED — Was ABOVE MRP,
+LIL-CM-01,Lilium Papaya Cleansing Milk,100 ml / 500 ml / 900 ml,3,900 ML,491,599,500,500,250.00,211.86,18% GST,50.0,FIXED — MRP updated,"Default 900 ml MRP ₹500 (Dist ₹250). Also 500 ml MRP ₹320 (Dist ₹160), 100 ml MRP ₹100 (Dist ₹50)."
+LIL-CM-02,Lilium Ultra Radiance Gold Cleansing Milk,100 ml / 500 ml / 900 ml,3,900 ML,519,649,500,500,250.00,211.86,18% GST,50.0,FIXED — Was ABOVE MRP,"Default 900 ml MRP ₹500 (Dist ₹250). Also 500 ml MRP ₹320 (Dist ₹160), 100 ml MRP ₹100 (Dist ₹50)."
+LIL-CM-03,Lilium Regular Face & Body Cleansing Milk,100 ml / 500 ml / 900 ml,3,900 ML,467,549,500,500,250.00,211.86,18% GST,50.0,FIXED — MRP updated,"Default 900 ml MRP ₹500 (Dist ₹250). Also 500 ml MRP ₹320 (Dist ₹160), 100 ml MRP ₹100 (Dist ₹50)."
+LIL-TON-01,Lilium Hyaluronic Acid & Rose Extract Skin Toner,100 ml,7,100 ML,242,275,200,200,100.00,84.75,18% GST,50.0,FIXED — Was ABOVE MRP,"Mapped to PDF row 7 (ROSE/NEEM 100 ML, MRP ₹200); standard toner spray row 8 is MRP ₹150."
+LIL-TON-02,Lilium Rose Skin Toner Facial Mist,100 ml / 500 ml,9,500 ML,339,399,340,340,170.00,144.07,18% GST,50.0,FIXED — MRP updated,Default 500 ml MRP ₹340 (Dist ₹170). Also 100 ml Rose/Neem row 7 MRP ₹200 (Dist ₹100).
+LIL-TON-03,Lilium Glycolic Acid & Neem Extract Skin Toner,100 ml,7,100 ML,254,299,200,200,100.00,84.75,18% GST,50.0,FIXED — Was ABOVE MRP,"Mapped to PDF row 7 (ROSE/NEEM 100 ML, MRP ₹200); standard toner spray row 8 is MRP ₹150."
+LIL-AST-01,Lilium Cooling Astringent Lotion,100 ml / 500 ml,9,500 ML,361,425,340,340,170.00,144.07,18% GST,50.0,FIXED — Was ABOVE MRP,Default 500 ml MRP ₹340 (Dist ₹170). Also 100 ml row 8 MRP ₹150 (Dist ₹75).
+LIL-LOT-01,Lilium Honey & Almonds Face & Body Lotion,350 ml,4,350 ML,297,349,280,280,140.00,118.64,18% GST,50.0,FIXED — Was ABOVE MRP,
+LIL-LOT-02,Lilium Whitening Vitamin C Lotion SPF-20,350 ml,4,350 ML,327,399,280,280,140.00,118.64,18% GST,50.0,FIXED — Was ABOVE MRP,
+LIL-LOT-03,Lilium Fairness Body Milk (Vit-E & Niacinamide),350 ml,4,350 ML,319,375,280,280,140.00,118.64,18% GST,50.0,FIXED — Was ABOVE MRP,
+LIL-LOT-04,Lilium Fruit Glow Anti-Wrinkle Lotion,350 ml,4,350 ML,319,375,280,280,140.00,118.64,18% GST,50.0,FIXED — Was ABOVE MRP,
+LIL-LOT-05,"Lilium Triple Vitamin (B3, E & C) Lotion",350 ml,4,350 ML,327,399,280,280,140.00,118.64,18% GST,50.0,FIXED — Was ABOVE MRP,
+LIL-LOT-06,Lilium Aloe Vera Bio Active Lotion,350 ml,4,350 ML,307,349,280,280,140.00,118.64,18% GST,50.0,FIXED — Was ABOVE MRP,
+LIL-LOT-07,Lilium Pure Cocoa Butter Lotion,350 ml,4,350 ML,331,389,280,280,140.00,118.64,18% GST,50.0,FIXED — Was ABOVE MRP,
+LIL-MOI-01,Lilium Whitening Moisturizer (500ml),500 ml,5,500 ML,424,499,380,380,190.00,161.02,18% GST,50.0,FIXED — Was ABOVE MRP,
+LIL-MOI-02,Lilium Honey & Almond Lotion SPF 20 PA++ (Large),500 ml / 900 ml,6,900 ML,559,699,600,600,300.00,254.24,18% GST,50.0,FIXED — MRP updated,Default 900 ml MRP ₹600 (Dist ₹300). Also 500 ml MRP ₹380 (Dist ₹190).
+LIL-MOI-03,Lilium Aloe Vera Lotion (Large),500 ml / 900 ml,6,900 ML,532,649,600,600,300.00,254.24,18% GST,50.0,FIXED — MRP updated,Default 900 ml MRP ₹600 (Dist ₹300). Also 500 ml MRP ₹380 (Dist ₹190).
+LIL-MOI-04,Lilium Fruit Lotion (500ml),500 ml,5,500 ML,404,475,380,380,190.00,161.02,18% GST,50.0,FIXED — Was ABOVE MRP,
+LIL-SPF-45,Lilium Sun Protect SPF-45 PA+++ Mattifying Gel Cream,100 ml,50,100 ML,382,449,350,350,175.00,148.31,18% GST,50.0,FIXED — Was ABOVE MRP,
+LIL-SPF-60,Lilium Sun Protect SPF-60 PA+++ Gel Cream,100 ml,51,100 ML,409,499,360,360,180.00,152.54,18% GST,50.0,FIXED — Was ABOVE MRP,
+LIL-SPF-70,Lilium Sun Protect SPF-70 PA++++ Gel Cream,100 ml,52,100 ML,460,575,400,400,200.00,169.49,18% GST,50.0,FIXED — Was ABOVE MRP,
+LIL-HRC-01,Lilium Aloe Vera Hair Removal Cream,40 g / 50 g,56,50 GM,131,149,80,80,23.60,20.00,18% GST,70.5,FIXED — Was ABOVE MRP,Default 50 g MRP ₹80 (Super rate ₹23.60). Also 40 g row 55 MRP ₹50 (Super rate ₹18.36).
+LIL-HRC-02,Lilium Rose Hair Removal Cream,40 g / 50 g,56,50 GM,131,149,80,80,23.60,20.00,18% GST,70.5,FIXED — Was ABOVE MRP,Default 50 g MRP ₹80 (Super rate ₹23.60). Also 40 g row 55 MRP ₹50 (Super rate ₹18.36).
+LIL-HRC-03,Lilium Lemon Hair Removal Cream,40 g / 50 g,56,50 GM,131,149,80,80,23.60,20.00,18% GST,70.5,FIXED — Was ABOVE MRP,Default 50 g MRP ₹80 (Super rate ₹23.60). Also 40 g row 55 MRP ₹50 (Super rate ₹18.36).
+LIL-GW-01,Lilium Gulab Ras Natural Rose Water,100 ml / 500 ml / 1 Ltr,41,1 LTR,276,325,360,360,180.00,152.54,18% GST,50.0,FIXED — MRP updated,"Default 1 LTR MRP ₹360 (Dist ₹180). Also 500 ml MRP ₹220 (Dist ₹110), 100 ml MRP ₹90 (Dist ₹45)."
+LIL-HS-01,Lilium Beauty Hair Elixir Argan Oil Hair Serum,50 ml / 100 ml,45,100 ML,339,399,300,300,150.00,127.12,18% GST,50.0,FIXED — Was ABOVE MRP,Default 100 ml MRP ₹300 (Dist ₹150). Also 50 ml MRP ₹150 (Dist ₹75).
+LIL-HS-02,Lilium Vitamin Rich High-Gloss Hair Serum,50 ml / 100 ml,45,100 ML,330,375,300,300,150.00,127.12,18% GST,50.0,FIXED — Was ABOVE MRP,Default 100 ml MRP ₹300 (Dist ₹150). Also 50 ml MRP ₹150 (Dist ₹75).
+LIL-FS-01,Lilium Vitamin C 15% Face Serum,30 ml,53,30 ML,491,599,450,450,225.00,190.68,18% GST,50.0,FIXED — Was ABOVE MRP,
+LIL-FS-02,Lilium Gluta Niacinamide 12% Complex Face Serum,30 ml,53,30 ML,519,649,450,450,225.00,190.68,18% GST,50.0,FIXED — Was ABOVE MRP,
+LIL-FS-03,Lilium Retinol & Hyaluronic Acid Lift & Firm Serum,30 ml,53,30 ML,559,699,450,450,225.00,190.68,18% GST,50.0,FIXED — Was ABOVE MRP,
+LIL-SHV-01,Lilium Lemon Shaving Cream (110g),110 g,60,110 GM,149,165,70,70,30.86,29.39,5% GST,55.9,FIXED — Was ABOVE MRP,
+LIL-SHV-02,Lilium X-Denim Premium Shaving Cream (80g),80 g,61,80 GM,154,175,80,80,33.34,31.75,5% GST,58.3,FIXED — Was ABOVE MRP,
+LIL-SHF-01,Lilium Green Lemon Shaving Foam (400g),400 g,54,400 ml,297,349,250,250,88.89,75.33,18% GST,64.4,FIXED — Was ABOVE MRP,Catalog states 400 g; PDF lists 400 ml — verify unit
+LIL-SHF-02,Lilium Classic Denim Shaving Foam (400g),400 g,54,400 ml,297,349,250,250,88.89,75.33,18% GST,64.4,FIXED — Was ABOVE MRP,Catalog states 400 g; PDF lists 400 ml — verify unit
+LIL-SHG-01,Lilium Non-Foaming Shaving Gel (500ml / 600ml),500 ml / 600 ml,47,600 ML,327,399,300,300,150.00,127.12,18% GST,50.0,FIXED — Was ABOVE MRP,Default 600 ml MRP ₹300 (Dist ₹150). 500 ml pack not listed separately in PDF.
+LIL-HW-01,Lilium Hair Wax Pro Vitamin B5 (Shine+Hold / Power+ / Western / Messy),40 g / 85 g,38,85 GM,254,299,180,180,90.00,76.27,18% GST,50.0,FIXED — Was ABOVE MRP,Default 85 g MRP ₹180 (Dist ₹90). Also 40 g MRP ₹100 (Dist ₹50).
+LIL-HG-01,Lilium Non-Sticky Hair Styling Gel (Wet Look / Hard / Super Hard),200 ml,28,250 GM,198,225,200,200,100.00,84.75,18% GST,50.0,FIXED — MRP updated,Catalog states 200 ml; PDF lists 250 GM — verify pack weight
+LIL-SCT-01,Lilium Apricot Face & Body Scrub Tube (200g),200 g,57,200 GM,254,299,200,200,70.80,60.00,18% GST,64.6,FIXED — Was ABOVE MRP,
+LIL-SCT-02,Lilium Fruit Face & Body Scrub Tube (200g),200 g,57,200 GM,254,299,200,200,70.80,60.00,18% GST,64.6,FIXED — Was ABOVE MRP,
+LIL-SCT-03,Lilium Ultra Gold Face & Body Scrub Tube (200g),200 g,57,200 GM,276,325,200,200,70.80,60.00,18% GST,64.6,FIXED — Was ABOVE MRP,
+LIL-FK60-01,Lilium Glorious Gold Facial Kit (2 Facial Pack),60 g,21,60 GM,319,375,0,0,0.00,0.00,Pending,0.0,UNPRICED — Blank PDF row 21,BLANK MRP/rate/GST in MP_SUPER_PRICE_LIST.pdf row 21 — confirm before pricing
+LIL-FK60-02,Lilium Diamond Facial Kit (2 Facial Pack),60 g,21,60 GM,319,375,0,0,0.00,0.00,Pending,0.0,UNPRICED — Blank PDF row 21,BLANK MRP/rate/GST in MP_SUPER_PRICE_LIST.pdf row 21 — confirm before pricing
+LIL-FK60-03,Lilium Activated Charcoal Facial Kit (2 Facial Pack),60 g,21,60 GM,319,375,0,0,0.00,0.00,Pending,0.0,UNPRICED — Blank PDF row 21,BLANK MRP/rate/GST in MP_SUPER_PRICE_LIST.pdf row 21 — confirm before pricing
+LIL-FK60-04,Lilium D-Oxy Tan Facial Kit (2 Facial Pack),60 g,21,60 GM,319,375,0,0,0.00,0.00,Pending,0.0,UNPRICED — Blank PDF row 21,BLANK MRP/rate/GST in MP_SUPER_PRICE_LIST.pdf row 21 — confirm before pricing
+LIL-FK5-01,Lilium Hyaluronic 5-Step Facial Kit (410g),410 g (4×100 g + 10 ml Serum),22,410 GM,879,1099,800,800,400.00,338.98,18% GST,50.0,FIXED — Was ABOVE MRP,
+LIL-FK5-02,Lilium Vitamin C 5-Step Facial Kit (410g),410 g (4×100 g + 10 ml Serum),22,410 GM,879,1099,800,800,400.00,338.98,18% GST,50.0,FIXED — Was ABOVE MRP,
+LIL-FK5-03,Lilium Papaya 5-Step Facial Kit (410g),410 g (4×100 g + 10 ml Serum),22,410 GM,879,1099,800,800,400.00,338.98,18% GST,50.0,FIXED — Was ABOVE MRP,
+LIL-FK5-04,Lilium Coffee 5-Step Facial Kit (410g),410 g (4×100 g + 10 ml Serum),22,410 GM,879,1099,800,800,400.00,338.98,18% GST,50.0,FIXED — Was ABOVE MRP,
+LIL-FK5-05,Lilium Radiant Gold 5-Step Facial Kit (410g),410 g (4×100 g + 10 ml Serum),22,410 GM,919,1149,800,800,400.00,338.98,18% GST,50.0,FIXED — Was ABOVE MRP,
+LIL-FK5-06,Lilium Watermelon 5-Step Facial Kit (410g),410 g (4×100 g + 10 ml Serum),22,410 GM,879,1099,800,800,400.00,338.98,18% GST,50.0,FIXED — Was ABOVE MRP,
+LIL-FK11-01,Lilium Hydra Skin Perfection 11-Step Facial Kit,83 g + 74 ml,24,96mg+66ml,696,849,700,700,350.00,296.61,18% GST,50.0,FIXED — MRP updated,Catalog states 83 g + 74 ml; PDF prints 96mg+66ml (likely typo for 96g+66ml) — verify pack weight
+LIL-FK11-02,Lilium Korean Glass 11-Step Facial Kit,83 g + 74 ml,24,96mg+66ml,719,899,700,700,350.00,296.61,18% GST,50.0,FIXED — Was ABOVE MRP,Catalog states 83 g + 74 ml; PDF prints 96mg+66ml (likely typo for 96g+66ml) — verify pack weight
+LIL-FK7-01,Lilium Professional 7-Step Facial Kit (Gold / Diamond / Platinum),720 g,25,770 GM,1519,1899,3000,3000,1500.00,1271.19,18% GST,50.0,FIXED — MRP updated,Catalog states 720 g; PDF lists 770 GM — verify pack weight
+LIL-FKS-1100,Lilium Salon Facial Kit (1100g Value Series),1100 g,23,1100 GM,1279,1599,1400,1400,700.00,593.22,18% GST,50.0,FIXED — MRP updated,
+LIL-BL-270,Lilium Professional Bleach Cream (270g),270 g,34,270 GM,382,449,550,550,275.00,233.05,18% GST,50.0,FIXED — MRP updated,
+LIL-BL-1KG,Lilium Salon Bleach Cream (1kg Backbar Jar),1 kg,35,1 KG,737,899,900,900,450.00,381.36,18% GST,50.0,FIXED — MRP updated,
+LIL-SBL-580,Lilium Shiner Bleach Professional Series (580g),580 g (400g Lotion + 100g Pre + 80g Activator),36,580 GM,696,849,800,800,400.00,338.98,18% GST,50.0,FIXED — MRP updated,
+LIL-DTAN-01,Lilium D-Oxy Tan Pack (Skin Perfection),12 g (6×12g) / 40 g / 250 g,33,250 GM,491,599,550,550,275.00,233.05,18% GST,50.0,FIXED — MRP updated,Default 250 g MRP ₹550 (Dist ₹275). Also 40 g row 32 MRP ₹180 (Dist ₹90). 12 g pouch not in PDF.
+LIL-DTAN-02,Lilium D-Oxy Tan Cream & Scrub,40 g / 250 g,33,250 GM,467,549,550,550,275.00,233.05,18% GST,50.0,FIXED — MRP updated,Default 250 g MRP ₹550 (Dist ₹275). Also 40 g row 32 MRP ₹180 (Dist ₹90).
+LIL-MC-250,Lilium Face & Body Massage Cream (250g / 500g / 900g),250 g / 500 g / 900 g,12,900 ML,559,699,600,600,300.00,254.24,18% GST,50.0,FIXED — MRP updated,"PDF GST column prints typo 164.46 (true 300/1.18 = 254.24) | Default 900 ml/g MRP ₹600 (Dist ₹300). Also 500 g/ml MRP ₹400 (Dist ₹200), 250 g MRP ₹260 (Dist ₹130)."
+LIL-SCJ-250,Lilium Face & Body Scrub Jar (250g / 500g / 900g),250 g / 500 g / 900 g,13,900 ML,559,699,600,600,300.00,254.24,18% GST,50.0,FIXED — MRP updated,"Default 900 ml/g MRP ₹600 (Dist ₹300). Also 500 g/ml MRP ₹400 (Dist ₹200), 250 g MRP ₹260 (Dist ₹130)."
+LIL-GEL-01,Lilium Aloe Vera 99% Face & Body Gel,120 ml / 250 ml / 500 ml,19,500 ML,361,425,400,400,200.00,169.49,18% GST,50.0,FIXED — MRP updated,"Default 500 ml MRP ₹400 (Dist ₹200). Also 250 g row 10 MRP ₹260 (Dist ₹130), 120 ml Aloe bottle row 46 MRP ₹140 (Dist ₹70)."
+LIL-GEL-02,Lilium Facial Gel Range (Gold / Fruit / Papaya / Diamond / Vit-C),250 ml / 500 ml,19,500 ML,409,499,400,400,200.00,169.49,18% GST,50.0,FIXED — Was ABOVE MRP,Default 500 ml MRP ₹400 (Dist ₹200). Also 250 g row 10 MRP ₹260 (Dist ₹130).
+LIL-FP-250,Lilium Face & Body Pack Jars (250g / 500g / 900g),250 g / 500 g / 900 g,13,900 ML,532,649,600,600,300.00,254.24,18% GST,50.0,FIXED — MRP updated,"Default 900 ml/g MRP ₹600 (Dist ₹300). Also 500 g/ml MRP ₹400 (Dist ₹200), 250 g MRP ₹260 (Dist ₹130)."
+LIL-FSS-200,Lilium Foot Soak Salt (Vit C / Jasmine / Rose Geranium),200 g,26,200 GM,263,299,250,250,125.00,105.93,18% GST,50.0,FIXED — Was ABOVE MRP,
+LIL-SPA-01,Lilium Face & Body Polishing Cream & Scrub (900g),900 g,14,900 ML,639,799,600,600,300.00,254.24,18% GST,50.0,FIXED — Was ABOVE MRP,
+LIL-SPA-02,Lilium Manicure & Pedicure Hand & Foot Spa Cream & Scrub (900g),900 g,14,900 ML,614,749,600,600,300.00,254.24,18% GST,50.0,FIXED — Was ABOVE MRP,
+LIL-WAX-600,Lilium Hair Removing Hot Wax (600ml),600 ml,58,600 GM,404,475,220,220,104.90,88.90,18% GST,52.3,FIXED — Was ABOVE MRP,"Combined SKU spans Aloe/Honey (row 58, MRP ₹220, rate ₹104.90) & Chocolate/Gold/D-Tan/White Chocolate (row 59, MRP ₹250, rate ₹111.45); capped at ₹220 to never exceed printed MRP. Split SKUs by tier. Unit note: catalog 600 ml vs PDF 600 GM."
+LIL-SHM-01,Lilium Black Shine & Silky Shampoo (450ml),450 ml,62,450 ML,339,399,360,360,180.00,171.43,5% GST,50.0,FIXED — MRP updated,
+LIL-SHM-02,Lilium Ultra Silky & Strong Shampoo (450ml),450 ml,62,450 ML,361,425,360,360,180.00,171.43,5% GST,50.0,FIXED — Was ABOVE MRP,
+LIL-WXC-01,Lilium Pre Wax Gel Soothing Rose (200ml),200 ml,49,200 ML,254,289,410,410,205.00,173.73,18% GST,50.0,FIXED — MRP updated,
+LIL-WXC-02,Lilium Post Wax Oil Soothing Rose (200ml),200 ml,48,200 ML,254,299,500,500,250.00,211.86,18% GST,50.0,FIXED — MRP updated,

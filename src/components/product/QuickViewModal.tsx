@@ -203,7 +203,7 @@ export const QuickViewModal: React.FC = () => {
               {/* Price */}
               <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.2, mb: 2 }}>
                 <Typography variant="h5" sx={{ fontWeight: 700, color: '#1a1a1a', fontVariantNumeric: 'tabular-nums' }}>
-                  {formatCurrency(product.price)}
+                  {product.price > 0 ? formatCurrency(product.price) : 'Price TBA'}
                 </Typography>
                 {product.compareAtPrice && (
                   <Typography variant="body2" sx={{ color: '#888', textDecoration: 'line-through' }}>

@@ -351,7 +351,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, showCompare =
           <Box sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: 0.4, mb: 0.8 }}>
             <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.6, flexWrap: 'wrap' }}>
               <Typography variant="subtitle1" sx={{ fontWeight: 700, color: '#1a1a1a', fontVariantNumeric: 'tabular-nums', fontSize: { xs: '0.86rem', sm: '0.96rem' } }}>
-                {formatCurrency(product.price)}
+                {product.price > 0 ? formatCurrency(product.price) : 'Price TBA'}
               </Typography>
               {product.compareAtPrice && (
                 <Typography variant="caption" sx={{ color: '#999', textDecoration: 'line-through', fontSize: { xs: '0.66rem', sm: '0.75rem' } }}>
