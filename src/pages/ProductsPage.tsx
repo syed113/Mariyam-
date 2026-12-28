@@ -359,10 +359,13 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ defaultLiliumTab = f
           <Tabs
             value={activeTab}
             onChange={(_, val) => handleCategoryChange(val as ShopTabValue)}
-            centered
             variant="scrollable"
             scrollButtons="auto"
+            allowScrollButtonsMobile
             sx={{
+              '& .MuiTabs-flexContainer': {
+                justifyContent: { md: 'safe center' },
+              },
               '& .MuiTabs-indicator': { bgcolor: '#B76E79', height: 3 },
               '& .MuiTab-root': {
                 fontWeight: 600,
