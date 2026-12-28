@@ -131,13 +131,13 @@ export const HomePage: React.FC = () => {
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8 }}>
                   <StarIcon sx={{ color: '#D4A373', fontSize: 18 }} />
                   <Typography variant="caption" sx={{ fontWeight: 600, color: '#333' }}>
-                    4.9/5 from 4,500+ Verified Reviews
+                    Authorized Lilium &amp; Signature Formulations
                   </Typography>
                 </Box>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8 }}>
                   <VerifiedUserOutlinedIcon sx={{ color: '#B76E79', fontSize: 18 }} />
                   <Typography variant="caption" sx={{ fontWeight: 600, color: '#333' }}>
-                    100% Authentic & Cruelty-Free
+                    100% Authentic &amp; Cruelty-Free
                   </Typography>
                 </Box>
               </Box>
@@ -160,25 +160,26 @@ export const HomePage: React.FC = () => {
                     alt="Mariyam Maquillage Haute Cosmetics & Skincare"
                     onError={(e: any) => {
                       e.target.onerror = null;
-                      e.target.src = 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=800&q=80';
+                      e.target.src = 'https://images.unsplash.com/photo-1512496015851-a90fb38ba796?auto=format&fit=crop&w=800&q=80';
                     }}
-                    sx={{ height: { xs: 340, sm: 460, md: 520 }, objectFit: 'cover' }}
+                    sx={{ height: { xs: 300, sm: 420, md: 500 }, width: '100%', objectFit: 'cover' }}
                   />
                 </Card>
 
                 {/* Floating promo badge */}
                 <Paper
                   sx={{
-                    position: 'absolute',
-                    bottom: { xs: -15, sm: 25 },
-                    left: { xs: 10, sm: 16, md: -20 },
-                    p: 2.2,
+                    position: { xs: 'relative', sm: 'absolute' },
+                    mt: { xs: 1.5, sm: 0 },
+                    bottom: { sm: 20 },
+                    left: { sm: 16, md: -16 },
+                    p: { xs: 1.8, sm: 2.2 },
                     borderRadius: 3,
                     bgcolor: 'rgba(255, 255, 255, 0.96)',
                     backdropFilter: 'blur(8px)',
                     boxShadow: '0 12px 35px rgba(0,0,0,0.1)',
                     border: '1px solid rgba(183, 110, 121, 0.25)',
-                    maxWidth: 240,
+                    maxWidth: { xs: '100%', sm: 240 },
                   }}
                 >
                   <Typography variant="caption" sx={{ color: '#E91E63', fontWeight: 700, letterSpacing: '0.1em', display: 'block' }}>
@@ -253,7 +254,7 @@ export const HomePage: React.FC = () => {
               <Grid item xs={12} sm={6} md={3} key={cat.title}>
                 <Card
                   component={Link}
-                  to={`/shop?cat=${cat.cat}`}
+                  to={'href' in cat && cat.href ? cat.href : `/shop?cat=${cat.cat}`}
                   sx={{
                     textDecoration: 'none',
                     height: '100%',
@@ -510,6 +511,8 @@ export const HomePage: React.FC = () => {
                     color: '#fff',
                     py: 1.3,
                     fontWeight: 700,
+                    textAlign: 'center',
+                    lineHeight: 1.3,
                     '&:hover': { bgcolor: '#8C4852' },
                   }}
                 >

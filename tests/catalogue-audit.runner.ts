@@ -106,6 +106,11 @@ check(spotsMatch, 'All 17 key Lilium PDF row spot checks match exact MRP, distri
 const row12Entry = LILIUM_PRICE_LIST_BY_SKU['LIL-MC-250'];
 check(Boolean(row12Entry && row12Entry.basicExGst === 254.24 && row12Entry.note?.includes('164.46')), 'PDF row 12 GST-column typo (164.46 vs 254.24) documented on LIL-MC-250');
 
+const leakedDesc = LILIUM_PRODUCTS.filter((p) =>
+  /MP_SUPER_PRICE_LIST|104\.90|111\.45|Split SKUs by tier|PDF GST column|row \d+/i.test(p.description)
+);
+check(leakedDesc.length === 0, `Zero internal PDF notes or wholesale rates leaked in public Lilium descriptions (found ${leakedDesc.length})`);
+
 console.log('\n======================================================');
 console.log(` CATALOGUE RESULTS: ${passed} PASSED, ${failed} FAILED`);
 console.log('======================================================\n');

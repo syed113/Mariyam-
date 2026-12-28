@@ -110,7 +110,7 @@ export const BeautyAdvisorChatbot: React.FC = () => {
     let recommended: Product[] = [];
 
     if (lower.includes('foundation') || lower.includes('shade') || lower.includes('undertone')) {
-      reply = "For seamless camera-proof wear without cakey dryness, I recommend our Royal Silk Luminous Foundation. If you have golden or olive nuances, Warm Almond 35W or Golden Sand 25W blend naturally.";
+      reply = "For seamless camera-proof wear without cakey dryness, I recommend our Royal Silk Luminous Foundation. Popular Indian-undertone matches include 128 Warm Sand, 220 Golden Beige, and 230 Natural Olive.";
       recommended = products.filter((p) => p.subcategory === 'Foundation' || p.name.includes('Foundation')).slice(0, 2);
     } else if (lower.includes('dry') || lower.includes('hydration') || lower.includes('barrier') || lower.includes('winter')) {
       reply = "Start with a hydrating peptide glaze to flood the skin with moisture, then seal with a ceramide barrier cream.";
@@ -143,7 +143,7 @@ export const BeautyAdvisorChatbot: React.FC = () => {
 
   return (
     <>
-      {/* Floating Trigger Button */}
+      {/* Floating Trigger Button — compact circular avatar across all viewports to avoid obscuring page content */}
       {!isAdvisorOpen && (
         <Slide in={!isAdvisorOpen} direction="up">
           <Paper
@@ -152,6 +152,7 @@ export const BeautyAdvisorChatbot: React.FC = () => {
             role="button"
             tabIndex={0}
             aria-label="Ask Mariyam AI Beauty Advisor"
+            title="Ask Mariyam AI Beauty Advisor"
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
@@ -160,41 +161,31 @@ export const BeautyAdvisorChatbot: React.FC = () => {
             }}
             sx={{
               position: 'fixed',
-              bottom: { xs: 76, md: 32 },
-              right: { xs: 12, md: 32 },
+              bottom: { xs: 70, md: 20 },
+              right: { xs: 10, md: 18 },
               zIndex: 1200,
               bgcolor: '#1a1a1a',
               color: '#ffffff',
-              borderRadius: 30,
-              p: { xs: 0.7, sm: 0 },
-              px: { xs: 0.7, sm: 2.5 },
-              py: { xs: 0.7, sm: 1.4 },
+              borderRadius: '50%',
+              p: 0.55,
               display: 'flex',
               alignItems: 'center',
-              gap: { xs: 0, sm: 1.5 },
+              justifyContent: 'center',
               cursor: 'pointer',
-              border: '1px solid rgba(212, 163, 115, 0.4)',
-              boxShadow: '0 8px 30px rgba(0,0,0,0.2)',
+              border: '1.5px solid rgba(212, 163, 115, 0.75)',
+              boxShadow: '0 8px 24px rgba(0,0,0,0.22)',
               transition: 'transform 0.2s ease, box-shadow 0.2s ease',
               '&:hover': {
-                transform: 'scale(1.04)',
-                boxShadow: '0 12px 35px rgba(183, 110, 121, 0.35)',
+                transform: 'scale(1.07)',
+                boxShadow: '0 12px 30px rgba(183, 110, 121, 0.4)',
               },
             }}
           >
             <Avatar
               src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=150&q=80"
               alt="Mariyam AI Beauty Advisor"
-              sx={{ width: { xs: 34, sm: 34 }, height: { xs: 34, sm: 34 }, border: '2px solid #D4A373' }}
+              sx={{ width: { xs: 36, md: 42 }, height: { xs: 36, md: 42 } }}
             />
-            <Box sx={{ display: { xs: 'none', sm: 'block' } }}>
-              <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.85rem', color: '#fff', lineHeight: 1.1 }}>
-                Ask Mariyam AI
-              </Typography>
-              <Typography variant="caption" sx={{ display: 'block', color: '#D4A373', fontSize: '0.7rem' }}>
-                Beauty Advisor Online
-              </Typography>
-            </Box>
           </Paper>
         </Slide>
       )}

@@ -124,10 +124,10 @@ export const AboutContactPage: React.FC = () => {
                   <LocationOnIcon sx={{ color: '#B76E79', fontSize: 24, mt: 0.2 }} />
                   <Box>
                     <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#1a1a1a' }}>
-                      Atelier Address
+                      Fulfilment &amp; Atelier Hubs
                     </Typography>
                     <Typography variant="body2" sx={{ color: '#666' }}>
-                      450 Madison Avenue, 8th Floor<br />New York, NY 10022
+                      Bengaluru &amp; Bhopal, India<br />(Private studio visits by appointment)
                     </Typography>
                   </Box>
                 </Box>
@@ -139,7 +139,7 @@ export const AboutContactPage: React.FC = () => {
                       Direct Correspondence
                     </Typography>
                     <Typography variant="body2" sx={{ color: '#666', overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
-                      atelier@mariyam-maquillage.com
+                      concierge@mariyammaquillage.com
                     </Typography>
                   </Box>
                 </Box>
@@ -151,7 +151,7 @@ export const AboutContactPage: React.FC = () => {
                       Studio Concierge
                     </Typography>
                     <Typography variant="body2" sx={{ color: '#666' }}>
-                      +1 (212) 555-4526
+                      Shared upon booking or order inquiry
                     </Typography>
                   </Box>
                 </Box>

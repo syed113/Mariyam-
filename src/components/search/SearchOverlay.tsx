@@ -58,6 +58,11 @@ export const SearchOverlay: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const navigate = useNavigate();
 
+  const availableBrands = useMemo(() => {
+    const set = new Set(products.map((p) => p.brand));
+    return POPULAR_BRANDS.filter((b) => set.has(b));
+  }, [products]);
+
   // Intelligent Natural Language search filter
   const searchResults = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
@@ -72,11 +77,12 @@ export const SearchOverlay: React.FC = () => {
 
     return products
       .filter((p) => {
-        // Price limit check if found
+        // Price limit check if found (exclude unpriced Price TBA items when filtering by budget)
+        if (maxPrice < Infinity && p.price <= 0) return false;
         if (p.price > maxPrice) return false;
 
-        // Keywords check
-        const textToSearch = `${p.name} ${p.brand} ${p.subcategory} ${p.category} ${p.description} ${p.shortDescription} ${(p.shades || []).map((s) => s.name).join(' ')} ${(p.concerns || []).join(' ')} ${(p.skinTypeCompatibility || []).join(' ')}`.toLowerCase();
+        // Keywords check (includes SKU)
+        const textToSearch = `${p.sku} ${p.name} ${p.brand} ${p.subcategory} ${p.category} ${p.description} ${p.shortDescription} ${(p.shades || []).map((s) => s.name).join(' ')} ${(p.concerns || []).join(' ')} ${(p.skinTypeCompatibility || []).join(' ')}`.toLowerCase();
 
         // Check if query words match
         const words = q
@@ -239,7 +245,7 @@ export const SearchOverlay: React.FC = () => {
                             alt={p.name}
                             onError={(e: React.SyntheticEvent<HTMLImageElement>) => {
                               e.currentTarget.onerror = null;
-                              e.currentTarget.src = 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=300&q=80';
+                              e.currentTarget.src = 'https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&w=300&q=80';
                             }}
                             sx={{ width: 52, height: 52, borderRadius: 1.5, objectFit: 'contain', bgcolor: '#FFFFFF', border: '1px solid rgba(26,26,26,0.08)' }}
                           />
@@ -251,7 +257,7 @@ export const SearchOverlay: React.FC = () => {
                               {p.name}
                             </Typography>
                             <Typography variant="caption" sx={{ color: '#B76E79', fontWeight: 700, fontSize: '0.82rem', display: 'block' }}>
-                              {formatCurrency(p.price)}
+                              {p.price > 0 ? formatCurrency(p.price) : 'Price TBA'}
                               {p.sizeVolume ? ` · ${p.sizeVolume}` : ''}
                             </Typography>
                             {(p.brand === 'Lilium' || p.authorizedSeller) && (
@@ -265,13 +271,14 @@ export const SearchOverlay: React.FC = () => {
                         <Button
                           size="small"
                           variant="contained"
+                          disabled={p.inStock === false || p.price <= 0}
                           onClick={(e) => {
                             e.stopPropagation();
                             addToCart(p, 1, p.shades?.[0]);
                           }}
                           sx={{ py: 0.6, px: 1.4, fontSize: '0.72rem', borderRadius: 1.5, fontWeight: 700, whiteSpace: 'nowrap' }}
                         >
-                          Add
+                          {p.price <= 0 ? 'TBA' : p.inStock === false ? 'Out' : 'Add'}
                         </Button>
                       </Paper>
                     </Grid>
@@ -388,7 +395,7 @@ export const SearchOverlay: React.FC = () => {
                     Featured Ateliers & Brands
                   </Typography>
                   <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.8 }}>
-                    {POPULAR_BRANDS.map((brand, i) => (
+                    {availableBrands.map((brand, i) => (
                       <Chip
                         key={i}
                         label={brand}

@@ -30,17 +30,13 @@ export const SeoHead: React.FC<SeoHeadProps> = ({ title, description, product })
       name: 'Mariyam Maquillage',
       description:
         'Luxury Indian beauty-commerce destination featuring AI precision shade matching, personalized skincare consultations, and bridal ateliers.',
-      url: 'https://www.mariyammaquillage.com',
-      telephone: '+91-98450-12345',
+      url: window.location.origin,
       priceRange: '₹₹₹',
       currenciesAccepted: 'INR',
       paymentAccepted: 'Cash, Credit Card, UPI, Net Banking',
       address: {
         '@type': 'PostalAddress',
-        streetAddress: 'Atelier Suites, Vittal Mallya Rd, Indiranagar',
-        addressLocality: 'Bengaluru',
-        addressRegion: 'Karnataka',
-        postalCode: '560001',
+        addressLocality: 'Bengaluru & Bhopal',
         addressCountry: 'IN',
       },
     };
@@ -61,17 +57,21 @@ export const SeoHead: React.FC<SeoHeadProps> = ({ title, description, product })
           '@type': 'Offer',
           url: window.location.href,
           priceCurrency: 'INR',
-          price: product.price,
+          ...(product.price > 0 ? { price: product.price } : {}),
           availability: product.inStock
             ? 'https://schema.org/InStock'
             : 'https://schema.org/OutOfStock',
           itemCondition: 'https://schema.org/NewCondition',
         },
-        aggregateRating: {
-          '@type': 'AggregateRating',
-          ratingValue: product.rating,
-          reviewCount: Math.max(1, product.reviewCount),
-        },
+        ...(product.reviewCount > 0
+          ? {
+              aggregateRating: {
+                '@type': 'AggregateRating',
+                ratingValue: product.rating,
+                reviewCount: product.reviewCount,
+              },
+            }
+          : {}),
       };
     }
 

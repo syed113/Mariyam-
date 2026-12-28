@@ -41,10 +41,11 @@ export const ProductDetailPage: React.FC = () => {
   const { products, addToCart, toggleWishlist, isWishlisted } = useStore();
 
   const product = useMemo(() => {
-    return products.find((p) => p.slug === slug) || products[0];
+    return products.find((p) => p.slug === slug) || null;
   }, [products, slug]);
 
   const galleryImages = useMemo(() => {
+    if (!product) return [];
     const list: string[] = [];
     if (product.primaryImage) list.push(product.primaryImage);
     if (product.images) {
@@ -63,13 +64,18 @@ export const ProductDetailPage: React.FC = () => {
         if (!list.includes(img)) list.push(img);
       });
     }
-    return list.length > 0 ? list : ['https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=800&q=80'];
+    return list.length > 0 ? list : ['https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&w=800&q=80'];
   }, [product]);
 
-  const [selectedImage, setSelectedImage] = useState<string>(() => galleryImages[0]);
+  const [selectedImage, setSelectedImage] = useState<string>(() => galleryImages[0] || '');
   const [selectedShade, setSelectedShade] = useState<ProductShade | undefined>(
-    product.shades && product.shades.length > 0 ? product.shades[0] : undefined
+    product?.shades && product.shades.length > 0 ? product.shades[0] : undefined
   );
+
+  React.useEffect(() => {
+    setSelectedShade(product?.shades && product.shades.length > 0 ? product.shades[0] : undefined);
+    setSelectedImage(galleryImages[0] || '');
+  }, [product?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   React.useEffect(() => {
     if (selectedShade?.image) {
@@ -86,8 +92,9 @@ export const ProductDetailPage: React.FC = () => {
   const [pincodeCheck, setPincodeCheck] = useState(() => checkPincodeServiceability('560001'));
   const [catalogModalOpen, setCatalogModalOpen] = useState(false);
 
-  const isLilium = product.brand === 'Lilium' || Boolean(product.authorizedSeller);
+  const isLilium = product ? (product.brand === 'Lilium' || Boolean(product.authorizedSeller)) : false;
   const liliumPageNumber = useMemo(() => {
+    if (!product) return 1;
     if (product.sourcePage) return product.sourcePage;
     const match = product.authenticity?.batchNumber?.match(/LIL-P(\d{2})/) || product.primaryImage?.match(/page-(\d{2})\.webp/);
     return match ? parseInt(match[1], 10) : 1;
@@ -95,13 +102,40 @@ export const ProductDetailPage: React.FC = () => {
 
   // Review submission state
   const [reviews, setReviews] = useState<UserReview[]>(() => {
-    return INITIAL_REVIEWS.filter((r) => r.productId === product.id);
+    return product ? INITIAL_REVIEWS.filter((r) => r.productId === product.id) : [];
   });
+  React.useEffect(() => {
+    setReviews(product ? INITIAL_REVIEWS.filter((r) => r.productId === product.id) : []);
+    setQuantity(1);
+  }, [product?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [newReviewAuthor, setNewReviewAuthor] = useState('');
   const [newReviewTitle, setNewReviewTitle] = useState('');
   const [newReviewComment, setNewReviewComment] = useState('');
   const [newReviewRating, setNewReviewRating] = useState<number | null>(5);
   const [reviewSubmitted, setReviewSubmitted] = useState(false);
+
+  const relatedProducts = useMemo(() => {
+    if (!product) return [];
+    return products.filter((p) => p.id !== product.id && p.category === product.category).slice(0, 3);
+  }, [products, product]);
+
+  if (!product) {
+    return (
+      <Box sx={{ py: 12, bgcolor: '#FAF8F5', minHeight: '70vh', textAlign: 'center' }}>
+        <Container maxWidth="sm">
+          <Typography variant="h4" sx={{ fontWeight: 700, mb: 2 }}>
+            Product Not Found
+          </Typography>
+          <Typography variant="body2" sx={{ color: '#666', mb: 3 }}>
+            We could not find a product matching that link. It may have been moved or is awaiting verification.
+          </Typography>
+          <Button component={Link} to="/shop" variant="contained" sx={{ borderRadius: 2, fontWeight: 700 }}>
+            Browse All Products
+          </Button>
+        </Container>
+      </Box>
+    );
+  }
 
   const wishlisted = isWishlisted(product.id);
 
@@ -110,6 +144,7 @@ export const ProductDetailPage: React.FC = () => {
     : 0;
 
   const handleAddToCart = () => {
+    if (product.inStock === false || product.price <= 0) return;
     addToCart(product, quantity, selectedShade);
     setJustAdded(true);
     setTimeout(() => setJustAdded(false), 2000);
@@ -127,7 +162,7 @@ export const ProductDetailPage: React.FC = () => {
       date: 'Just now',
       title: newReviewTitle || 'Great product!',
       comment: newReviewComment,
-      verifiedPurchase: true,
+      verifiedPurchase: false,
       helpfulCount: 0,
     };
 
@@ -137,10 +172,6 @@ export const ProductDetailPage: React.FC = () => {
     setNewReviewTitle('');
     setNewReviewComment('');
   };
-
-  const relatedProducts = useMemo(() => {
-    return products.filter((p) => p.id !== product.id && p.category === product.category).slice(0, 3);
-  }, [products, product]);
 
   return (
     <Box sx={{ py: { xs: 4, md: 6 }, bgcolor: '#FAF8F5', minHeight: '85vh' }}>
@@ -393,6 +424,7 @@ export const ProductDetailPage: React.FC = () => {
                 <Box sx={{ display: 'flex', alignItems: 'center', border: '1px solid #ccc', borderRadius: 2, px: 1 }}>
                   <Button
                     size="small"
+                    aria-label="Decrease quantity"
                     onClick={() => setQuantity(Math.max(1, quantity - 1))}
                     sx={{ minWidth: 32, p: 0.5, color: '#333' }}
                   >
@@ -401,6 +433,7 @@ export const ProductDetailPage: React.FC = () => {
                   <Typography sx={{ px: 2, fontWeight: 700 }}>{quantity}</Typography>
                   <Button
                     size="small"
+                    aria-label="Increase quantity"
                     onClick={() => setQuantity(quantity + 1)}
                     sx={{ minWidth: 32, p: 0.5, color: '#333' }}
                   >
@@ -414,6 +447,7 @@ export const ProductDetailPage: React.FC = () => {
                   color="primary"
                   fullWidth
                   size="large"
+                  disabled={product.inStock === false || product.price <= 0}
                   onClick={handleAddToCart}
                   startIcon={justAdded ? <CheckIcon /> : <ShoppingBagIcon />}
                   sx={{
@@ -424,11 +458,18 @@ export const ProductDetailPage: React.FC = () => {
                     '&:hover': { bgcolor: justAdded ? '#1B5E20' : undefined },
                   }}
                 >
-                  {justAdded ? 'Added to Bag!' : `Add to Bag · ${formatCurrency(product.price * quantity)}`}
+                  {product.price <= 0
+                    ? 'Price TBA — Pending Confirmation'
+                    : product.inStock === false
+                    ? 'Currently Unavailable'
+                    : justAdded
+                    ? 'Added to Bag!'
+                    : `Add to Bag · ${formatCurrency(product.price * quantity)}`}
                 </Button>
 
                 {/* Wishlist */}
                 <IconButton
+                  aria-label={wishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
                   onClick={() => toggleWishlist(product.id)}
                   sx={{
                     border: '1px solid #ddd',
@@ -468,19 +509,20 @@ export const ProductDetailPage: React.FC = () => {
                 <Typography variant="caption" sx={{ fontWeight: 700, color: '#1a1a1a', letterSpacing: '0.04em', textTransform: 'uppercase', display: 'block', mb: 1 }}>
                   Check Pincode Delivery & COD Availability
                 </Typography>
-                <Box sx={{ display: 'flex', gap: 1 }}>
+                <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
                   <TextField
                     size="small"
                     value={pincodeInput}
                     onChange={(e) => setPincodeInput(e.target.value)}
-                    placeholder="Enter 6-digit Pincode (e.g. 560001, 462001)"
-                    sx={{ flex: 1, bgcolor: '#fff', '& .MuiInputBase-input': { fontSize: '0.82rem', py: 0.8 } }}
+                    placeholder="6-digit Pincode (e.g. 560001)"
+                    inputProps={{ maxLength: 6, 'aria-label': 'Delivery pincode' }}
+                    sx={{ flex: { xs: 1, sm: '0 1 240px' }, bgcolor: '#fff', '& .MuiInputBase-input': { fontSize: '0.82rem', py: 0.8 } }}
                   />
                   <Button
                     variant="outlined"
                     size="small"
                     onClick={() => setPincodeCheck(checkPincodeServiceability(pincodeInput))}
-                    sx={{ px: 2, fontWeight: 700, fontSize: '0.75rem', borderColor: '#B76E79', color: '#B76E79' }}
+                    sx={{ px: 2.5, fontWeight: 700, fontSize: '0.75rem', borderColor: '#B76E79', color: '#B76E79', flexShrink: 0 }}
                   >
                     Check
                   </Button>

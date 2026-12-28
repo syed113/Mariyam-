@@ -40,9 +40,9 @@ export const CheckoutPage: React.FC = () => {
 
   const [shippingMethod, setShippingMethod] = useState<'standard' | 'express'>('standard');
   const [paymentMethod, setPaymentMethod] = useState<'Credit/Debit Card' | 'UPI / Netbanking' | 'Cash on Delivery'>('Credit/Debit Card');
-  const [cardNumber, setCardNumber] = useState('•••• •••• •••• 4242');
-  const [cardExpiry, setCardExpiry] = useState('12/28');
-  const [cardCvc, setCardCvc] = useState('888');
+  const [cardNumber, setCardNumber] = useState('');
+  const [cardExpiry, setCardExpiry] = useState('');
+  const [cardCvc, setCardCvc] = useState('');
 
   const [errorMsg, setErrorMsg] = useState('');
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
@@ -109,13 +109,15 @@ export const CheckoutPage: React.FC = () => {
           >
             <CheckCircleIcon sx={{ fontSize: 72, color: '#B76E79', mb: 1.5 }} />
             <Typography variant="overline" sx={{ color: '#8C4852', fontWeight: 700, letterSpacing: '0.2em' }}>
-              Order Confirmed & Payment Verified
+              {confirmedOrder.paymentMethod === 'Cash on Delivery'
+                ? 'Preview Order Recorded — COD Pending'
+                : 'Preview Order Recorded — Payment Pending'}
             </Typography>
             <Typography variant="h3" sx={{ fontWeight: 700, color: '#1a1a1a', mt: 0.5, mb: 1 }}>
               Thank You, {confirmedOrder.shippingAddress.fullName}!
             </Typography>
             <Typography variant="body1" sx={{ color: '#666', maxWidth: 560, mx: 'auto', mb: 4, lineHeight: 1.7 }}>
-              Your order <strong>#{confirmedOrder.orderNumber}</strong> has been received by Mariyam Maquillage Atelier. We are carefully preparing your luxury box.
+              Your preview order <strong>#{confirmedOrder.orderNumber}</strong> has been saved locally. No real payment has been charged.
             </Typography>
 
             {/* Receipt Summary Card */}
@@ -138,7 +140,7 @@ export const CheckoutPage: React.FC = () => {
               </Box>
               <Divider sx={{ my: 1.5 }} />
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>Amount Charged:</Typography>
+                <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>Order Total (Not Charged):</Typography>
                 <Typography variant="h5" sx={{ fontWeight: 700, color: '#B76E79' }}>{formatCurrency(confirmedOrder.total)}</Typography>
               </Box>
             </Box>
@@ -171,12 +173,16 @@ export const CheckoutPage: React.FC = () => {
       <Container maxWidth="xl">
         <Box sx={{ mb: 4, textAlign: 'center' }}>
           <Typography variant="overline" sx={{ color: '#B76E79', fontWeight: 700, letterSpacing: '0.2em' }}>
-            Safe & Encrypted
+            Preview Checkout
           </Typography>
           <Typography variant="h2" sx={{ fontSize: { xs: '2.2rem', md: '3.2rem' }, fontWeight: 700, color: '#1a1a1a', mt: 0.5 }}>
             Checkout
           </Typography>
         </Box>
+
+        <Alert severity="info" sx={{ mb: 4, maxWidth: 900, mx: 'auto' }}>
+          <strong>Preview Mode:</strong> Live payments are intentionally disabled in this preview release. Placing an order saves a preview record locally and does not charge any card, UPI, or bank account.
+        </Alert>
 
         {errorMsg && (
           <Alert severity="error" sx={{ mb: 4, maxWidth: 800, mx: 'auto' }}>
@@ -284,10 +290,16 @@ export const CheckoutPage: React.FC = () => {
                       label={
                         <Box sx={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center' }}>
                           <Box>
-                            <Typography sx={{ fontWeight: 700, fontSize: '0.9rem' }}>Complimentary Standard Delivery (3–4 Business Days)</Typography>
-                            <Typography sx={{ color: '#777', fontSize: '0.78rem' }}>Thermal insulated packaging</Typography>
+                            <Typography sx={{ fontWeight: 700, fontSize: '0.9rem' }}>
+                              {cartSubtotal >= 999 ? 'Complimentary Standard Delivery' : 'Standard Delivery'} (3–4 Business Days)
+                            </Typography>
+                            <Typography sx={{ color: '#777', fontSize: '0.78rem' }}>
+                              {cartSubtotal >= 999 ? 'Thermal insulated packaging' : 'Free on orders ₹999+ · Thermal insulated packaging'}
+                            </Typography>
                           </Box>
-                          <Typography sx={{ fontWeight: 700, color: '#2E7D32', ml: 2 }}>FREE</Typography>
+                          <Typography sx={{ fontWeight: 700, color: cartSubtotal >= 999 ? '#2E7D32' : '#1a1a1a', ml: 2 }}>
+                            {cartSubtotal >= 999 ? 'FREE' : formatCurrency(99)}
+                          </Typography>
                         </Box>
                       }
                       sx={{ width: '100%', m: 0 }}
