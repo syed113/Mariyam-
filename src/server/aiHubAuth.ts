@@ -4,7 +4,7 @@ import { Request, Response, NextFunction } from 'express';
 // Ephemeral in-memory HMAC signing secret generated at process boot.
 // Never hardcoded and never persisted to client storage or repo files.
 const TOKEN_SIGNING_SECRET = crypto.randomBytes(32);
-const TOKEN_TTL_MS = 8 * 60 * 60 * 1000; // 8 hours
+const TOKEN_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours (short-lived in-memory session)
 
 // First-run fallback credential hash (used only when process.env.ADMIN_HUB_KEY is unset).
 interface StoredCredential {
@@ -31,11 +31,17 @@ function getEnvAdminKey(): string {
   return (process.env.ADMIN_HUB_KEY || '').trim();
 }
 
-export function getAuthStatus(): { envConfigured: boolean; needsSetup: boolean; configured: boolean } {
+export function getAuthStatus(): {
+  envConfigured: boolean;
+  authKeyPersisted: boolean;
+  needsSetup: boolean;
+  configured: boolean;
+} {
   const envConfigured = getEnvAdminKey().length > 0;
   const claimed = claimedCredential !== null;
   return {
     envConfigured,
+    authKeyPersisted: envConfigured,
     needsSetup: !envConfigured && !claimed,
     configured: envConfigured || claimed,
   };
@@ -106,8 +112,17 @@ export function verifySessionToken(token: string): { valid: true; sub: string } 
     .digest('base64url');
   if (!safeEqualStrings(sig, expectedSig)) return { valid: false };
   try {
-    const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as { sub?: string; exp?: number };
-    if (typeof payload.exp !== 'number' || Date.now() > payload.exp) {
+    const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as {
+      sub?: string;
+      iat?: number;
+      exp?: number;
+    };
+    if (
+      typeof payload.exp !== 'number' ||
+      typeof payload.iat !== 'number' ||
+      payload.iat > Date.now() + 60_000 ||
+      Date.now() > payload.exp
+    ) {
       return { valid: false };
     }
     return { valid: true, sub: typeof payload.sub === 'string' && payload.sub.length > 0 ? payload.sub : 'hub_admin' };
@@ -116,24 +131,45 @@ export function verifySessionToken(token: string): { valid: true; sub: string } 
   }
 }
 
-export function requireHubAdmin(req: Request, res: Response, next: NextFunction): void {
+export function getHubAdminSubject(req: Request): string | null {
   const authHeader = req.headers.authorization || '';
   if (authHeader.startsWith('Bearer ')) {
     const token = authHeader.slice(7).trim();
     const verified = verifySessionToken(token);
     if (verified.valid) {
-      res.locals.adminSubject = verified.sub;
-      next();
-      return;
+      return verified.sub;
     }
   }
 
   // Allow direct header verification for server-to-server callers when ADMIN_HUB_KEY is set
   const headerKey = typeof req.headers['x-admin-hub-key'] === 'string' ? req.headers['x-admin-hub-key'] : '';
   if (headerKey && verifyAdminPasscode(headerKey)) {
-    res.locals.adminSubject = 'server_key_admin';
+    return 'server_key_admin';
+  }
+
+  return null;
+}
+
+export function isHubAdminRequest(req: Request): boolean {
+  return getHubAdminSubject(req) !== null;
+}
+
+export function requireHubAdmin(req: Request, res: Response, next: NextFunction): void {
+  const headerKey = typeof req.headers['x-admin-hub-key'] === 'string' ? req.headers['x-admin-hub-key'] : '';
+  const subject = getHubAdminSubject(req);
+  if (subject) {
+    res.locals.adminSubject = subject;
     next();
     return;
+  }
+
+  // Rate-limit failed direct X-Admin-Hub-Key header attempts so callers cannot bypass /login throttling
+  if (headerKey) {
+    const allowed = consumeRateLimitToken(req, 'ai_hub_header_auth_fail', 10, 10 * 60 * 1000);
+    if (!allowed) {
+      res.status(429).json({ error: 'Too many failed authentication attempts. Please wait a few minutes and try again.' });
+      return;
+    }
   }
 
   res.status(401).json({ error: 'Authentication required for admin operations.' });
@@ -148,34 +184,42 @@ interface RateBucket {
 
 const rateBuckets = new Map<string, RateBucket>();
 
+function consumeRateLimitToken(req: Request, bucket: string, maxRequests: number, windowMs: number): boolean {
+  // Uses Express req.ip (requires app.set('trust proxy', 1) when behind a reverse proxy).
+  const rawIp = req.ip || req.socket.remoteAddress || 'unknown';
+  const key = `${bucket}:${rawIp}`;
+  const now = Date.now();
+  const cutoff = now - windowMs;
+
+  const existing = rateBuckets.get(key) || { timestamps: [] };
+  const recent = existing.timestamps.filter((ts) => ts > cutoff);
+
+  if (recent.length >= maxRequests) {
+    return false;
+  }
+
+  recent.push(now);
+  rateBuckets.set(key, { timestamps: recent });
+
+  // Light cleanup to prevent unbounded map growth
+  if (rateBuckets.size > 2000) {
+    for (const [entryKey, entry] of rateBuckets.entries()) {
+      if (entry.timestamps.every((ts) => ts <= cutoff)) {
+        rateBuckets.delete(entryKey);
+      }
+    }
+  }
+
+  return true;
+}
+
 export function createRateLimiter(options: { bucket: string; maxRequests: number; windowMs: number }) {
   return (req: Request, res: Response, next: NextFunction): void => {
-    // Uses Express req.ip (requires app.set('trust proxy', 1) when behind a reverse proxy).
-    const rawIp = req.ip || req.socket.remoteAddress || 'unknown';
-    const key = `${options.bucket}:${rawIp}`;
-    const now = Date.now();
-    const cutoff = now - options.windowMs;
-
-    const existing = rateBuckets.get(key) || { timestamps: [] };
-    const recent = existing.timestamps.filter((ts) => ts > cutoff);
-
-    if (recent.length >= options.maxRequests) {
+    if (!consumeRateLimitToken(req, options.bucket, options.maxRequests, options.windowMs)) {
       res.status(429).json({
         error: 'Too many requests. Please wait a few minutes and try again.',
       });
       return;
-    }
-
-    recent.push(now);
-    rateBuckets.set(key, { timestamps: recent });
-
-    // Light cleanup to prevent unbounded map growth
-    if (rateBuckets.size > 2000) {
-      for (const [entryKey, entry] of rateBuckets.entries()) {
-        if (entry.timestamps.every((ts) => ts <= cutoff)) {
-          rateBuckets.delete(entryKey);
-        }
-      }
     }
 
     next();

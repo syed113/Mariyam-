@@ -71,6 +71,7 @@ export const AdminDashboardPage: React.FC = () => {
   const [adminPasscode, setAdminPasscode] = useState('');
   const [adminAuthError, setAdminAuthError] = useState<string | null>(null);
   const [adminNeedsSetup, setAdminNeedsSetup] = useState(false);
+  const [isUnlocking, setIsUnlocking] = useState(false);
   const [stockDialog, setStockDialog] = useState<{ productId: string; hub: 'bengaluru' | 'bhopal'; value: string } | null>(null);
   const [bulkError, setBulkError] = useState<string | null>(null);
 
@@ -444,16 +445,27 @@ export const AdminDashboardPage: React.FC = () => {
 
   const handleAdminUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isUnlocking) return;
     setAdminAuthError(null);
-    try {
-      const res = adminNeedsSetup
-        ? await setupHubAdminKey(adminPasscode)
-        : await loginHubAdmin(adminPasscode);
-      setAdminToken(res.token);
+    const isLocalhost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+    if (window.location.protocol !== 'https:' && !isLocalhost) {
+      setAdminAuthError('For security, please open this page over HTTPS before entering the server admin key.');
       setAdminPasscode('');
+      return;
+    }
+    setIsUnlocking(true);
+    try {
+      const candidate = adminPasscode;
+      const res = adminNeedsSetup
+        ? await setupHubAdminKey(candidate)
+        : await loginHubAdmin(candidate);
+      setAdminToken(res.token);
       setAdminNeedsSetup(false);
     } catch (err) {
       setAdminAuthError(err instanceof Error ? err.message : 'Invalid passcode.');
+    } finally {
+      setAdminPasscode('');
+      setIsUnlocking(false);
     }
   };
 
@@ -592,7 +604,12 @@ export const AdminDashboardPage: React.FC = () => {
         <Paper sx={{ borderRadius: 3, mb: 4, bgcolor: '#ffffff', overflow: 'hidden' }}>
           <Tabs
             value={activeTab}
-            onChange={(_, val) => setActiveTab(val)}
+            onChange={(_, val) => {
+              setActiveTab(val);
+              if ((val === 5 || val === 7) && !adminToken) {
+                void ensureAdminAuthStatus();
+              }
+            }}
             variant="scrollable"
             scrollButtons="auto"
             sx={{
@@ -1290,11 +1307,13 @@ export const AdminDashboardPage: React.FC = () => {
                   label={adminNeedsSetup ? 'Set Admin Passcode' : 'Admin Passcode'}
                   value={adminPasscode}
                   onChange={(e) => setAdminPasscode(e.target.value)}
+                  autoComplete={adminNeedsSetup ? 'new-password' : 'off'}
+                  disabled={isUnlocking}
                   required
                   sx={{ minWidth: 240, bgcolor: '#fff' }}
                 />
-                <Button type="submit" variant="outlined" size="small" sx={{ fontWeight: 700 }}>
-                  {adminNeedsSetup ? 'Claim & Unlock' : 'Unlock Server Ops'}
+                <Button type="submit" variant="outlined" size="small" disabled={isUnlocking} sx={{ fontWeight: 700 }}>
+                  {isUnlocking ? 'Verifying...' : adminNeedsSetup ? 'Claim & Unlock' : 'Unlock Server Ops'}
                 </Button>
                 {adminAuthError && (
                   <Typography variant="caption" sx={{ color: '#d32f2f', width: '100%' }}>
@@ -1434,7 +1453,57 @@ export const AdminDashboardPage: React.FC = () => {
           </Paper>
         )}
 
-        {activeTab === 7 && <BpcAdminPanel adminToken={adminToken} />}
+        {activeTab === 7 && (
+          <Box>
+            {!adminToken && (
+              <Paper
+                elevation={0}
+                sx={{
+                  p: 2,
+                  mb: 2.5,
+                  border: '1px solid rgba(183,110,121,0.3)',
+                  bgcolor: '#fff',
+                  borderRadius: 2,
+                }}
+              >
+                <Box
+                  component="form"
+                  onSubmit={handleAdminUnlock}
+                  sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, alignItems: 'center' }}
+                >
+                  <Box sx={{ flex: '1 1 260px' }}>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#161616' }}>
+                      Unlock Server Admin Operations
+                    </Typography>
+                    <Typography variant="caption" sx={{ color: '#666' }}>
+                      Required to load live saved edits, persist Google Drive SKU links, update pricing/stock, or publish SKUs.
+                    </Typography>
+                  </Box>
+                  <TextField
+                    size="small"
+                    type="password"
+                    label={adminNeedsSetup ? 'Set Admin Passcode' : 'Server Admin Key'}
+                    value={adminPasscode}
+                    onChange={(e) => setAdminPasscode(e.target.value)}
+                    autoComplete={adminNeedsSetup ? 'new-password' : 'off'}
+                    disabled={isUnlocking}
+                    required
+                    sx={{ minWidth: 220, bgcolor: '#fff' }}
+                  />
+                  <Button type="submit" variant="contained" size="small" disabled={isUnlocking} sx={{ bgcolor: '#161616', fontWeight: 700, px: 2.5 }}>
+                    {isUnlocking ? 'Verifying...' : adminNeedsSetup ? 'Claim & Unlock' : 'Unlock Server Ops'}
+                  </Button>
+                  {adminAuthError && (
+                    <Typography variant="caption" sx={{ color: '#d32f2f', width: '100%' }}>
+                      {adminAuthError}
+                    </Typography>
+                  )}
+                </Box>
+              </Paper>
+            )}
+            <BpcAdminPanel adminToken={adminToken} />
+          </Box>
+        )}
 
         {/* ADD PRODUCT DIALOG */}
         <Dialog open={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} maxWidth="md" fullWidth>

@@ -3,7 +3,11 @@ import cors from 'cors';
 import path from 'path';
 import { askBeautyAdvisor } from './src/server/aiService';
 import { lookupPincode } from './src/server/pincodeService';
-import { calculateCheckout, createOrderOnServer, verifyPaymentServer } from './src/server/checkoutService';
+import {
+  calculateCheckout,
+  createOrderWithIdempotency,
+  verifyPaymentServer,
+} from './src/server/checkoutService';
 import {
   getServerProducts,
   addServerProduct,
@@ -22,14 +26,18 @@ import {
   getBpcProductBySku,
   getBpcSummary,
   updateBpcProduct,
+  linkDriveAssetToBpcSku,
+  confirmAllBpcAuthorizations,
   importBpcCatalogIdempotent,
   rollbackBpcImport,
+  sanitizePublicBpcProduct,
 } from './src/server/bpcService';
 import {
   getAuthStatus,
   claimInitialPasscode,
   verifyAdminPasscode,
   issueSessionToken,
+  isHubAdminRequest,
   requireHubAdmin,
   createRateLimiter,
 } from './src/server/aiHubAuth';
@@ -89,13 +97,19 @@ async function startServer() {
       },
       credentials: false,
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'Authorization', 'X-Admin-Hub-Key'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-Admin-Hub-Key', 'Idempotency-Key'],
     })
   );
 
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    next();
+  });
+
+  app.use('/api/admin', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store, private');
+    res.setHeader('Pragma', 'no-cache');
     next();
   });
 
@@ -159,21 +173,48 @@ async function startServer() {
     }
   });
 
-  // Secure Order Creation
+  // Secure Order Creation (always recomputes prices, stock & draft checks server-side)
   app.post('/api/checkout/create-order', publicApiRateLimit, (req: Request, res: Response) => {
     try {
-      const { calculation, shippingAddress, paymentMethod, city, pincode } = req.body;
-      if (!calculation || !shippingAddress || !paymentMethod) {
+      const { calculation, items, promoCode, deliveryMethod, shippingAddress, paymentMethod, city, pincode } = req.body;
+      if ((!calculation && !Array.isArray(items)) || !shippingAddress || !paymentMethod) {
         return res.status(400).json({ error: 'Missing required order placement payload.' });
       }
-      const order = createOrderOnServer({
-        calculation,
+      const rawItems = Array.isArray(items)
+        ? items
+        : Array.isArray(calculation?.verifiedItems)
+        ? calculation.verifiedItems.map((i: { productId: string; quantity: number; shadeId?: string }) => ({
+            productId: i.productId,
+            quantity: i.quantity,
+            shadeId: i.shadeId,
+          }))
+        : [];
+      const authoritativeCalc = calculateCheckout({
+        items: rawItems,
+        promoCode: typeof promoCode === 'string' ? promoCode : calculation?.appliedCoupon?.code,
+        pincode: typeof pincode === 'string' ? pincode : shippingAddress?.postalCode,
+        city: typeof city === 'string' ? city : shippingAddress?.city,
+        deliveryMethod: deliveryMethod === 'express' ? 'express' : 'standard',
+      });
+      if (!authoritativeCalc.valid || authoritativeCalc.verifiedItems.length === 0) {
+        return res.status(400).json({
+          error: authoritativeCalc.errors[0] || 'Cart validation failed.',
+          errors: authoritativeCalc.errors,
+        });
+      }
+      const headerKey = req.header('Idempotency-Key');
+      const bodyKey = typeof req.body?.idempotencyKey === 'string' ? req.body.idempotencyKey : undefined;
+      const idempotencyKey = (headerKey || bodyKey || '').trim().slice(0, 128) || undefined;
+
+      const { order, duplicate } = createOrderWithIdempotency({
+        calculation: authoritativeCalc,
         shippingAddress,
         paymentMethod,
         city,
         pincode,
+        idempotencyKey,
       });
-      res.status(201).json(order);
+      res.status(duplicate ? 200 : 201).json(duplicate ? { ...order, duplicate: true } : order);
     } catch (err: unknown) {
       res.status(500).json(errorPayload('Failed to create order on server.', err));
     }
@@ -288,16 +329,19 @@ async function startServer() {
   // BEAUTY & PERSONAL CARE (50 SKUs — ISOLATED)
   // ==========================================
   app.get('/api/bpc-products', (req: Request, res: Response) => {
-    const includeDrafts = req.query.includeDrafts === 'true';
-    res.json(getBpcProducts({ includeDrafts }));
+    const isAdmin = isHubAdminRequest(req);
+    const includeDrafts = isAdmin && req.query.includeDrafts === 'true';
+    const items = getBpcProducts({ includeDrafts });
+    res.json(isAdmin ? items : items.map(sanitizePublicBpcProduct));
   });
 
   app.get('/api/bpc-products/:sku', (req: Request, res: Response) => {
+    const isAdmin = isHubAdminRequest(req);
     const item = getBpcProductBySku(req.params.sku);
-    if (!item) {
+    if (!item || (!isAdmin && (item.publishStatus !== 'Published' || !item.isPublished))) {
       return res.status(404).json({ error: 'Beauty & Personal Care SKU not found.' });
     }
-    res.json(item);
+    res.json(isAdmin ? item : sanitizePublicBpcProduct(item));
   });
 
   app.get('/api/admin/bpc-products', requireHubAdmin, (_req: Request, res: Response) => {
@@ -326,13 +370,28 @@ async function startServer() {
     res.json(rollbackBpcImport(actor));
   });
 
+  app.post('/api/admin/bpc-products/confirm-authorizations', requireHubAdmin, (req: Request, res: Response) => {
+    const actor = String(res.locals.adminSubject || 'admin');
+    const notes = typeof req.body?.notes === 'string' ? req.body.notes : undefined;
+    res.json(confirmAllBpcAuthorizations(actor, notes));
+  });
+
+  app.post('/api/admin/bpc-products/:sku/link-drive-asset', requireHubAdmin, (req: Request, res: Response) => {
+    const actor = String(res.locals.adminSubject || 'admin');
+    const result = linkDriveAssetToBpcSku(req.params.sku, req.body || {}, actor);
+    if (!result.ok) {
+      return res.status(result.status).json({ error: result.error });
+    }
+    res.json(result.product);
+  });
+
   // ==========================================
   // AI HUB & FIELD OPERATIONS (BHOPAL B2B)
   // ==========================================
   const vendorInquiryRateLimit = createRateLimiter({ bucket: 'ai_hub_vendor_inquiry', maxRequests: 20, windowMs: 10 * 60 * 1000 });
   const joinRateLimit = createRateLimiter({ bucket: 'ai_hub_join', maxRequests: 20, windowMs: 10 * 60 * 1000 });
   const consentRateLimit = createRateLimiter({ bucket: 'ai_hub_consent', maxRequests: 40, windowMs: 10 * 60 * 1000 });
-  const authRateLimit = createRateLimiter({ bucket: 'ai_hub_auth', maxRequests: 15, windowMs: 10 * 60 * 1000 });
+  const authRateLimit = createRateLimiter({ bucket: 'ai_hub_auth', maxRequests: 10, windowMs: 10 * 60 * 1000 });
 
   // Public anonymized stats and directory preview (no shop names, phones, or rates)
   app.get('/api/ai-hub/stats', (_req: Request, res: Response) => {

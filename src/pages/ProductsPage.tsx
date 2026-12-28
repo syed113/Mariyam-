@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Box,
   Container,
@@ -327,6 +327,21 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ defaultLiliumTab = f
             >
               View 40-Page Lilium Catalogue
             </Button>
+            <Button
+              component={Link}
+              to="/beauty-personal-care"
+              size="small"
+              variant="outlined"
+              sx={{
+                borderRadius: 2,
+                fontWeight: 700,
+                borderColor: '#1A1A1A',
+                color: '#1A1A1A',
+                '&:hover': { bgcolor: 'rgba(26,26,26,0.06)', borderColor: '#1A1A1A' },
+              }}
+            >
+              Beauty &amp; Personal Care (50 SKUs)
+            </Button>
           </Box>
           {selectedBrands.length === 1 && selectedBrands[0] === 'Lilium' && (
             <Typography
@@ -466,9 +481,9 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ defaultLiliumTab = f
                 </Button>
               </Box>
             ) : (
-              <Grid container spacing={3}>
+              <Grid container spacing={{ xs: 1.5, sm: 2, md: 3 }}>
                 {filteredProducts.map((p) => (
-                  <Grid item xs={12} sm={6} lg={4} key={p.id}>
+                  <Grid item xs={6} sm={4} md={4} lg={3} key={p.id}>
                     <ProductCard product={p} />
                   </Grid>
                 ))}

@@ -1,5 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
-import { MASTER_PRODUCTS_CATALOG } from '../data/catalogData';
+import { VERIFIED_CONSUMER_CATALOG } from '../data/catalogData';
 import { Product } from '../types';
 
 let genAI: GoogleGenAI | null = null;
@@ -71,34 +71,34 @@ export async function askBeautyAdvisor(req: AIAdvisorRequest): Promise<AIAdvisor
   const matchedProducts: Product[] = [];
 
   if (queryLower.includes('foundation') || queryLower.includes('shade') || queryLower.includes('match')) {
-    matchedProducts.push(...MASTER_PRODUCTS_CATALOG.filter((p) => p.subcategory === 'Foundation'));
+    matchedProducts.push(...VERIFIED_CONSUMER_CATALOG.filter((p) => p.subcategory === 'Foundation'));
   }
   if (queryLower.includes('lipstick') || queryLower.includes('lip')) {
-    matchedProducts.push(...MASTER_PRODUCTS_CATALOG.filter((p) => p.subcategory === 'Lipstick' || p.subcategory === 'Lip Treatment'));
+    matchedProducts.push(...VERIFIED_CONSUMER_CATALOG.filter((p) => p.subcategory === 'Lipstick' || p.subcategory === 'Lip Treatment'));
   }
   if (queryLower.includes('routine') || queryLower.includes('skin') || queryLower.includes('serum') || queryLower.includes('cream')) {
-    matchedProducts.push(...MASTER_PRODUCTS_CATALOG.filter((p) => p.department === 'Skincare'));
+    matchedProducts.push(...VERIFIED_CONSUMER_CATALOG.filter((p) => p.department === 'Skincare'));
   }
   if (queryLower.includes('wedding') || queryLower.includes('bridal') || queryLower.includes('haldi') || queryLower.includes('sangeet')) {
-    matchedProducts.push(...MASTER_PRODUCTS_CATALOG.filter((p) => p.isFeatured || p.isBestseller).slice(0, 3));
+    matchedProducts.push(...VERIFIED_CONSUMER_CATALOG.filter((p) => p.isFeatured || p.isBestseller).slice(0, 3));
   }
   if (queryLower.includes('hair') || queryLower.includes('frizz') || queryLower.includes('curl')) {
-    matchedProducts.push(...MASTER_PRODUCTS_CATALOG.filter((p) => p.department === 'Haircare'));
+    matchedProducts.push(...VERIFIED_CONSUMER_CATALOG.filter((p) => p.department === 'Haircare'));
   }
   if (queryLower.includes('fragrance') || queryLower.includes('perfume') || queryLower.includes('oud')) {
-    matchedProducts.push(...MASTER_PRODUCTS_CATALOG.filter((p) => p.department === 'Fragrance'));
+    matchedProducts.push(...VERIFIED_CONSUMER_CATALOG.filter((p) => p.department === 'Fragrance'));
   }
 
   // Ensure unique top 3
   const uniqueProducts = Array.from(new Set(matchedProducts.map((p) => p.id)))
-    .map((id) => MASTER_PRODUCTS_CATALOG.find((p) => p.id === id)!)
+    .map((id) => VERIFIED_CONSUMER_CATALOG.find((p) => p.id === id)!)
     .filter(Boolean)
     .slice(0, 3);
 
   // If no specific match, recommend bestsellers
   const finalRecommended = uniqueProducts.length > 0
     ? uniqueProducts
-    : MASTER_PRODUCTS_CATALOG.filter((p) => p.isBestseller).slice(0, 3);
+    : VERIFIED_CONSUMER_CATALOG.filter((p) => p.isBestseller).slice(0, 3);
 
   // Try calling Gemini if API key is configured
   const client = getGeminiClient();

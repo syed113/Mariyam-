@@ -301,6 +301,20 @@ export const Navbar: React.FC = () => {
           <ListItem disablePadding sx={{ mt: 1 }}>
             <ListItemButton
               component={Link}
+              to="/beauty-personal-care"
+              onClick={() => setMobileOpen(false)}
+              sx={{
+                borderRadius: 2,
+                border: '1px solid rgba(183,110,121,0.2)',
+                bgcolor: location.pathname.startsWith('/beauty-personal-care') ? 'rgba(183, 110, 121, 0.12)' : 'transparent',
+              }}
+            >
+              <ListItemText primary="Beauty & Personal Care (50)" primaryTypographyProps={{ fontWeight: 600 }} />
+            </ListItemButton>
+          </ListItem>
+          <ListItem disablePadding sx={{ mt: 1 }}>
+            <ListItemButton
+              component={Link}
               to="/ai-hub/join"
               onClick={() => setMobileOpen(false)}
               sx={{ borderRadius: 2, border: '1px solid rgba(183,110,121,0.2)' }}

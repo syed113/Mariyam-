@@ -1223,9 +1223,14 @@ const generateProceduralCatalog = (): Product[] => {
           isBestseller: idCounter % 8 === 0,
           isNew: idCounter % 12 === 0,
           isTrending: idCounter % 10 === 0,
-          inStock: idCounter % 20 !== 0,
-          stockCount: 15 + (idCounter % 80),
-          status: idCounter % 20 === 0 ? 'Out of Stock' : 'Active',
+          inStock: false,
+          stockCount: 0,
+          stockKnown: false,
+          status: 'Coming Soon',
+          publishStatus: 'Draft',
+          isPublished: false,
+          catalogAuditStatus: 'Quarantined Synthetic',
+          quarantineReason: 'Templated catalog entry without verified supplier SKU, genuine brand pricing, or approved product photography.',
           isCrueltyFree: true,
           isVegan: idCounter % 2 === 0,
           authenticity: {
@@ -1245,12 +1250,17 @@ const generateProceduralCatalog = (): Product[] => {
   return generated;
 };
 
-// Merged master catalog (including authorized 40-page Lilium Collection)
+// Merged master catalog (preserves all IDs for historical order/admin references)
 export const MASTER_PRODUCTS_CATALOG: Product[] = [
   ...FLAGSHIP_PRODUCTS,
   ...LILIUM_PRODUCTS,
   ...generateProceduralCatalog(),
 ];
+
+// Consumer-facing verified catalog (excludes quarantined templated/synthetic entries)
+export const VERIFIED_CONSUMER_CATALOG: Product[] = MASTER_PRODUCTS_CATALOG.filter(
+  (p) => p.catalogAuditStatus !== 'Quarantined Synthetic'
+);
 
 // =================================================================
 // 5. SAMPLE INDIAN REVIEWS & Q&A DATA

@@ -153,31 +153,33 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     try {
       const parsed: Product[] = JSON.parse(saved);
       const initialMap = new Map(INITIAL_PRODUCTS.map((p) => [p.id, p]));
-      const merged = parsed.map((item) => {
-        const seed = initialMap.get(item.id);
-        if (!seed || item.brand !== 'Lilium') return item;
-        const hasOldPath =
-          (item.primaryImage || '').includes('/lilium/page-') ||
-          (item.thumbnail || '').includes('/lilium/thumb-');
-        return {
-          ...item,
-          priceInr: item.priceInr ?? item.price,
-          mrpInr: item.mrpInr ?? item.mrp,
-          sourcePage: item.sourcePage ?? seed.sourcePage,
-          ingredientsOrSpecs: item.ingredientsOrSpecs ?? seed.ingredientsOrSpecs,
-          authorizedSeller: item.authorizedSeller ?? true,
-          needsReview: item.needsReview ?? seed.needsReview,
-          ...(hasOldPath
-            ? {
-                images: seed.images,
-                primaryImage: seed.primaryImage,
-                thumbnail: seed.thumbnail,
-                gallery: seed.gallery,
-                lifestyleImage: seed.lifestyleImage,
-              }
-            : {}),
-        };
-      });
+      const merged = parsed
+        .filter((item) => item.catalogAuditStatus !== 'Quarantined Synthetic' && !item.id.startsWith('sku-'))
+        .map((item) => {
+          const seed = initialMap.get(item.id);
+          if (!seed || item.brand !== 'Lilium') return item;
+          const hasOldPath =
+            (item.primaryImage || '').includes('/lilium/page-') ||
+            (item.thumbnail || '').includes('/lilium/thumb-');
+          return {
+            ...item,
+            priceInr: item.priceInr ?? item.price,
+            mrpInr: item.mrpInr ?? item.mrp,
+            sourcePage: item.sourcePage ?? seed.sourcePage,
+            ingredientsOrSpecs: item.ingredientsOrSpecs ?? seed.ingredientsOrSpecs,
+            authorizedSeller: item.authorizedSeller ?? true,
+            needsReview: item.needsReview ?? seed.needsReview,
+            ...(hasOldPath
+              ? {
+                  images: seed.images,
+                  primaryImage: seed.primaryImage,
+                  thumbnail: seed.thumbnail,
+                  gallery: seed.gallery,
+                  lifestyleImage: seed.lifestyleImage,
+                }
+              : {}),
+          };
+        });
       const existingIds = new Set(merged.map((p) => p.id));
       const missingInitial = INITIAL_PRODUCTS.filter((p) => !existingIds.has(p.id));
       return missingInitial.length > 0 ? [...merged, ...missingInitial] : merged;

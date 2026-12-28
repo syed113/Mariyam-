@@ -1,5 +1,8 @@
 import crypto from 'crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import { MASTER_PRODUCTS_CATALOG } from '../data/catalogData';
+import { getBpcProductByIdOrSku } from './bpcService';
 import { lookupPincode } from './pincodeService';
 import { ShippingAddress, Order, PaymentVerificationResult } from '../types';
 
@@ -30,6 +33,7 @@ export interface CalculationResult {
   amountNeededForFreeShipping: number;
   verifiedItems: {
     productId: string;
+    sku: string;
     productName: string;
     brand: string;
     unitPrice: number;
@@ -39,6 +43,7 @@ export interface CalculationResult {
     shadeId?: string;
     image: string;
     inStock: boolean;
+    catalogSource: 'main' | 'bpc';
   }[];
   appliedCoupon?: {
     code: string;
@@ -76,38 +81,89 @@ export function calculateCheckout(req: CalculationRequest): CalculationResult {
   const verifiedItems: CalculationResult['verifiedItems'] = [];
 
   for (const item of req.items) {
-    const product = MASTER_PRODUCTS_CATALOG.find((p) => p.id === item.productId);
+    if (!item || typeof item.productId !== 'string' || !item.productId.trim()) {
+      errors.push('Invalid cart item payload.');
+      continue;
+    }
+
+    const mainProduct = MASTER_PRODUCTS_CATALOG.find(
+      (p) => p.id === item.productId || p.sku.toUpperCase() === item.productId.trim().toUpperCase()
+    );
+    const bpcProduct = mainProduct ? undefined : getBpcProductByIdOrSku(item.productId);
+    const product = mainProduct || bpcProduct;
+    const catalogSource: 'main' | 'bpc' = bpcProduct ? 'bpc' : 'main';
+
     if (!product) {
       errors.push(`Product with ID "${item.productId}" not found in catalog.`);
       continue;
     }
 
-    if (item.quantity <= 0) {
+    // Explicitly block quarantined synthetic / procedural catalog items
+    if (product.catalogAuditStatus === 'Quarantined Synthetic') {
+      errors.push(`Item "${product.name}" (${product.sku}) is quarantined pending verified supplier records and cannot be ordered.`);
+      continue;
+    }
+
+    // Explicitly block Draft / Archived / unpublished Beauty & Personal Care items
+    if (
+      catalogSource === 'bpc' &&
+      (product.publishStatus !== 'Published' || !product.isPublished)
+    ) {
+      errors.push(`Item "${product.name}" (${product.sku}) is currently unpublished and cannot be ordered.`);
+      continue;
+    }
+
+    const quantity = Number(item.quantity);
+    if (!Number.isInteger(quantity) || quantity <= 0) {
       errors.push(`Invalid quantity ${item.quantity} for product "${product.name}".`);
       continue;
     }
 
-    // Check inventory
-    const inStock = product.inStock && product.stockCount >= item.quantity;
+    // Validate shade / variant if provided and product defines shades
+    if (item.shadeId && product.shades && product.shades.length > 0) {
+      const shadeMatch = product.shades.find(
+        (sh) => sh.id === item.shadeId || sh.name.toLowerCase() === item.shadeId!.toLowerCase()
+      );
+      if (!shadeMatch) {
+        errors.push(`Selected variant "${item.shadeId}" is invalid for "${product.name}".`);
+        continue;
+      }
+      if (shadeMatch.isAvailable === false) {
+        errors.push(`Selected variant "${shadeMatch.name}" for "${product.name}" is out of stock.`);
+      }
+    }
+
+    // Check inventory authoritatively
+    const inStock = Boolean(product.inStock) && product.stockCount >= quantity;
     if (!inStock) {
       errors.push(`Item "${product.name}" only has ${product.stockCount} units available in inventory.`);
     }
 
-    const itemTotal = product.price * item.quantity;
+    // Authoritative server-side unit price (ignores any client-submitted price)
+    const authoritativeUnitPrice = catalogSource === 'bpc' ? (product.b2cPrice ?? product.price) : product.price;
+    if (!Number.isFinite(authoritativeUnitPrice) || authoritativeUnitPrice <= 0) {
+      errors.push(`Item "${product.name}" does not have a valid selling price.`);
+      continue;
+    }
+
+    const authoritativeMrp = product.mrp && product.mrp > 0 ? product.mrp : authoritativeUnitPrice;
+    const itemTotal = authoritativeUnitPrice * quantity;
     subtotal += itemTotal;
-    totalMrp += (product.mrp || product.price) * item.quantity;
+    totalMrp += authoritativeMrp * quantity;
 
     verifiedItems.push({
       productId: product.id,
+      sku: product.sku,
       productName: product.name,
       brand: product.brand,
-      unitPrice: product.price,
-      mrp: product.mrp || product.price,
-      quantity: item.quantity,
+      unitPrice: authoritativeUnitPrice,
+      mrp: authoritativeMrp,
+      quantity,
       itemTotal,
       shadeId: item.shadeId,
       image: product.images[0] || '',
       inStock,
+      catalogSource,
     });
   }
 
@@ -172,13 +228,121 @@ export function calculateCheckout(req: CalculationRequest): CalculationResult {
   };
 }
 
-export function createOrderOnServer(data: {
+interface PersistedOrdersStore {
+  version: 1;
+  updatedAt: string;
+  orders: Order[];
+  idempotencyMap: Record<string, string>;
+}
+
+const ORDERS_STORE_DIR = path.resolve(process.cwd(), 'data');
+const ORDERS_STORE_FILE = path.join(ORDERS_STORE_DIR, 'orders_store.json');
+
+function cloneOrder(order: Order): Order {
+  return JSON.parse(JSON.stringify(order)) as Order;
+}
+
+function loadOrdersStore(): { orders: Order[]; idempotencyMap: Record<string, string> } {
+  try {
+    if (fs.existsSync(ORDERS_STORE_FILE)) {
+      const raw = fs.readFileSync(ORDERS_STORE_FILE, 'utf8');
+      const parsed = JSON.parse(raw) as Partial<PersistedOrdersStore>;
+      if (Array.isArray(parsed.orders)) {
+        return {
+          orders: parsed.orders.map(cloneOrder),
+          idempotencyMap:
+            parsed.idempotencyMap && typeof parsed.idempotencyMap === 'object'
+              ? { ...parsed.idempotencyMap }
+              : {},
+        };
+      }
+    }
+  } catch (err) {
+    console.warn('[checkoutService] Failed to read persisted orders store, starting fresh:', err);
+  }
+  return { orders: [], idempotencyMap: {} };
+}
+
+function persistOrdersStore(): void {
+  try {
+    fs.mkdirSync(ORDERS_STORE_DIR, { recursive: true });
+    const payload: PersistedOrdersStore = {
+      version: 1,
+      updatedAt: new Date().toISOString(),
+      orders: ordersStore,
+      idempotencyMap,
+    };
+    const tmpFile = `${ORDERS_STORE_FILE}.${process.pid}.${Date.now()}.tmp`;
+    fs.writeFileSync(tmpFile, JSON.stringify(payload, null, 2), 'utf8');
+    fs.renameSync(tmpFile, ORDERS_STORE_FILE);
+  } catch (err) {
+    console.error('[checkoutService] Failed to persist orders store:', err);
+  }
+}
+
+const initialOrdersState = loadOrdersStore();
+let ordersStore: Order[] = initialOrdersState.orders;
+let idempotencyMap: Record<string, string> = initialOrdersState.idempotencyMap;
+
+export function getOrdersStoreFilePath(): string {
+  return ORDERS_STORE_FILE;
+}
+
+export function reloadOrdersFromDisk(): number {
+  const loaded = loadOrdersStore();
+  ordersStore = loaded.orders;
+  idempotencyMap = loaded.idempotencyMap;
+  return ordersStore.length;
+}
+
+export function getPersistedOrders(): Order[] {
+  return ordersStore.map(cloneOrder);
+}
+
+export function getPersistedOrderById(idOrOrderNumber: string): Order | undefined {
+  const needle = idOrOrderNumber.trim();
+  if (!needle) return undefined;
+  const found = ordersStore.find((o) => o.id === needle || o.orderNumber === needle);
+  return found ? cloneOrder(found) : undefined;
+}
+
+export function resetOrdersStoreForTesting(): void {
+  ordersStore = [];
+  idempotencyMap = {};
+  try {
+    if (fs.existsSync(ORDERS_STORE_FILE)) {
+      fs.unlinkSync(ORDERS_STORE_FILE);
+    }
+  } catch {
+    // Ignore cleanup errors in tests
+  }
+}
+
+export interface CreateOrderInput {
   calculation: CalculationResult;
   shippingAddress: ShippingAddress;
   paymentMethod: 'UPI' | 'Credit/Debit Card' | 'Net Banking' | 'Cash on Delivery';
   city?: string;
   pincode?: string;
-}): Order {
+  idempotencyKey?: string;
+}
+
+export function createOrderWithIdempotency(data: CreateOrderInput): { order: Order; duplicate: boolean } {
+  const normalizedKey =
+    typeof data.idempotencyKey === 'string' && data.idempotencyKey.trim().length > 0
+      ? data.idempotencyKey.trim().slice(0, 128)
+      : undefined;
+
+  if (normalizedKey) {
+    const existingOrderId = idempotencyMap[normalizedKey];
+    if (existingOrderId) {
+      const existing = ordersStore.find((o) => o.id === existingOrderId);
+      if (existing) {
+        return { order: cloneOrder(existing), duplicate: true };
+      }
+    }
+  }
+
   const orderNumber = `MM-IN-${Math.floor(100000 + Math.random() * 900000)}`;
   const dateStr = new Date().toLocaleDateString('en-IN', {
     month: 'short',
@@ -209,6 +373,7 @@ export function createOrderOnServer(data: {
     status: 'Confirmed',
     items: data.calculation.verifiedItems.map((item) => ({
       productId: item.productId,
+      sku: item.sku,
       productName: item.productName,
       brand: item.brand,
       price: item.unitPrice,
@@ -263,7 +428,17 @@ export function createOrderOnServer(data: {
     ],
   };
 
-  return order;
+  ordersStore.unshift(cloneOrder(order));
+  if (normalizedKey) {
+    idempotencyMap[normalizedKey] = order.id;
+  }
+  persistOrdersStore();
+
+  return { order, duplicate: false };
+}
+
+export function createOrderOnServer(data: CreateOrderInput): Order {
+  return createOrderWithIdempotency(data).order;
 }
 
 export function verifyPaymentServer(req: {

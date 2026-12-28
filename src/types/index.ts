@@ -139,9 +139,38 @@ export interface Product {
   searchKeywords?: string[];
   imageSources?: ProductImageSource[];
   imageRightsStatus?: 'Pending Verification' | 'Approved' | 'Rejected';
+  authorizationRecord?: BusinessAuthorizationRecord;
+  supplierDocuments?: SupplierDocumentRef[];
   variantVerificationStatus?: 'Verified' | 'Needs Shade Verification' | 'Needs Pack Verification' | 'Not Required';
   reviewFlags?: string[];
   incompleteFields?: string[];
+  warnings?: string[];
+  catalogAuditStatus?: 'Verified' | 'Quarantined Synthetic';
+  quarantineReason?: string;
+}
+
+export interface BusinessAuthorizationRecord {
+  authenticityConfirmed: boolean;
+  supplierAuthorized: boolean;
+  imageUseConfirmed: boolean;
+  confirmedBy: string;
+  confirmedAt: string;
+  sourceBasis: string;
+  notes?: string;
+}
+
+export interface SupplierDocumentRef {
+  fileId: string;
+  fileName: string;
+  mimeType: string;
+  webViewLink?: string;
+  source: 'google_drive' | 'uploaded_pdf' | 'rate_sheet' | 'master_catalog';
+  docType: 'supplier_authorization' | 'rate_sheet' | 'catalog_sheet' | 'approved_image' | 'supporting_doc';
+  matchedSku?: string;
+  verifiedByBusiness: boolean;
+  linkedAt: string;
+  linkedBy?: string;
+  notes?: string;
 }
 
 export interface ProductImageSource {
@@ -155,6 +184,14 @@ export interface ProductImageSource {
   originalBytes?: number;
   originalFile?: string;
   rightsStatus: 'Pending Verification' | 'Approved' | 'Rejected';
+  sourceBasis?: string;
+  permissionNote?: string;
+  driveFileId?: string;
+  driveFileName?: string;
+  driveMimeType?: string;
+  driveWebViewLink?: string;
+  linkedAt?: string;
+  linkedBy?: string;
   note?: string;
 }
 
@@ -188,6 +225,7 @@ export interface ShippingAddress {
 
 export interface OrderItem {
   productId: string;
+  sku?: string;
   productName: string;
   brand: string;
   price: number;

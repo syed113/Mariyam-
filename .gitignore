@@ -32,3 +32,8 @@ pnpm-debug.log*
 *.njsproj
 *.sln
 *.sw?
+
+# Runtime persisted store
+data/bpc_store.json
+data/orders_store.json
+data/*.tmp

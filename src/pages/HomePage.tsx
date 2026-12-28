@@ -319,9 +319,9 @@ export const HomePage: React.FC = () => {
             </Button>
           </Box>
 
-          <Grid container spacing={3.5}>
+          <Grid container spacing={{ xs: 1.5, sm: 2.5, md: 3.5 }}>
             {bestsellers.map((product) => (
-              <Grid item xs={12} sm={6} md={3} key={product.id}>
+              <Grid item xs={6} sm={4} md={3} key={product.id}>
                 <ProductCard product={product} />
               </Grid>
             ))}
@@ -404,9 +404,9 @@ export const HomePage: React.FC = () => {
               </Grid>
             </Grid>
 
-            <Grid container spacing={3.5}>
+            <Grid container spacing={{ xs: 1.5, sm: 2.5, md: 3.5 }}>
               {liliumFeatured.map((product) => (
-                <Grid item xs={12} sm={6} md={3} key={product.id}>
+                <Grid item xs={6} sm={4} md={3} key={product.id}>
                   <ProductCard product={product} />
                 </Grid>
               ))}

@@ -23,22 +23,19 @@ import {
 import SearchIcon from '@mui/icons-material/Search';
 import ImageNotSupportedOutlinedIcon from '@mui/icons-material/ImageNotSupportedOutlined';
 import VerifiedUserOutlinedIcon from '@mui/icons-material/VerifiedUserOutlined';
-import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
-import {
-  BEAUTY_PERSONAL_CARE_CATALOG,
-  BPC_SUBCATEGORIES,
-} from '../data/beautyPersonalCareData';
+import { BPC_SUBCATEGORIES } from '../data/beautyPersonalCareData';
 import { Product } from '../types';
 import { formatCurrency } from '../utils/format';
 
-const PAGE_SIZE = 12;
+const PAGE_SIZE = 15;
 
 type SortOption = 'sku' | 'price-asc' | 'price-desc' | 'newest';
-type AvailabilityFilter = 'all' | 'published' | 'draft' | 'has-image' | 'missing-image' | 'needs-review';
+type AvailabilityFilter = 'all' | 'in-stock' | 'has-image';
 type PriceFilter = 'all' | 'under-300' | '300-700' | '700-1500' | 'above-1500';
 
 export const BeautyPersonalCarePage: React.FC = () => {
-  const [items, setItems] = useState<Product[]>(BEAUTY_PERSONAL_CARE_CATALOG);
+  const [items, setItems] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [brand, setBrand] = useState('All');
   const [subcategory, setSubcategory] = useState('All');
@@ -46,18 +43,23 @@ export const BeautyPersonalCarePage: React.FC = () => {
   const [availability, setAvailability] = useState<AvailabilityFilter>('all');
   const [sortBy, setSortBy] = useState<SortOption>('sku');
   const [page, setPage] = useState(1);
+  const [imgStage, setImgStage] = useState<Record<string, 'thumb' | 'full' | 'error'>>({});
 
   useEffect(() => {
     let active = true;
-    fetch('/api/bpc-products?includeDrafts=true')
-      .then((res) => (res.ok ? res.json() : null))
+    fetch('/api/bpc-products')
+      .then((res) => (res.ok ? res.json() : []))
       .then((data) => {
-        if (active && Array.isArray(data) && data.length > 0) {
-          setItems(data);
+        if (active) {
+          setItems(Array.isArray(data) ? data : []);
+          setLoading(false);
         }
       })
       .catch(() => {
-        // Fallback to static verified catalog data when API is unreachable
+        if (active) {
+          setItems([]);
+          setLoading(false);
+        }
       });
     return () => {
       active = false;
@@ -71,9 +73,8 @@ export const BeautyPersonalCarePage: React.FC = () => {
 
   const stats = useMemo(() => {
     const published = items.filter((p) => p.publishStatus === 'Published' && p.isPublished).length;
-    const draft = items.length - published;
-    const missingImages = items.filter((p) => p.images.length === 0).length;
-    return { total: items.length, published, draft, missingImages };
+    const inStock = items.filter((p) => p.inStock && p.stockCount > 0).length;
+    return { total: items.length, published, inStock };
   }, [items]);
 
   const filtered = useMemo(() => {
@@ -98,11 +99,8 @@ export const BeautyPersonalCarePage: React.FC = () => {
       else if (priceRange === 'above-1500') matchPrice = price > 1500;
 
       let matchAvail = true;
-      if (availability === 'published') matchAvail = p.publishStatus === 'Published' && Boolean(p.isPublished);
-      else if (availability === 'draft') matchAvail = p.publishStatus !== 'Published' || !p.isPublished;
+      if (availability === 'in-stock') matchAvail = Boolean(p.inStock && p.stockCount > 0);
       else if (availability === 'has-image') matchAvail = p.images.length > 0;
-      else if (availability === 'missing-image') matchAvail = p.images.length === 0;
-      else if (availability === 'needs-review') matchAvail = Boolean(p.needsReview);
 
       return matchSearch && matchBrand && matchSub && matchPrice && matchAvail;
     });
@@ -164,28 +162,24 @@ export const BeautyPersonalCarePage: React.FC = () => {
                 Beauty &amp; Personal Care
               </Typography>
               <Typography variant="body1" sx={{ color: '#555', maxWidth: 680, mt: 0.5 }}>
-                50 curated cosmetics and skincare SKUs isolated from main store listings. Pricing reflects the supplied B2B/B2C rate sheet (INR, excl. 18% GST on B2B).
+                Curated cosmetics and skincare essentials kept separate from our signature gifting catalogue. Only verified, in-stock products with approved imagery are published for checkout.
               </Typography>
             </Box>
             <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-              <Chip label={`${stats.total} SKUs`} size="small" sx={{ bgcolor: '#161616', color: '#FAF8F5', fontWeight: 600 }} />
-              <Chip label={`${stats.published} Published`} size="small" color="success" variant="outlined" />
-              <Chip label={`${stats.draft} Draft Preview`} size="small" color="warning" variant="outlined" />
-              {stats.missingImages > 0 && (
-                <Chip label={`${stats.missingImages} Missing Images`} size="small" color="error" variant="outlined" />
-              )}
+              <Chip label={`${stats.total} Live`} size="small" sx={{ bgcolor: '#161616', color: '#FAF8F5', fontWeight: 600 }} />
+              <Chip label={`${stats.inStock} In Stock`} size="small" color="success" variant="outlined" />
             </Stack>
           </Box>
         </Box>
 
-        {/* Verification / Draft Banner */}
+        {/* Verification / Draft Notice */}
         <Alert
           severity="info"
-          icon={<WarningAmberOutlinedIcon />}
+          icon={<VerifiedUserOutlinedIcon />}
           sx={{
             mb: 4,
             borderRadius: 2,
-            border: '1px solid rgba(183, 110, 121, 0.3)',
+            border: '1px solid rgba(46, 125, 50, 0.25)',
             bgcolor: '#fff',
           }}
           action={
@@ -194,7 +188,7 @@ export const BeautyPersonalCarePage: React.FC = () => {
             </Button>
           }
         >
-          <strong>Draft Preview Mode:</strong> Imported items remain unpublished until an administrator verifies stock, MRP, shade/pack variants, and image reuse rights. Add-to-cart stays disabled on draft items.
+          <strong>Verified Collection:</strong> Only published, customer-ready items with confirmed MRP, stock, and approved supplier images appear publicly. Draft SKUs and wholesale trade rates remain protected inside Admin Review.
         </Alert>
 
         {/* Subcategory Quick Chips */}
@@ -314,12 +308,9 @@ export const BeautyPersonalCarePage: React.FC = () => {
                     setPage(1);
                   }}
                 >
-                  <MenuItem value="all">All Items</MenuItem>
-                  <MenuItem value="published">Published Only</MenuItem>
-                  <MenuItem value="draft">Draft / Unpublished</MenuItem>
+                  <MenuItem value="all">All Live Items</MenuItem>
+                  <MenuItem value="in-stock">In Stock Only</MenuItem>
                   <MenuItem value="has-image">Has Image</MenuItem>
-                  <MenuItem value="missing-image">Missing Image</MenuItem>
-                  <MenuItem value="needs-review">Needs Verification</MenuItem>
                 </Select>
               </FormControl>
             </Grid>
@@ -354,7 +345,31 @@ export const BeautyPersonalCarePage: React.FC = () => {
         </Typography>
 
         {/* Product Grid */}
-        {paginated.length === 0 ? (
+        {loading ? (
+          <Box sx={{ bgcolor: '#fff', p: 6, textAlign: 'center', borderRadius: 2, border: '1px solid rgba(0,0,0,0.08)' }}>
+            <Typography variant="body1" sx={{ color: '#666' }}>
+              Loading Beauty &amp; Personal Care catalogue...
+            </Typography>
+          </Box>
+        ) : items.length === 0 ? (
+          <Box sx={{ bgcolor: '#fff', p: { xs: 4, sm: 6 }, textAlign: 'center', borderRadius: 2, border: '1px solid rgba(0,0,0,0.08)' }}>
+            <VerifiedUserOutlinedIcon sx={{ fontSize: 44, color: '#B76E79', mb: 1.5 }} />
+            <Typography variant="h5" sx={{ fontFamily: '"Cormorant Garamond", serif', fontWeight: 700, mb: 1 }}>
+              Draft Collection Under Admin Review
+            </Typography>
+            <Typography variant="body2" sx={{ color: '#666', maxWidth: 520, mx: 'auto', mb: 2.5 }}>
+              Imported Beauty &amp; Personal Care SKUs are currently kept unpublished until MRP, physical stock, ingredients, usage instructions, and shade/pack variants are finalized in the Admin Dashboard.
+            </Typography>
+            <Stack direction="row" spacing={1.5} justifyContent="center" flexWrap="wrap" useFlexGap>
+              <Button component={Link} to="/admin" variant="contained" sx={{ bgcolor: '#161616' }}>
+                Open Admin Review
+              </Button>
+              <Button component={Link} to="/shop" variant="outlined" sx={{ borderColor: '#B76E79', color: '#8C4852' }}>
+                Browse Main Store
+              </Button>
+            </Stack>
+          </Box>
+        ) : paginated.length === 0 ? (
           <Box sx={{ bgcolor: '#fff', p: 6, textAlign: 'center', borderRadius: 2, border: '1px solid rgba(0,0,0,0.08)' }}>
             <Typography variant="h6" sx={{ mb: 1 }}>
               No matching products
@@ -367,14 +382,24 @@ export const BeautyPersonalCarePage: React.FC = () => {
             </Button>
           </Box>
         ) : (
-          <Grid container spacing={3}>
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: {
+                xs: 'repeat(2, minmax(0, 1fr))',
+                sm: 'repeat(3, minmax(0, 1fr))',
+                md: 'repeat(4, minmax(0, 1fr))',
+                xl: 'repeat(5, minmax(0, 1fr))',
+              },
+              gap: { xs: 1.5, sm: 2, md: 2.5 },
+            }}
+          >
             {paginated.map((product) => {
               const isDraft = product.publishStatus !== 'Published' || !product.isPublished;
-              const imgUrl = product.thumbnail || product.primaryImage || product.images[0];
               const b2c = product.b2cPrice ?? product.price;
               const b2b = product.b2bPrice;
               return (
-                <Grid item key={product.sku} xs={12} sm={6} md={4} lg={3}>
+                <Box key={product.sku} sx={{ minWidth: 0 }}>
                   <Card
                     elevation={0}
                     sx={{
@@ -410,30 +435,49 @@ export const BeautyPersonalCarePage: React.FC = () => {
                           overflow: 'hidden',
                         }}
                       >
-                        {imgUrl ? (
-                          <Box
-                            component="img"
-                            src={imgUrl}
-                            alt={product.name}
-                            loading="lazy"
-                            sx={{
-                              maxWidth: '100%',
-                              maxHeight: '100%',
-                              objectFit: 'contain',
-                              display: 'block',
-                            }}
-                          />
-                        ) : (
-                          <Box sx={{ textAlign: 'center', color: '#999', p: 2 }}>
-                            <ImageNotSupportedOutlinedIcon sx={{ fontSize: 40, mb: 1, opacity: 0.6 }} />
-                            <Typography variant="caption" display="block" fontWeight={600}>
-                              No supplier image yet
-                            </Typography>
-                            <Typography variant="caption" display="block" sx={{ fontSize: '0.68rem' }}>
-                              {product.sku}
-                            </Typography>
-                          </Box>
-                        )}
+                        {(() => {
+                          const stage = imgStage[product.sku] || 'thumb';
+                      const primaryFull = product.primaryImage || product.images[0];
+                      const activeSrc =
+                        stage === 'error'
+                          ? undefined
+                          : stage === 'full'
+                          ? primaryFull
+                          : product.thumbnail || primaryFull;
+                      return activeSrc ? (
+                        <Box
+                          component="img"
+                          src={activeSrc}
+                          alt={product.name}
+                          loading="lazy"
+                          onError={() =>
+                            setImgStage((prev) => ({
+                              ...prev,
+                              [product.sku]:
+                                stage === 'thumb' && primaryFull && primaryFull !== activeSrc ? 'full' : 'error',
+                            }))
+                          }
+                          sx={{
+                            maxWidth: '100%',
+                            maxHeight: '100%',
+                            width: 'auto',
+                            height: 'auto',
+                            objectFit: 'contain',
+                            display: 'block',
+                          }}
+                        />
+                      ) : (
+                        <Box sx={{ textAlign: 'center', color: '#999', p: 2 }}>
+                          <ImageNotSupportedOutlinedIcon sx={{ fontSize: 40, mb: 1, opacity: 0.6 }} />
+                          <Typography variant="caption" display="block" fontWeight={600}>
+                            No supplier image yet
+                          </Typography>
+                          <Typography variant="caption" display="block" sx={{ fontSize: '0.68rem' }}>
+                            {product.sku}
+                          </Typography>
+                        </Box>
+                      );
+                    })()}
                         <Chip
                           label={isDraft ? 'Draft' : product.inStock ? 'Live' : 'Out of Stock'}
                           size="small"
@@ -518,10 +562,10 @@ export const BeautyPersonalCarePage: React.FC = () => {
                       </CardContent>
                     </CardActionArea>
                   </Card>
-                </Grid>
+                </Box>
               );
             })}
-          </Grid>
+          </Box>
         )}
 
         {/* Pagination */}

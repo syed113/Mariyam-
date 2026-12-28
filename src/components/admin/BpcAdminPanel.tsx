@@ -17,6 +17,8 @@ import {
   Paper,
   Select,
   Stack,
+  Tab,
+  Tabs,
   Table,
   TableBody,
   TableCell,
@@ -33,10 +35,13 @@ import AddIcon from '@mui/icons-material/Add';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import ReplayIcon from '@mui/icons-material/Replay';
 import SyncIcon from '@mui/icons-material/Sync';
+import VerifiedUserOutlinedIcon from '@mui/icons-material/VerifiedUserOutlined';
+import CloudQueueIcon from '@mui/icons-material/CloudQueue';
 import ImageNotSupportedOutlinedIcon from '@mui/icons-material/ImageNotSupportedOutlined';
 import { BEAUTY_PERSONAL_CARE_CATALOG, BPC_SUBCATEGORIES } from '../../data/beautyPersonalCareData';
 import { Product } from '../../types';
 import { formatCurrency } from '../../utils/format';
+import { GoogleDriveSupplierPanel } from './GoogleDriveSupplierPanel';
 
 interface BpcAdminPanelProps {
   adminToken: string | null;
@@ -52,6 +57,7 @@ type BpcFilter =
   | 'variant-check';
 
 export const BpcAdminPanel: React.FC<BpcAdminPanelProps> = ({ adminToken }) => {
+  const [subTab, setSubTab] = useState<'catalog' | 'drive'>('catalog');
   const [items, setItems] = useState<Product[]>(BEAUTY_PERSONAL_CARE_CATALOG);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<BpcFilter>('all');
@@ -59,6 +65,7 @@ export const BpcAdminPanel: React.FC<BpcAdminPanelProps> = ({ adminToken }) => {
   const [editing, setEditing] = useState<Product | null>(null);
   const [newImageUrl, setNewImageUrl] = useState('');
   const [newVariantName, setNewVariantName] = useState('');
+  const [imgStage, setImgStage] = useState<Record<string, 'thumb' | 'full' | 'error'>>({});
   const [form, setForm] = useState<{
     name: string;
     brand: string;
@@ -79,16 +86,25 @@ export const BpcAdminPanel: React.FC<BpcAdminPanelProps> = ({ adminToken }) => {
   } | null>(null);
 
   const loadFromServer = useCallback(async () => {
+    if (!adminToken) {
+      setItems(BEAUTY_PERSONAL_CARE_CATALOG);
+      return;
+    }
     try {
-      const url = adminToken ? '/api/admin/bpc-products' : '/api/bpc-products?includeDrafts=true';
-      const headers: Record<string, string> = adminToken ? { Authorization: `Bearer ${adminToken}` } : {};
-      const res = await fetch(url, { headers });
-      if (!res.ok) return;
+      const res = await fetch('/api/admin/bpc-products', {
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      if (!res.ok) {
+        if (res.status === 401) {
+          setNotice({ type: 'error', text: 'Admin session expired or unauthorized. Please unlock Server Ops again.' });
+        }
+        return;
+      }
       const data = await res.json();
       const list = Array.isArray(data) ? data : data.products;
       if (Array.isArray(list)) setItems(list);
     } catch {
-      // Keep local fallback
+      setNotice({ type: 'error', text: 'Could not reach server for live Beauty & Personal Care records; showing baseline preview.' });
     }
   }, [adminToken]);
 
@@ -101,13 +117,25 @@ export const BpcAdminPanel: React.FC<BpcAdminPanelProps> = ({ adminToken }) => {
     const draft = items.length - published;
     const missingImg = items.filter((p) => p.images.length === 0).length;
     const incompletePricing = items.filter((p) => !p.mrp || p.mrp <= 0 || !p.stockKnown).length;
+    const authConfirmed = items.filter(
+      (p) => p.authorizationRecord?.authenticityConfirmed && p.authorizationRecord?.supplierAuthorized
+    ).length;
     const rightsPending = items.filter((p) => p.images.length > 0 && p.imageRightsStatus !== 'Approved').length;
     const variantCheck = items.filter(
       (p) =>
         p.variantVerificationStatus === 'Needs Shade Verification' ||
         p.variantVerificationStatus === 'Needs Pack Verification'
     ).length;
-    return { total: items.length, published, draft, missingImg, incompletePricing, rightsPending, variantCheck };
+    return {
+      total: items.length,
+      published,
+      draft,
+      missingImg,
+      incompletePricing,
+      authConfirmed,
+      rightsPending,
+      variantCheck,
+    };
   }, [items]);
 
   const filtered = useMemo(() => {
@@ -225,10 +253,11 @@ export const BpcAdminPanel: React.FC<BpcAdminPanelProps> = ({ adminToken }) => {
       await loadFromServer();
       setNotice({
         type: 'success',
-        text:
-          endpoint.endsWith('/import')
-            ? `Idempotent import complete: ${data.inserted} inserted, ${data.skippedDuplicates} duplicates skipped (total ${data.totalProducts}).`
-            : `Rolled back to previous snapshot (${data.restoredCount} SKUs).`,
+        text: endpoint.endsWith('/import')
+          ? `Idempotent import complete: ${data.inserted} inserted, ${data.skippedDuplicates} duplicates skipped (total ${data.totalProducts}).`
+          : endpoint.endsWith('/confirm-authorizations')
+          ? `Confirmed business-authorised supplier & image permissions across ${data.updatedCount} SKUs.`
+          : `Rolled back to previous snapshot (${data.restoredCount} SKUs).`,
       });
     } catch {
       setNotice({ type: 'error', text: `${label} failed due to network error.` });
@@ -237,9 +266,38 @@ export const BpcAdminPanel: React.FC<BpcAdminPanelProps> = ({ adminToken }) => {
 
   return (
     <Box>
+      {/* Sub-navigation: Catalogue vs Google Drive Supplier Sources */}
+      <Paper elevation={0} sx={{ mb: 2.5, border: '1px solid rgba(0,0,0,0.08)', borderRadius: 2, px: 1 }}>
+        <Tabs
+          value={subTab}
+          onChange={(_, next) => setSubTab(next)}
+          textColor="primary"
+          indicatorColor="primary"
+        >
+          <Tab value="catalog" label={`Catalogue (${counts.total} SKUs)`} sx={{ fontWeight: 700, textTransform: 'none' }} />
+          <Tab
+            value="drive"
+            icon={<CloudQueueIcon fontSize="small" />}
+            iconPosition="start"
+            label="Google Drive Supplier Sources"
+            sx={{ fontWeight: 700, textTransform: 'none' }}
+          />
+        </Tabs>
+      </Paper>
+
+      {subTab === 'drive' ? (
+        <GoogleDriveSupplierPanel
+          adminToken={adminToken}
+          catalog={items}
+          onProductUpdated={(updated) => {
+            setItems((prev) => prev.map((p) => (p.sku === updated.sku ? updated : p)));
+          }}
+        />
+      ) : (
+        <>
       {!adminToken && (
         <Alert severity="warning" sx={{ mb: 2.5 }}>
-          Read-only preview. Unlock Admin Ops with your server admin key to edit, verify, publish, or run import/rollback on the 50 Beauty &amp; Personal Care SKUs.
+          Read-only preview. Unlock Admin Ops with your server admin key to edit, link Drive docs, publish, or run import/rollback on the 50 Beauty &amp; Personal Care SKUs.
         </Alert>
       )}
       {notice && (
@@ -252,11 +310,11 @@ export const BpcAdminPanel: React.FC<BpcAdminPanelProps> = ({ adminToken }) => {
       <Grid container spacing={2} sx={{ mb: 3 }}>
         {[
           { label: 'Total SKUs', value: counts.total, color: '#161616' },
-          { label: 'Draft (Unpublished)', value: counts.draft, color: '#9A5B00' },
-          { label: 'Published Live', value: counts.published, color: '#2E7D32' },
+          { label: 'Auth Confirmed', value: counts.authConfirmed, color: '#2E7D32' },
+          { label: 'Draft (Preview)', value: counts.draft, color: '#9A5B00' },
+          { label: 'Published Live', value: counts.published, color: '#1B5E20' },
           { label: 'Missing Images', value: counts.missingImg, color: '#B71C1C' },
           { label: 'MRP / Stock Pending', value: counts.incompletePricing, color: '#8C4852' },
-          { label: 'Rights Pending', value: counts.rightsPending, color: '#6A1B9A' },
         ].map((stat) => (
           <Grid item key={stat.label} xs={6} sm={4} md={2}>
             <Paper elevation={0} sx={{ p: 2, border: '1px solid rgba(0,0,0,0.08)', borderRadius: 2 }}>
@@ -308,6 +366,16 @@ export const BpcAdminPanel: React.FC<BpcAdminPanelProps> = ({ adminToken }) => {
             <Button
               size="small"
               variant="outlined"
+              color="success"
+              startIcon={<VerifiedUserOutlinedIcon />}
+              disabled={!adminToken}
+              onClick={() => runAction('/api/admin/bpc-products/confirm-authorizations', 'Confirm Authorisations')}
+            >
+              Confirm Auth
+            </Button>
+            <Button
+              size="small"
+              variant="outlined"
               startIcon={<SyncIcon />}
               disabled={!adminToken}
               onClick={() => runAction('/api/admin/bpc-products/import', 'Idempotent Import')}
@@ -347,18 +415,30 @@ export const BpcAdminPanel: React.FC<BpcAdminPanelProps> = ({ adminToken }) => {
             {filtered.map((p) => (
               <TableRow key={p.sku} hover>
                 <TableCell sx={{ width: 58 }}>
-                  {p.thumbnail || p.images[0] ? (
-                    <Box
-                      component="img"
-                      src={p.thumbnail || p.images[0]}
-                      alt={p.sku}
-                      sx={{ width: 42, height: 42, objectFit: 'contain', bgcolor: '#fff', border: '1px solid rgba(0,0,0,0.08)', borderRadius: 1 }}
-                    />
-                  ) : (
-                    <Box sx={{ width: 42, height: 42, display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: '#FFF3E0', borderRadius: 1 }}>
-                      <ImageNotSupportedOutlinedIcon sx={{ fontSize: 18, color: '#9A5B00' }} />
-                    </Box>
-                  )}
+                  {(() => {
+                    const stage = imgStage[p.sku] || 'thumb';
+                    const full = p.primaryImage || p.images[0];
+                    const src = stage === 'error' ? undefined : stage === 'full' ? full : p.thumbnail || full;
+                    return src ? (
+                      <Box
+                        component="img"
+                        src={src}
+                        alt={p.sku}
+                        loading="lazy"
+                        onError={() =>
+                          setImgStage((prev) => ({
+                            ...prev,
+                            [p.sku]: stage === 'thumb' && full && full !== src ? 'full' : 'error',
+                          }))
+                        }
+                        sx={{ width: 42, height: 42, objectFit: 'contain', bgcolor: '#fff', border: '1px solid rgba(0,0,0,0.08)', borderRadius: 1, display: 'block' }}
+                      />
+                    ) : (
+                      <Box sx={{ width: 42, height: 42, display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: '#FFF3E0', borderRadius: 1 }}>
+                        <ImageNotSupportedOutlinedIcon sx={{ fontSize: 18, color: '#9A5B00' }} />
+                      </Box>
+                    );
+                  })()}
                 </TableCell>
                 <TableCell>
                   <Typography variant="caption" sx={{ fontWeight: 700, color: '#B76E79', display: 'block' }}>
@@ -548,6 +628,39 @@ export const BpcAdminPanel: React.FC<BpcAdminPanelProps> = ({ adminToken }) => {
                   </Stack>
                 </Grid>
 
+                {/* Source Documents & Business Authorisation Record */}
+                <Grid item xs={12}>
+                  <Paper elevation={0} sx={{ p: 2, bgcolor: '#F6FBF6', border: '1px solid rgba(46,125,50,0.22)', borderRadius: 1.5 }}>
+                    <Typography variant="subtitle2" fontWeight={700} sx={{ color: '#1B5E20', mb: 0.75 }}>
+                      Business Authorisation &amp; Source Documents
+                    </Typography>
+                    <Typography variant="caption" display="block" sx={{ color: '#2E7D32', mb: 1 }}>
+                      Authenticity: <strong>{editing.authorizationRecord?.authenticityConfirmed ? 'Confirmed' : 'Pending'}</strong>
+                      {' · '}Supplier Authorised: <strong>{editing.authorizationRecord?.supplierAuthorized ? 'Confirmed' : 'Pending'}</strong>
+                      {' · '}Image Use Permission: <strong>{editing.authorizationRecord?.imageUseConfirmed ? 'Approved' : 'Missing Image'}</strong>
+                      {editing.authorizationRecord?.confirmedAt ? ` · ${editing.authorizationRecord.confirmedAt}` : ''}
+                    </Typography>
+                    <Stack spacing={0.5}>
+                      {(editing.supplierDocuments || []).map((doc) => (
+                        <Stack key={`${doc.fileId}-${doc.docType}`} direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+                          <Chip size="small" label={doc.source === 'google_drive' ? 'Google Drive' : doc.source.replace(/_/g, ' ')} sx={{ height: 19, fontSize: '0.64rem' }} />
+                          <Typography variant="caption" fontWeight={600}>
+                            {doc.fileName}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary">
+                            ({doc.docType.replace(/_/g, ' ')})
+                          </Typography>
+                          {doc.webViewLink && (
+                            <Button size="small" component="a" href={doc.webViewLink} target="_blank" rel="noopener noreferrer" sx={{ minWidth: 0, p: 0, fontSize: '0.68rem' }}>
+                              Open
+                            </Button>
+                          )}
+                        </Stack>
+                      ))}
+                    </Stack>
+                  </Paper>
+                </Grid>
+
                 {/* Manage Variants */}
                 <Grid item xs={12}>
                   <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1 }}>
@@ -595,6 +708,8 @@ export const BpcAdminPanel: React.FC<BpcAdminPanelProps> = ({ adminToken }) => {
           </>
         )}
       </Dialog>
+        </>
+      )}
     </Box>
   );
 };

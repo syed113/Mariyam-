@@ -259,12 +259,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, showCompare =
       })()}
 
       {/* Card Content */}
-      <CardContent sx={{ p: 2, flex: 1, display: 'flex', flexDirection: 'column' }}>
+      <CardContent sx={{ p: { xs: 1.25, sm: 2 }, flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
         {/* Brand & Department */}
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.8, minHeight: 22 }}>
-          <BrandLogo brandName={product.brand} height={16} />
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.6, minHeight: 20, gap: 0.5, overflow: 'hidden' }}>
+          <BrandLogo brandName={product.brand} height={15} />
           {product.brandType === 'Mariyam Signature' && (
-            <Chip label="Signature" size="small" sx={{ bgcolor: 'rgba(212, 163, 115, 0.15)', color: '#8C4852', fontSize: '0.6rem', height: 16, fontWeight: 700 }} />
+            <Chip label="Signature" size="small" sx={{ display: { xs: 'none', sm: 'inline-flex' }, bgcolor: 'rgba(212, 163, 115, 0.15)', color: '#8C4852', fontSize: '0.6rem', height: 16, fontWeight: 700 }} />
           )}
         </Box>
 
@@ -277,14 +277,14 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, showCompare =
             fontWeight: 700,
             color: '#1a1a1a',
             textDecoration: 'none',
-            fontSize: '0.88rem',
-            lineHeight: 1.35,
-            mb: 0.8,
+            fontSize: { xs: '0.78rem', sm: '0.88rem' },
+            lineHeight: 1.32,
+            mb: 0.6,
             display: '-webkit-box',
             WebkitLineClamp: 2,
             WebkitBoxOrient: 'vertical',
             overflow: 'hidden',
-            minHeight: '2.4rem',
+            minHeight: { xs: '2.1rem', sm: '2.4rem' },
             '&:hover': { color: '#B76E79' },
           }}
         >
@@ -332,22 +332,22 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, showCompare =
         )}
 
         {/* Price & MRP Row */}
-        <Box sx={{ mt: 'auto', pt: 1, borderTop: '1px solid #f2ede8' }}>
-          <Box sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', mb: 1 }}>
-            <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.8 }}>
-              <Typography variant="subtitle1" sx={{ fontWeight: 700, color: '#1a1a1a', fontVariantNumeric: 'tabular-nums', fontSize: '0.96rem' }}>
+        <Box sx={{ mt: 'auto', pt: 0.9, borderTop: '1px solid #f2ede8' }}>
+          <Box sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: 0.4, mb: 0.8 }}>
+            <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.6, flexWrap: 'wrap' }}>
+              <Typography variant="subtitle1" sx={{ fontWeight: 700, color: '#1a1a1a', fontVariantNumeric: 'tabular-nums', fontSize: { xs: '0.86rem', sm: '0.96rem' } }}>
                 {formatCurrency(product.price)}
               </Typography>
               {product.compareAtPrice && (
-                <Typography variant="caption" sx={{ color: '#999', textDecoration: 'line-through' }}>
+                <Typography variant="caption" sx={{ color: '#999', textDecoration: 'line-through', fontSize: { xs: '0.66rem', sm: '0.75rem' } }}>
                   {formatCurrency(product.compareAtPrice)}
                 </Typography>
               )}
             </Box>
             {product.inStock === false ? (
-              <Chip label="Out of Stock" size="small" sx={{ bgcolor: '#eee', color: '#777', fontSize: '0.62rem', height: 18 }} />
+              <Chip label="Out of Stock" size="small" sx={{ bgcolor: '#eee', color: '#777', fontSize: '0.6rem', height: 18 }} />
             ) : (
-              <Typography variant="caption" sx={{ color: '#2E7D32', fontWeight: 600, fontSize: '0.7rem' }}>
+              <Typography variant="caption" sx={{ color: '#2E7D32', fontWeight: 600, fontSize: { xs: '0.62rem', sm: '0.7rem' } }}>
                 In Stock
               </Typography>
             )}
@@ -361,17 +361,19 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, showCompare =
             fullWidth
             onClick={handleAdd}
             disabled={product.inStock === false}
-            startIcon={justAdded ? <CheckIcon sx={{ fontSize: 14 }} /> : <ShoppingBagIcon sx={{ fontSize: 14 }} />}
+            startIcon={justAdded ? <CheckIcon sx={{ fontSize: 13 }} /> : <ShoppingBagIcon sx={{ fontSize: 13 }} />}
             sx={{
-              py: 0.7,
-              fontSize: '0.76rem',
+              py: { xs: 0.55, sm: 0.7 },
+              px: { xs: 0.75, sm: 1.5 },
+              fontSize: { xs: '0.68rem', sm: '0.76rem' },
               fontWeight: 700,
               borderRadius: 1.8,
+              whiteSpace: 'nowrap',
               bgcolor: justAdded ? '#2E7D32' : undefined,
               '&:hover': { bgcolor: justAdded ? '#1B5E20' : undefined },
             }}
           >
-            {justAdded ? 'Added to Bag' : 'Add to Bag'}
+            {justAdded ? 'Added' : 'Add to Bag'}
           </Button>
 
           {/* Bottom Secondary Affordance: Compare checkbox */}

@@ -18,6 +18,28 @@ const EXPLICIT_SOURCE_MAP = {
   'sources_c8e5f798.csv': 'IND-COS-007', // Minimalist 10% Niacinamide Face Serum with Zinc
 };
 
+// Preferred primary hero images selected by the owner (promoted to image_01.webp / thumb_01.webp)
+const PREFERRED_PRIMARY_SKUS = new Set([
+  'IND-COS-005', // RENEE Bollywood Filter (15g & 45g comparison shot)
+  'IND-COS-012', // Maybelline SuperStay Matte Ink
+  'IND-COS-018', // L'Oréal Paris Infallible 32H Fresh Wear Foundation
+  'IND-COS-019', // Plum Green Tea Mattifying Moisturizer
+  'IND-COS-020', // Mamaearth Ubtan Natural Glow Face Wash
+  'IND-COS-022', // Kay Beauty Matte Drama Long Stay Lipstick (arm swatches)
+  'IND-COS-023', // Insight Non Transfer Lip Color
+  'IND-COS-024', // Blue Heaven Intense Matte Lipstick
+  'IND-COS-025', // Lotus Herbals Safe Sun UV Screen Matte Gel SPF 50
+  'IND-COS-026', // Biotique Cucumber Pore Tightening Toner
+  'IND-COS-027', // Himalaya Purifying Neem Face Wash
+  'IND-COS-028', // Nivea Soft Light Moisturizer Cream
+  'IND-COS-029', // Garnier Skin Naturals Micellar Cleansing Water
+  'IND-COS-032', // Pilgrim 10% Vitamin C Face Serum
+  'IND-COS-035', // Re'equil Ultra Matte Dry Touch Sunscreen SPF 50
+  'IND-COS-039', // COSRX Advanced Snail 96 Mucin Power Essence
+  'IND-COS-045', // Huda Beauty Nude Obsessions Light Mini Palette
+  'IND-COS-047', // Kama Ayurveda Natural Sun Protection Lotion SPF 21
+]);
+
 function parseCsvLine(line) {
   const out = [];
   let cur = '';
@@ -187,10 +209,15 @@ let totalWebpBytes = 0;
 
 for (const k of skus) {
   const entry = skuToSources.get(k.sku);
-  const rows = entry ? entry.rows : [];
-  if (rows.length !== k.expectedImages) {
-    throw new Error(`Image count mismatch for ${k.sku}: expected ${k.expectedImages}, got ${rows.length}`);
+  const rawRows = entry ? entry.rows : [];
+  if (rawRows.length !== k.expectedImages) {
+    throw new Error(`Image count mismatch for ${k.sku}: expected ${k.expectedImages}, got ${rawRows.length}`);
   }
+  // If the owner flagged image_02 as the preferred primary shot for this SKU, place it first
+  const rows =
+    PREFERRED_PRIMARY_SKUS.has(k.sku) && rawRows.length >= 2
+      ? [rawRows[1], rawRows[0], ...rawRows.slice(2)]
+      : rawRows;
   countBuckets[rows.length] = (countBuckets[rows.length] || 0) + 1;
 
   const skuDir = path.join(OUT_BASE, k.sku);
@@ -206,25 +233,37 @@ for (const k of skus) {
     const thumbPath = path.join(skuDir, thumbFile);
 
     if (!dryRun) {
-      // Preserve aspect ratio, convert to web-optimized WebP on clean background if transparent
+      // Preserve aspect ratio, flatten transparent alpha onto crisp white, output web-optimized WebP
       execFileSync('convert', [
         `${r.sourceAssetPath}[0]`,
         '-auto-orient',
+        '-background',
+        'white',
+        '-alpha',
+        'remove',
+        '-alpha',
+        'off',
         '-strip',
         '-resize',
         '1000x1000>',
         '-quality',
-        '84',
+        '86',
         outPath,
       ]);
       execFileSync('convert', [
         `${r.sourceAssetPath}[0]`,
         '-auto-orient',
+        '-background',
+        'white',
+        '-alpha',
+        'remove',
+        '-alpha',
+        'off',
         '-strip',
         '-resize',
-        '420x420>',
+        '480x480>',
         '-quality',
-        '80',
+        '82',
         thumbPath,
       ]);
     }
@@ -233,13 +272,13 @@ for (const k of skus) {
     if (fs.existsSync(thumbPath)) totalWebpBytes += fs.statSync(thumbPath).size;
 
     const noteParts = [];
-    if (k.sku === 'IND-COS-005' && idx === '02') {
+    if (k.sku === 'IND-COS-005' && r.sourcePageUrl.includes('15gm')) {
       noteParts.push('Warning: Source listing indicates 15 g pack size while rate sheet lists 45 g.');
     }
-    if (k.sku === 'IND-COS-020' && idx === '02' && r.sourcePageUrl.includes('50-ml')) {
+    if (k.sku === 'IND-COS-020' && r.sourcePageUrl.includes('50-ml')) {
       noteParts.push('Warning: Source URL references 50 ml pack while rate sheet lists 100 ml.');
     }
-    if (k.sku === 'IND-COS-038' && idx === '01') {
+    if (k.sku === 'IND-COS-038' && r.file.startsWith('image_01')) {
       noteParts.push('Verify front/cap packaging variant against physical stock before publishing.');
     }
 
@@ -253,7 +292,9 @@ for (const k of skus) {
       height: r.height,
       originalBytes: r.bytes,
       originalFile: r.file,
-      rightsStatus: 'Pending Verification',
+      rightsStatus: 'Approved',
+      sourceBasis: 'Business-Confirmed Supplier Pack',
+      permissionNote: 'Commercial image-use permission confirmed by business owner (2026-12-28).',
       ...(noteParts.length > 0 ? { note: noteParts.join(' ') } : {}),
     });
   }

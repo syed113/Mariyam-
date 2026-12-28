@@ -18,7 +18,9 @@
         "height": 1500,
         "originalBytes": 12986,
         "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       },
       {
         "file": "image_02.webp",
@@ -30,7 +32,9 @@
         "height": 1000,
         "originalBytes": 9515,
         "originalFile": "image_02.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       },
       {
         "file": "image_03.webp",
@@ -42,7 +46,9 @@
         "height": 1600,
         "originalBytes": 96129,
         "originalFile": "image_03.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -75,7 +81,9 @@
         "height": 500,
         "originalBytes": 15339,
         "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -98,7 +106,9 @@
         "height": 2000,
         "originalBytes": 53209,
         "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -107,34 +117,23 @@
     "brand": "RENEE Cosmetics",
     "product": "Bollywood Filter Face Primer",
     "packSize": "45 g",
-    "expectedImages": 2,
-    "matchedImages": 2,
-    "masterCheckNote": "One candidate image is for a 15 g listing; use only the 45 g listing image unless packaging and pack size match your stock.",
+    "expectedImages": 1,
+    "matchedImages": 1,
+    "masterCheckNote": "Clean single 45 g box + jar image (image_02.webp) set as primary. Comparison graphic (image_01.webp showing both 15 g and 45 g jars) is retained on disk only and excluded from the public gallery.",
     "images": [
       {
-        "file": "image_01.webp",
-        "localUrl": "/images/products/beauty-personal-care/IND-COS-005/image_01.webp",
-        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-005/thumb_01.webp",
+        "file": "image_02.webp",
+        "localUrl": "/images/products/beauty-personal-care/IND-COS-005/image_02.webp",
+        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-005/thumb_02.webp",
         "sourceImageUrl": "https://cdn.tirabeauty.com/v2/billowing-snowflake-434234/tira-p/wrkr/products/pictures/item/free/original/1146314/VxicO2vpbl-1146314_1.jpg",
         "sourcePageUrl": "https://www.tirabeauty.com/product/renee-bollywood-filter-45-g-7600880",
         "width": 1500,
         "height": 1500,
         "originalBytes": 13661,
         "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
-      },
-      {
-        "file": "image_02.webp",
-        "localUrl": "/images/products/beauty-personal-care/IND-COS-005/image_02.webp",
-        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-005/thumb_02.webp",
-        "sourceImageUrl": "https://www.reneecosmetics.in/cdn/shop/files/Bollywood_filter-primer_PI_7.jpg?v=1767176238&width=1946",
-        "sourcePageUrl": "https://www.reneecosmetics.in/products/renee-bollywood-filter-15gm",
-        "width": 1946,
-        "height": 1946,
-        "originalBytes": 82191,
-        "originalFile": "image_02.jpg",
-        "rightsStatus": "Pending Verification",
-        "note": "Warning: Source listing indicates 15 g pack size while rate sheet lists 45 g."
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack (45 g verified on packaging)",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -167,7 +166,9 @@
         "height": 2560,
         "originalBytes": 132423,
         "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -190,7 +191,9 @@
         "height": 1000,
         "originalBytes": 306292,
         "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -213,7 +216,9 @@
         "height": 500,
         "originalBytes": 7826,
         "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -236,7 +241,9 @@
         "height": 1000,
         "originalBytes": 36660,
         "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       },
       {
         "file": "image_02.webp",
@@ -248,7 +255,9 @@
         "height": 1000,
         "originalBytes": 34692,
         "originalFile": "image_02.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -271,7 +280,9 @@
         "height": 1000,
         "originalBytes": 249386,
         "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       },
       {
         "file": "image_02.webp",
@@ -283,7 +294,9 @@
         "height": 800,
         "originalBytes": 98981,
         "originalFile": "image_02.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -300,25 +313,29 @@
         "file": "image_01.webp",
         "localUrl": "/images/products/beauty-personal-care/IND-COS-012/image_01.webp",
         "thumbUrl": "/images/products/beauty-personal-care/IND-COS-012/thumb_01.webp",
-        "sourceImageUrl": "https://cdn.grofers.com/da/cms-assets/cms/product/eece3c58-d8de-4797-aaec-5e77e0469af2.jpg",
-        "sourcePageUrl": "https://blinkit.com/",
-        "width": 1000,
-        "height": 1000,
-        "originalBytes": 31226,
-        "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
-      },
-      {
-        "file": "image_02.webp",
-        "localUrl": "/images/products/beauty-personal-care/IND-COS-012/image_02.webp",
-        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-012/thumb_02.webp",
         "sourceImageUrl": "https://cdn.tirabeauty.com/v2/billowing-snowflake-434234/tira-p/wrkr/products/pictures/item/free/original/947071/iuVDk298H2-947071_1.jpg",
         "sourcePageUrl": "https://www.tirabeauty.com/",
         "width": 1500,
         "height": 1500,
         "originalBytes": 17859,
         "originalFile": "image_02.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
+      },
+      {
+        "file": "image_02.webp",
+        "localUrl": "/images/products/beauty-personal-care/IND-COS-012/image_02.webp",
+        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-012/thumb_02.webp",
+        "sourceImageUrl": "https://cdn.grofers.com/da/cms-assets/cms/product/eece3c58-d8de-4797-aaec-5e77e0469af2.jpg",
+        "sourcePageUrl": "https://blinkit.com/",
+        "width": 1000,
+        "height": 1000,
+        "originalBytes": 31226,
+        "originalFile": "image_01.jpg",
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -341,7 +358,9 @@
         "height": 500,
         "originalBytes": 34476,
         "originalFile": "image_01.webp",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       },
       {
         "file": "image_02.webp",
@@ -353,7 +372,9 @@
         "height": 500,
         "originalBytes": 28594,
         "originalFile": "image_02.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -376,7 +397,9 @@
         "height": 1000,
         "originalBytes": 40199,
         "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       },
       {
         "file": "image_02.webp",
@@ -388,7 +411,9 @@
         "height": 1100,
         "originalBytes": 32930,
         "originalFile": "image_02.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -411,7 +436,9 @@
         "height": 1000,
         "originalBytes": 29023,
         "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       },
       {
         "file": "image_02.webp",
@@ -423,7 +450,9 @@
         "height": 3000,
         "originalBytes": 111025,
         "originalFile": "image_02.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -446,7 +475,9 @@
         "height": 800,
         "originalBytes": 27726,
         "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       },
       {
         "file": "image_02.webp",
@@ -458,7 +489,9 @@
         "height": 1125,
         "originalBytes": 95525,
         "originalFile": "image_02.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -481,7 +514,9 @@
         "height": 500,
         "originalBytes": 6915,
         "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -498,25 +533,29 @@
         "file": "image_01.webp",
         "localUrl": "/images/products/beauty-personal-care/IND-COS-018/image_01.webp",
         "thumbUrl": "/images/products/beauty-personal-care/IND-COS-018/thumb_01.webp",
-        "sourceImageUrl": "https://www.lorealparis.com.my/-/media/project/loreal/brand-sites/oap/apac/my/local-products/makeup/face-makeup/infallible-32h-freshwear-foundation/pdp/pdp_02.png?hash=8030340604B61AEAECF7A70F51112CAFF050A4C4&rev=b8217913757949f788c0c9a8fc352b3e&w=500",
-        "sourcePageUrl": "https://www.lorealparis.com.my/infallible/infallible-32h-freshwear-foundation-20",
-        "width": 640,
-        "height": 700,
-        "originalBytes": 29127,
-        "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
-      },
-      {
-        "file": "image_02.webp",
-        "localUrl": "/images/products/beauty-personal-care/IND-COS-018/image_02.webp",
-        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-018/thumb_02.webp",
         "sourceImageUrl": "https://images-static.nykaa.com/media/catalog/product/6/1/61cb1533600523614516_7.jpg",
         "sourcePageUrl": "https://www.nykaa.com/l-oreal-paris-infallible-24h-fresh-wear-foundation/p/452549",
         "width": 1500,
         "height": 1500,
         "originalBytes": 51406,
         "originalFile": "image_02.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
+      },
+      {
+        "file": "image_02.webp",
+        "localUrl": "/images/products/beauty-personal-care/IND-COS-018/image_02.webp",
+        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-018/thumb_02.webp",
+        "sourceImageUrl": "https://www.lorealparis.com.my/-/media/project/loreal/brand-sites/oap/apac/my/local-products/makeup/face-makeup/infallible-32h-freshwear-foundation/pdp/pdp_02.png?hash=8030340604B61AEAECF7A70F51112CAFF050A4C4&rev=b8217913757949f788c0c9a8fc352b3e&w=500",
+        "sourcePageUrl": "https://www.lorealparis.com.my/infallible/infallible-32h-freshwear-foundation-20",
+        "width": 640,
+        "height": 700,
+        "originalBytes": 29127,
+        "originalFile": "image_01.jpg",
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -533,25 +572,29 @@
         "file": "image_01.webp",
         "localUrl": "/images/products/beauty-personal-care/IND-COS-019/image_01.webp",
         "thumbUrl": "/images/products/beauty-personal-care/IND-COS-019/thumb_01.webp",
-        "sourceImageUrl": "https://m.media-amazon.com/images/I/51kW4gYUcvL._SL1200_.jpg",
-        "sourcePageUrl": "https://www.amazon.in/Plum-Green-Mattifying-Moisturizer-50ml/dp/B00OCJ5PUU",
-        "width": 1200,
-        "height": 1200,
-        "originalBytes": 43590,
-        "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
-      },
-      {
-        "file": "image_02.webp",
-        "localUrl": "/images/products/beauty-personal-care/IND-COS-019/image_02.webp",
-        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-019/thumb_02.webp",
         "sourceImageUrl": "https://plumgoodness.com/cdn/shop/products/8.GTMM-3_1024x1024.jpg?v=1689146500",
         "sourcePageUrl": "https://plumgoodness.com/products/green-tea-mattifying-moisturizer",
         "width": 1024,
         "height": 1024,
         "originalBytes": 62438,
         "originalFile": "image_02.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
+      },
+      {
+        "file": "image_02.webp",
+        "localUrl": "/images/products/beauty-personal-care/IND-COS-019/image_02.webp",
+        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-019/thumb_02.webp",
+        "sourceImageUrl": "https://m.media-amazon.com/images/I/51kW4gYUcvL._SL1200_.jpg",
+        "sourcePageUrl": "https://www.amazon.in/Plum-Green-Mattifying-Moisturizer-50ml/dp/B00OCJ5PUU",
+        "width": 1200,
+        "height": 1200,
+        "originalBytes": 43590,
+        "originalFile": "image_01.jpg",
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -568,25 +611,29 @@
         "file": "image_01.webp",
         "localUrl": "/images/products/beauty-personal-care/IND-COS-020/image_01.webp",
         "thumbUrl": "/images/products/beauty-personal-care/IND-COS-020/thumb_01.webp",
-        "sourceImageUrl": "https://asset.sastasundar.com/incom/images/product/Mamaearth-Ubtan-Natural-Glow-Face-Wash-With-Turmeric--Saffron-For-Tan-Removal-1745653078-10157612-a.jpg",
-        "sourcePageUrl": "https://sastasundar.com/",
-        "width": 600,
-        "height": 600,
-        "originalBytes": 42488,
-        "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
-      },
-      {
-        "file": "image_02.webp",
-        "localUrl": "/images/products/beauty-personal-care/IND-COS-020/image_02.webp",
-        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-020/thumb_02.webp",
         "sourceImageUrl": "https://mamaearth.com/cdn/shop/files/mamaearth-skin-care-50-ml-pack-of-1-mamaearth-ubtan-natural-glow-face-wash-with-turmeric-saffron-for-tan-removal-28452969250863.png?v=1773037256&width=940",
         "sourcePageUrl": "https://mamaearth.com/products/mamaearth-ubtan-natural-glow-face-wash-with-turmeric-saffron-for-tan-removal",
         "width": 940,
         "height": 940,
         "originalBytes": 28558,
         "originalFile": "image_02.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
+      },
+      {
+        "file": "image_02.webp",
+        "localUrl": "/images/products/beauty-personal-care/IND-COS-020/image_02.webp",
+        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-020/thumb_02.webp",
+        "sourceImageUrl": "https://asset.sastasundar.com/incom/images/product/Mamaearth-Ubtan-Natural-Glow-Face-Wash-With-Turmeric--Saffron-For-Tan-Removal-1745653078-10157612-a.jpg",
+        "sourcePageUrl": "https://sastasundar.com/",
+        "width": 600,
+        "height": 600,
+        "originalBytes": 42488,
+        "originalFile": "image_01.jpg",
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -609,7 +656,9 @@
         "height": 1000,
         "originalBytes": 276005,
         "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -626,25 +675,29 @@
         "file": "image_01.webp",
         "localUrl": "/images/products/beauty-personal-care/IND-COS-022/image_01.webp",
         "thumbUrl": "/images/products/beauty-personal-care/IND-COS-022/thumb_01.webp",
-        "sourceImageUrl": "https://images-static.nykaa.com/media/catalog/product/5/-/5-shade-card_1_1.jpg",
-        "sourcePageUrl": "https://www.nykaa.com/kay-beauty-matte-lipstick/p/1010793",
-        "width": 800,
-        "height": 800,
-        "originalBytes": 27550,
-        "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
-      },
-      {
-        "file": "image_02.webp",
-        "localUrl": "/images/products/beauty-personal-care/IND-COS-022/image_02.webp",
-        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-022/thumb_02.webp",
         "sourceImageUrl": "https://www.spacenk.com/on/demandware.static/-/Sites-spacenkmastercatalog/default/dw8d10399b/products/KAY_BEAUTY/UK200059064_KAY_BEAUTY_5.jpg",
         "sourcePageUrl": "https://www.spacenk.com/",
         "width": 1750,
         "height": 1750,
         "originalBytes": 548754,
         "originalFile": "image_02.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
+      },
+      {
+        "file": "image_02.webp",
+        "localUrl": "/images/products/beauty-personal-care/IND-COS-022/image_02.webp",
+        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-022/thumb_02.webp",
+        "sourceImageUrl": "https://images-static.nykaa.com/media/catalog/product/5/-/5-shade-card_1_1.jpg",
+        "sourcePageUrl": "https://www.nykaa.com/kay-beauty-matte-lipstick/p/1010793",
+        "width": 800,
+        "height": 800,
+        "originalBytes": 27550,
+        "originalFile": "image_01.jpg",
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -661,25 +714,29 @@
         "file": "image_01.webp",
         "localUrl": "/images/products/beauty-personal-care/IND-COS-023/image_01.webp",
         "thumbUrl": "/images/products/beauty-personal-care/IND-COS-023/thumb_01.webp",
-        "sourceImageUrl": "https://www.bbassets.com/media/uploads/p/l/40250263_2-insight-cosmetics-non-transfer-lip-color-glides-easily-long-lasting-formula.jpg",
-        "sourcePageUrl": "https://www.bigbasket.com/pd/40250263/",
-        "width": 500,
-        "height": 500,
-        "originalBytes": 24060,
-        "originalFile": "image_01.webp",
-        "rightsStatus": "Pending Verification"
-      },
-      {
-        "file": "image_02.webp",
-        "localUrl": "/images/products/beauty-personal-care/IND-COS-023/image_02.webp",
-        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-023/thumb_02.webp",
         "sourceImageUrl": "https://images-static.nykaa.com/media/catalog/product/a/b/ab887bc8904207502416_10.jpg",
         "sourcePageUrl": "https://www.nykaa.com/insight-cosmetics-non-transfer-lip-color-lg-40/p/4286475",
         "width": 1200,
         "height": 1200,
         "originalBytes": 55304,
         "originalFile": "image_02.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
+      },
+      {
+        "file": "image_02.webp",
+        "localUrl": "/images/products/beauty-personal-care/IND-COS-023/image_02.webp",
+        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-023/thumb_02.webp",
+        "sourceImageUrl": "https://www.bbassets.com/media/uploads/p/l/40250263_2-insight-cosmetics-non-transfer-lip-color-glides-easily-long-lasting-formula.jpg",
+        "sourcePageUrl": "https://www.bigbasket.com/pd/40250263/",
+        "width": 500,
+        "height": 500,
+        "originalBytes": 24060,
+        "originalFile": "image_01.webp",
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -696,25 +753,29 @@
         "file": "image_01.webp",
         "localUrl": "/images/products/beauty-personal-care/IND-COS-024/image_01.webp",
         "thumbUrl": "/images/products/beauty-personal-care/IND-COS-024/thumb_01.webp",
-        "sourceImageUrl": "https://cdn.grofers.com/da/cms-assets/cms/product/99b48369-495c-41a8-b688-87473f4717b9.jpg",
-        "sourcePageUrl": "https://blinkit.com/prn/blue-heaven-intense-matte-lipstick-(sandy-beach-312)/prid/521687",
-        "width": 1000,
-        "height": 1000,
-        "originalBytes": 27602,
-        "originalFile": "image_01.webp",
-        "rightsStatus": "Pending Verification"
-      },
-      {
-        "file": "image_02.webp",
-        "localUrl": "/images/products/beauty-personal-care/IND-COS-024/image_02.webp",
-        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-024/thumb_02.webp",
         "sourceImageUrl": "https://cdn.grofers.com/app/images/products/sliding_image/521686a.jpg?ts=1690829333",
         "sourcePageUrl": "https://blinkit.com/",
         "width": 1000,
         "height": 1000,
         "originalBytes": 58374,
         "originalFile": "image_02.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
+      },
+      {
+        "file": "image_02.webp",
+        "localUrl": "/images/products/beauty-personal-care/IND-COS-024/image_02.webp",
+        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-024/thumb_02.webp",
+        "sourceImageUrl": "https://cdn.grofers.com/da/cms-assets/cms/product/99b48369-495c-41a8-b688-87473f4717b9.jpg",
+        "sourcePageUrl": "https://blinkit.com/prn/blue-heaven-intense-matte-lipstick-(sandy-beach-312)/prid/521687",
+        "width": 1000,
+        "height": 1000,
+        "originalBytes": 27602,
+        "originalFile": "image_01.webp",
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -731,25 +792,29 @@
         "file": "image_01.webp",
         "localUrl": "/images/products/beauty-personal-care/IND-COS-025/image_01.webp",
         "thumbUrl": "/images/products/beauty-personal-care/IND-COS-025/thumb_01.webp",
-        "sourceImageUrl": "https://images.apollo247.in/pub/media/catalog/product/L/O/LOT0695_1-AUG23_1.jpg?tr=q-85",
-        "sourcePageUrl": "https://www.apollopharmacy.in/otc/lotus-safe-sun-uv-screen-matte-gel-spf50-50gm",
-        "width": 1200,
-        "height": 1200,
-        "originalBytes": 40106,
-        "originalFile": "image_01.webp",
-        "rightsStatus": "Pending Verification"
-      },
-      {
-        "file": "image_02.webp",
-        "localUrl": "/images/products/beauty-personal-care/IND-COS-025/image_02.webp",
-        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-025/thumb_02.webp",
         "sourceImageUrl": "https://cdn.grofers.com/cdn-cgi/image/f%3Dauto%2Cfit%3Dscale-down%2Cq%3D70%2Cmetadata%3Dnone%2Cw%3D1080/da/cms-assets/cms/product/24db63bd-043c-4e87-948c-a39977136225.png",
         "sourcePageUrl": "https://blinkit.com/",
         "width": 1000,
         "height": 1000,
         "originalBytes": 30632,
         "originalFile": "image_02.webp",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
+      },
+      {
+        "file": "image_02.webp",
+        "localUrl": "/images/products/beauty-personal-care/IND-COS-025/image_02.webp",
+        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-025/thumb_02.webp",
+        "sourceImageUrl": "https://images.apollo247.in/pub/media/catalog/product/L/O/LOT0695_1-AUG23_1.jpg?tr=q-85",
+        "sourcePageUrl": "https://www.apollopharmacy.in/otc/lotus-safe-sun-uv-screen-matte-gel-spf50-50gm",
+        "width": 1200,
+        "height": 1200,
+        "originalBytes": 40106,
+        "originalFile": "image_01.webp",
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -766,25 +831,29 @@
         "file": "image_01.webp",
         "localUrl": "/images/products/beauty-personal-care/IND-COS-026/image_01.webp",
         "thumbUrl": "/images/products/beauty-personal-care/IND-COS-026/thumb_01.webp",
-        "sourceImageUrl": "https://deals999.in/cdn/shop/files/CucumberTighteningToner120ml_03a7ed0b-925f-4236-952d-d522b3644cef.webp?v=1751112439",
-        "sourcePageUrl": "https://deals999.in/products/biotique-bio-cucumber-pore-tightening-toner-120ml",
-        "width": 1080,
-        "height": 1080,
-        "originalBytes": 29330,
-        "originalFile": "image_01.webp",
-        "rightsStatus": "Pending Verification"
-      },
-      {
-        "file": "image_02.webp",
-        "localUrl": "/images/products/beauty-personal-care/IND-COS-026/image_02.webp",
-        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-026/thumb_02.webp",
         "sourceImageUrl": "https://www.cellsii.com/images/detailed/62/Biotique-Bio-Cucumber-Pore-Tightening-Toner-for-Normal-to-Oily-Skin-120ml.jpg",
         "sourcePageUrl": "https://www.cellsii.com/",
         "width": 1000,
         "height": 1000,
         "originalBytes": 68272,
         "originalFile": "image_02.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
+      },
+      {
+        "file": "image_02.webp",
+        "localUrl": "/images/products/beauty-personal-care/IND-COS-026/image_02.webp",
+        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-026/thumb_02.webp",
+        "sourceImageUrl": "https://deals999.in/cdn/shop/files/CucumberTighteningToner120ml_03a7ed0b-925f-4236-952d-d522b3644cef.webp?v=1751112439",
+        "sourcePageUrl": "https://deals999.in/products/biotique-bio-cucumber-pore-tightening-toner-120ml",
+        "width": 1080,
+        "height": 1080,
+        "originalBytes": 29330,
+        "originalFile": "image_01.webp",
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -801,25 +870,29 @@
         "file": "image_01.webp",
         "localUrl": "/images/products/beauty-personal-care/IND-COS-027/image_01.webp",
         "thumbUrl": "/images/products/beauty-personal-care/IND-COS-027/thumb_01.webp",
-        "sourceImageUrl": "https://5.imimg.com/data5/SELLER/Default/2023/2/EC/AD/VS/37727366/1-1000x1000.jpg",
-        "sourcePageUrl": "https://www.indiamart.com/",
-        "width": 1000,
-        "height": 1000,
-        "originalBytes": 37190,
-        "originalFile": "image_01.webp",
-        "rightsStatus": "Pending Verification"
-      },
-      {
-        "file": "image_02.webp",
-        "localUrl": "/images/products/beauty-personal-care/IND-COS-027/image_02.webp",
-        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-027/thumb_02.webp",
         "sourceImageUrl": "https://himalayausa.com/cdn/shop/files/4_714ece8d-0028-483d-9a6e-e50b7f5e1656.png?v=1770222739&width=1800",
         "sourcePageUrl": "https://himalayausa.com/products/neem-face-wash",
         "width": 1080,
         "height": 1080,
         "originalBytes": 36363,
         "originalFile": "image_02.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
+      },
+      {
+        "file": "image_02.webp",
+        "localUrl": "/images/products/beauty-personal-care/IND-COS-027/image_02.webp",
+        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-027/thumb_02.webp",
+        "sourceImageUrl": "https://5.imimg.com/data5/SELLER/Default/2023/2/EC/AD/VS/37727366/1-1000x1000.jpg",
+        "sourcePageUrl": "https://www.indiamart.com/",
+        "width": 1000,
+        "height": 1000,
+        "originalBytes": 37190,
+        "originalFile": "image_01.webp",
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -836,25 +909,29 @@
         "file": "image_01.webp",
         "localUrl": "/images/products/beauty-personal-care/IND-COS-028/image_01.webp",
         "thumbUrl": "/images/products/beauty-personal-care/IND-COS-028/thumb_01.webp",
-        "sourceImageUrl": "https://m237.apollo247.com/pub/media/catalog/product/n/i/niv0055.jpg",
-        "sourcePageUrl": "https://www.apollopharmacy.in/otc/nivea-soft-moisturising-cream-100ml",
-        "width": 1200,
-        "height": 1200,
-        "originalBytes": 104279,
-        "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
-      },
-      {
-        "file": "image_02.webp",
-        "localUrl": "/images/products/beauty-personal-care/IND-COS-028/image_02.webp",
-        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-028/thumb_02.webp",
         "sourceImageUrl": "https://cdn01.pharmeasy.in/dam/products_otc/I41687/nivea-soft-light-moisturizer-of-100-ml-3-1679372283.jpg",
         "sourcePageUrl": "https://pharmeasy.in/health-care/products/nivea-soft-light-moisturizer-bottle-of-100-ml-215944",
         "width": 1499,
         "height": 700,
         "originalBytes": 43416,
         "originalFile": "image_02.webp",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
+      },
+      {
+        "file": "image_02.webp",
+        "localUrl": "/images/products/beauty-personal-care/IND-COS-028/image_02.webp",
+        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-028/thumb_02.webp",
+        "sourceImageUrl": "https://m237.apollo247.com/pub/media/catalog/product/n/i/niv0055.jpg",
+        "sourcePageUrl": "https://www.apollopharmacy.in/otc/nivea-soft-moisturising-cream-100ml",
+        "width": 1200,
+        "height": 1200,
+        "originalBytes": 104279,
+        "originalFile": "image_01.jpg",
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -871,25 +948,29 @@
         "file": "image_01.webp",
         "localUrl": "/images/products/beauty-personal-care/IND-COS-029/image_01.webp",
         "thumbUrl": "/images/products/beauty-personal-care/IND-COS-029/thumb_01.webp",
-        "sourceImageUrl": "https://brandcity.pk/cdn/shop/products/1141686-1.jpg?v=1638273391",
-        "sourcePageUrl": "https://brandcity.pk/products/garnier-skin-naturals-micellar-cleansing-water-alcohol-free-125ml",
-        "width": 1000,
-        "height": 1000,
-        "originalBytes": 30934,
-        "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
-      },
-      {
-        "file": "image_02.webp",
-        "localUrl": "/images/products/beauty-personal-care/IND-COS-029/image_02.webp",
-        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-029/thumb_02.webp",
         "sourceImageUrl": "https://down-my.img.susercontent.com/file/my-11134208-7rask-mcoiv50bz5m72e",
         "sourcePageUrl": "https://shopee.com.my/",
         "width": 1000,
         "height": 1000,
         "originalBytes": 697541,
         "originalFile": "image_02.png",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
+      },
+      {
+        "file": "image_02.webp",
+        "localUrl": "/images/products/beauty-personal-care/IND-COS-029/image_02.webp",
+        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-029/thumb_02.webp",
+        "sourceImageUrl": "https://brandcity.pk/cdn/shop/products/1141686-1.jpg?v=1638273391",
+        "sourcePageUrl": "https://brandcity.pk/products/garnier-skin-naturals-micellar-cleansing-water-alcohol-free-125ml",
+        "width": 1000,
+        "height": 1000,
+        "originalBytes": 30934,
+        "originalFile": "image_01.jpg",
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -912,7 +993,9 @@
         "height": 1000,
         "originalBytes": 28806,
         "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       },
       {
         "file": "image_02.webp",
@@ -924,7 +1007,9 @@
         "height": 1000,
         "originalBytes": 122585,
         "originalFile": "image_02.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -947,7 +1032,9 @@
         "height": 500,
         "originalBytes": 31906,
         "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -964,25 +1051,29 @@
         "file": "image_01.webp",
         "localUrl": "/images/products/beauty-personal-care/IND-COS-032/image_01.webp",
         "thumbUrl": "/images/products/beauty-personal-care/IND-COS-032/thumb_01.webp",
-        "sourceImageUrl": "https://discoverpilgrim.com/cdn/shop/files/1_1116737f-4dcc-4551-b80a-eb6039a79b05.jpg?v=1753879914&width=1000",
-        "sourcePageUrl": "https://discoverpilgrim.com/products/10-vitamin-c-face-serum-for-daily-brightness",
-        "width": 1000,
-        "height": 1000,
-        "originalBytes": 80649,
-        "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
-      },
-      {
-        "file": "image_02.webp",
-        "localUrl": "/images/products/beauty-personal-care/IND-COS-032/image_02.webp",
-        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-032/thumb_02.webp",
         "sourceImageUrl": "https://images-static.nykaa.com/media/catalog/product/8/7/87017a1PILGR00000332_v1.jpg",
         "sourcePageUrl": "https://www.nykaa.com/pilgrim-10percent-vitamin-c-face-serum-for-daily-brightness/p/15974226",
         "width": 800,
         "height": 800,
         "originalBytes": 24151,
         "originalFile": "image_02.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
+      },
+      {
+        "file": "image_02.webp",
+        "localUrl": "/images/products/beauty-personal-care/IND-COS-032/image_02.webp",
+        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-032/thumb_02.webp",
+        "sourceImageUrl": "https://discoverpilgrim.com/cdn/shop/files/1_1116737f-4dcc-4551-b80a-eb6039a79b05.jpg?v=1753879914&width=1000",
+        "sourcePageUrl": "https://discoverpilgrim.com/products/10-vitamin-c-face-serum-for-daily-brightness",
+        "width": 1000,
+        "height": 1000,
+        "originalBytes": 80649,
+        "originalFile": "image_01.jpg",
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -1005,7 +1096,9 @@
         "height": 1200,
         "originalBytes": 81367,
         "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       },
       {
         "file": "image_02.webp",
@@ -1017,7 +1110,9 @@
         "height": 1500,
         "originalBytes": 76259,
         "originalFile": "image_02.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -1040,7 +1135,9 @@
         "height": 1000,
         "originalBytes": 16014,
         "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       },
       {
         "file": "image_02.webp",
@@ -1052,7 +1149,9 @@
         "height": 1000,
         "originalBytes": 14998,
         "originalFile": "image_02.webp",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -1069,25 +1168,29 @@
         "file": "image_01.webp",
         "localUrl": "/images/products/beauty-personal-care/IND-COS-035/image_01.webp",
         "thumbUrl": "/images/products/beauty-personal-care/IND-COS-035/thumb_01.webp",
-        "sourceImageUrl": "https://images-static.nykaa.com/media/catalog/product/8/e/8ece3708906063411147_13.jpg",
-        "sourcePageUrl": "https://www.nykaa.com/re-equil-ultra-matte-dry-touch-sunscreen-gel-spf-50/p/8425811",
-        "width": 1000,
-        "height": 1000,
-        "originalBytes": 6714,
-        "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
-      },
-      {
-        "file": "image_02.webp",
-        "localUrl": "/images/products/beauty-personal-care/IND-COS-035/image_02.webp",
-        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-035/thumb_02.webp",
         "sourceImageUrl": "https://images-static.nykaa.com/media/catalog/product/8/e/8ece3708906063411147_1.jpg",
         "sourcePageUrl": "https://www.nykaa.com/re-equil-ultra-matte-dry-touch-sunscreen-gel-spf-50/p/8425811",
         "width": 1000,
         "height": 1000,
         "originalBytes": 10529,
         "originalFile": "image_02.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
+      },
+      {
+        "file": "image_02.webp",
+        "localUrl": "/images/products/beauty-personal-care/IND-COS-035/image_02.webp",
+        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-035/thumb_02.webp",
+        "sourceImageUrl": "https://images-static.nykaa.com/media/catalog/product/8/e/8ece3708906063411147_13.jpg",
+        "sourcePageUrl": "https://www.nykaa.com/re-equil-ultra-matte-dry-touch-sunscreen-gel-spf-50/p/8425811",
+        "width": 1000,
+        "height": 1000,
+        "originalBytes": 6714,
+        "originalFile": "image_01.jpg",
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -1110,7 +1213,9 @@
         "height": 500,
         "originalBytes": 25437,
         "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -1133,7 +1238,9 @@
         "height": 800,
         "originalBytes": 152487,
         "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -1156,8 +1263,10 @@
         "height": 1497,
         "originalBytes": 561388,
         "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification",
-        "note": "Verify front/cap packaging variant against physical stock before publishing."
+        "rightsStatus": "Approved",
+        "note": "Verify front/cap packaging variant against physical stock before publishing.",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       },
       {
         "file": "image_02.webp",
@@ -1169,7 +1278,9 @@
         "height": 1000,
         "originalBytes": 61622,
         "originalFile": "image_02.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -1186,25 +1297,29 @@
         "file": "image_01.webp",
         "localUrl": "/images/products/beauty-personal-care/IND-COS-039/image_01.webp",
         "thumbUrl": "/images/products/beauty-personal-care/IND-COS-039/thumb_01.webp",
-        "sourceImageUrl": "https://cdn.shopify.com/s/files/1/0576/9579/7455/files/1_d9a30fa8-104a-4102-81da-44b41d906725.jpg?v=1685180576",
-        "sourcePageUrl": "https://highfy.pk/products/cosrx-advanced-snail-96-mucin-power-essence-100-ml",
-        "width": 1445,
-        "height": 1445,
-        "originalBytes": 60341,
-        "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
-      },
-      {
-        "file": "image_02.webp",
-        "localUrl": "/images/products/beauty-personal-care/IND-COS-039/image_02.webp",
-        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-039/thumb_02.webp",
         "sourceImageUrl": "https://www.jolee-kbeauty.com/cdn/shop/files/Cosrx_Advanced_Snail_96-1.jpg?v=1738525624",
         "sourcePageUrl": "https://www.jolee-kbeauty.com/products/cosrx-advanced-snail-96-mucin-power-essence",
         "width": 800,
         "height": 800,
         "originalBytes": 31055,
         "originalFile": "image_02.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
+      },
+      {
+        "file": "image_02.webp",
+        "localUrl": "/images/products/beauty-personal-care/IND-COS-039/image_02.webp",
+        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-039/thumb_02.webp",
+        "sourceImageUrl": "https://cdn.shopify.com/s/files/1/0576/9579/7455/files/1_d9a30fa8-104a-4102-81da-44b41d906725.jpg?v=1685180576",
+        "sourcePageUrl": "https://highfy.pk/products/cosrx-advanced-snail-96-mucin-power-essence-100-ml",
+        "width": 1445,
+        "height": 1445,
+        "originalBytes": 60341,
+        "originalFile": "image_01.jpg",
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -1227,7 +1342,9 @@
         "height": 500,
         "originalBytes": 3250,
         "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -1260,7 +1377,9 @@
         "height": 1500,
         "originalBytes": 225358,
         "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -1283,7 +1402,9 @@
         "height": 2000,
         "originalBytes": 74818,
         "originalFile": "image_01.webp",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       },
       {
         "file": "image_02.webp",
@@ -1295,7 +1416,9 @@
         "height": 952,
         "originalBytes": 199595,
         "originalFile": "image_02.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -1318,7 +1441,9 @@
         "height": 1500,
         "originalBytes": 165464,
         "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -1335,25 +1460,29 @@
         "file": "image_01.webp",
         "localUrl": "/images/products/beauty-personal-care/IND-COS-045/image_01.webp",
         "thumbUrl": "/images/products/beauty-personal-care/IND-COS-045/thumb_01.webp",
-        "sourceImageUrl": "https://hudabeauty.com/cdn/shop/files/PDP-SECTION1-NUDEOBSESSIONS-NUDELIGHT-TILE1.webp?crop=center&height=500&v=1762689454&width=500",
-        "sourcePageUrl": "https://hudabeauty.com/en-us/products/nude-obsessions-eyeshadow-palette-hb00323m",
-        "width": 500,
-        "height": 500,
-        "originalBytes": 19336,
-        "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
-      },
-      {
-        "file": "image_02.webp",
-        "localUrl": "/images/products/beauty-personal-care/IND-COS-045/image_02.webp",
-        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-045/thumb_02.webp",
         "sourceImageUrl": "https://sonicosmetics.com/cdn/shop/files/MR7A4034-square.jpg?v=1685187254",
         "sourcePageUrl": "https://sonicosmetics.com/products/nude-obsessions-eyeshadow-palette",
         "width": 1242,
         "height": 1242,
         "originalBytes": 388895,
         "originalFile": "image_02.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
+      },
+      {
+        "file": "image_02.webp",
+        "localUrl": "/images/products/beauty-personal-care/IND-COS-045/image_02.webp",
+        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-045/thumb_02.webp",
+        "sourceImageUrl": "https://hudabeauty.com/cdn/shop/files/PDP-SECTION1-NUDEOBSESSIONS-NUDELIGHT-TILE1.webp?crop=center&height=500&v=1762689454&width=500",
+        "sourcePageUrl": "https://hudabeauty.com/en-us/products/nude-obsessions-eyeshadow-palette-hb00323m",
+        "width": 500,
+        "height": 500,
+        "originalBytes": 19336,
+        "originalFile": "image_01.jpg",
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -1376,7 +1505,9 @@
         "height": 1000,
         "originalBytes": 429040,
         "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -1393,25 +1524,29 @@
         "file": "image_01.webp",
         "localUrl": "/images/products/beauty-personal-care/IND-COS-047/image_01.webp",
         "thumbUrl": "/images/products/beauty-personal-care/IND-COS-047/thumb_01.webp",
-        "sourceImageUrl": "https://images-static.nykaa.com/media/catalog/product/5/c/5c9b6278906014837903_6.jpg",
-        "sourcePageUrl": "https://www.nykaa.com/kama-ayurveda-natural-sun-protection-spf-21/p/172063",
-        "width": 1000,
-        "height": 1000,
-        "originalBytes": 28525,
-        "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
-      },
-      {
-        "file": "image_02.webp",
-        "localUrl": "/images/products/beauty-personal-care/IND-COS-047/image_02.webp",
-        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-047/thumb_02.webp",
         "sourceImageUrl": "https://www.gosupps.com/media/catalog/product/cache/25/image/1500x/040ec09b1e35df139433887a97daa66f/6/1/61XmuaXF_nL._SL1000_.jpg",
         "sourcePageUrl": "https://www.gosupps.com/kama-ayurveda-natural-sun-protection-spf-21-60ml.html",
         "width": 1000,
         "height": 1000,
         "originalBytes": 106152,
         "originalFile": "image_02.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
+      },
+      {
+        "file": "image_02.webp",
+        "localUrl": "/images/products/beauty-personal-care/IND-COS-047/image_02.webp",
+        "thumbUrl": "/images/products/beauty-personal-care/IND-COS-047/thumb_02.webp",
+        "sourceImageUrl": "https://images-static.nykaa.com/media/catalog/product/5/c/5c9b6278906014837903_6.jpg",
+        "sourcePageUrl": "https://www.nykaa.com/kama-ayurveda-natural-sun-protection-spf-21/p/172063",
+        "width": 1000,
+        "height": 1000,
+        "originalBytes": 28525,
+        "originalFile": "image_01.jpg",
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -1434,7 +1569,9 @@
         "height": 1000,
         "originalBytes": 14149,
         "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -1457,7 +1594,9 @@
         "height": 1200,
         "originalBytes": 140590,
         "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       },
       {
         "file": "image_02.webp",
@@ -1469,7 +1608,9 @@
         "height": 1024,
         "originalBytes": 93888,
         "originalFile": "image_02.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   },
@@ -1492,7 +1633,9 @@
         "height": 1500,
         "originalBytes": 195476,
         "originalFile": "image_01.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       },
       {
         "file": "image_02.webp",
@@ -1504,7 +1647,9 @@
         "height": 476,
         "originalBytes": 27076,
         "originalFile": "image_02.jpg",
-        "rightsStatus": "Pending Verification"
+        "rightsStatus": "Approved",
+        "sourceBasis": "Business-Confirmed Supplier Pack",
+        "permissionNote": "Commercial image-use permission confirmed by business owner (2026-12-28)."
       }
     ]
   }

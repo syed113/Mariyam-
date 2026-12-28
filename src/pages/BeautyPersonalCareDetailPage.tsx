@@ -25,7 +25,6 @@ import ShoppingBagOutlinedIcon from '@mui/icons-material/ShoppingBagOutlined';
 import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined';
 import VerifiedUserOutlinedIcon from '@mui/icons-material/VerifiedUserOutlined';
 import ImageNotSupportedOutlinedIcon from '@mui/icons-material/ImageNotSupportedOutlined';
-import { BEAUTY_PERSONAL_CARE_CATALOG } from '../data/beautyPersonalCareData';
 import { useStore } from '../context/StoreContext';
 import { Product } from '../types';
 import { formatCurrency } from '../utils/format';
@@ -35,34 +34,43 @@ export const BeautyPersonalCareDetailPage: React.FC = () => {
   const navigate = useNavigate();
   const { addToCart, setIsCartOpen } = useStore();
 
-  const [catalog, setCatalog] = useState<Product[]>(BEAUTY_PERSONAL_CARE_CATALOG);
+  const [product, setProduct] = useState<Product | null>(null);
+  const [catalog, setCatalog] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
   const [quantity, setQuantity] = useState(1);
+  const [failedUrls, setFailedUrls] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     let active = true;
-    fetch('/api/bpc-products?includeDrafts=true')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (active && Array.isArray(data) && data.length > 0) {
-          setCatalog(data);
-        }
+    setLoading(true);
+    Promise.all([
+      fetch(`/api/bpc-products/${encodeURIComponent(sku || '')}`).then((res) =>
+        res.ok ? res.json() : null
+      ),
+      fetch('/api/bpc-products').then((res) => (res.ok ? res.json() : [])),
+    ])
+      .then(([item, list]) => {
+        if (!active) return;
+        setProduct(item || null);
+        setCatalog(Array.isArray(list) ? list : []);
+        setLoading(false);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!active) return;
+        setProduct(null);
+        setCatalog([]);
+        setLoading(false);
+      });
     return () => {
       active = false;
     };
-  }, []);
+  }, [sku]);
 
   useEffect(() => {
     setSelectedImageIdx(0);
     setQuantity(1);
   }, [sku]);
-
-  const product = useMemo(
-    () => catalog.find((p) => p.sku.toLowerCase() === (sku || '').toLowerCase() || p.slug === sku),
-    [catalog, sku]
-  );
 
   const related = useMemo(() => {
     if (!product) return [];
@@ -71,19 +79,36 @@ export const BeautyPersonalCareDetailPage: React.FC = () => {
       .slice(0, 4);
   }, [catalog, product]);
 
+  if (loading) {
+    return (
+      <Box sx={{ bgcolor: '#FAF8F5', minHeight: '70vh', py: 10 }}>
+        <Container maxWidth="md" sx={{ textAlign: 'center' }}>
+          <Typography variant="body1" sx={{ color: '#666' }}>
+            Loading product details...
+          </Typography>
+        </Container>
+      </Box>
+    );
+  }
+
   if (!product) {
     return (
       <Box sx={{ bgcolor: '#FAF8F5', minHeight: '70vh', py: 10 }}>
         <Container maxWidth="md" sx={{ textAlign: 'center' }}>
           <Typography variant="h4" sx={{ fontFamily: '"Cormorant Garamond", serif', mb: 2 }}>
-            Product Not Found
+            Product Unavailable
           </Typography>
           <Typography variant="body2" sx={{ color: '#666', mb: 3 }}>
-            No product in Beauty &amp; Personal Care matches SKU &ldquo;{sku}&rdquo;.
+            SKU &ldquo;{sku}&rdquo; is either not found or is still in Draft verification awaiting admin publication.
           </Typography>
-          <Button component={Link} to="/beauty-personal-care" variant="contained" startIcon={<ArrowBackIcon />}>
-            Back to Beauty &amp; Personal Care
-          </Button>
+          <Stack direction="row" spacing={1.5} justifyContent="center" flexWrap="wrap" useFlexGap>
+            <Button component={Link} to="/beauty-personal-care" variant="contained" startIcon={<ArrowBackIcon />}>
+              Back to Beauty &amp; Personal Care
+            </Button>
+            <Button component={Link} to="/admin" variant="outlined">
+              Review in Admin
+            </Button>
+          </Stack>
         </Container>
       </Box>
     );
@@ -126,7 +151,7 @@ export const BeautyPersonalCareDetailPage: React.FC = () => {
 
         {isDraft && (
           <Alert
-            severity="warning"
+            severity="info"
             sx={{ mb: 3, borderRadius: 2 }}
             action={
               <Button component={Link} to="/admin" size="small" color="inherit" variant="outlined">
@@ -134,7 +159,7 @@ export const BeautyPersonalCareDetailPage: React.FC = () => {
               </Button>
             }
           >
-            <strong>Unpublished Draft:</strong> This item is not live for consumer purchase yet. Verify stock, MRP, variant/shade, and image reuse rights in the Admin Dashboard before publishing.
+            <strong>Draft Preview:</strong> Authenticity and commercial image permissions are business-confirmed where matched. Enter physical stock, MRP, and any pending shade/pack details in Admin before publishing live.
           </Alert>
         )}
 
@@ -155,12 +180,13 @@ export const BeautyPersonalCareDetailPage: React.FC = () => {
                 overflow: 'hidden',
               }}
             >
-              {activeImage ? (
+              {activeImage && !failedUrls[activeImage] ? (
                 <Box
                   component="img"
                   src={activeImage}
                   alt={product.name}
-                  sx={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}
+                  onError={() => setFailedUrls((prev) => ({ ...prev, [activeImage]: true }))}
+                  sx={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain' }}
                 />
               ) : (
                 <Box sx={{ textAlign: 'center', color: '#888' }}>
@@ -194,12 +220,19 @@ export const BeautyPersonalCareDetailPage: React.FC = () => {
                       justifyContent: 'center',
                     }}
                   >
-                    <Box
-                      component="img"
-                      src={product.imageSources?.[idx]?.thumbUrl || img}
-                      alt={`${product.name} view ${idx + 1}`}
-                      sx={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}
-                    />
+                    {(() => {
+                      const thumbSrc = product.imageSources?.[idx]?.thumbUrl;
+                      const showSrc = thumbSrc && !failedUrls[thumbSrc] ? thumbSrc : img;
+                      return (
+                        <Box
+                          component="img"
+                          src={showSrc}
+                          alt={`${product.name} view ${idx + 1}`}
+                          onError={() => setFailedUrls((prev) => ({ ...prev, [showSrc]: true }))}
+                          sx={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain' }}
+                        />
+                      );
+                    })()}
                   </Box>
                 ))}
               </Stack>
@@ -211,19 +244,62 @@ export const BeautyPersonalCareDetailPage: React.FC = () => {
                 sx={{ mt: 2.5, p: 2, bgcolor: '#fff', borderRadius: 2, border: '1px solid rgba(0,0,0,0.08)' }}
               >
                 <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', color: '#161616', mb: 0.5 }}>
-                  Image Source &amp; Rights Status ({activeSource.file})
+                  Image Source &amp; Permission Record ({activeSource.file})
                 </Typography>
                 <Typography variant="caption" sx={{ color: '#666', display: 'block' }}>
-                  Original dimensions: {activeSource.width} × {activeSource.height} px · Rights:{' '}
+                  {activeSource.width > 0 ? `Dimensions: ${activeSource.width} × ${activeSource.height} px · ` : ''}
+                  Permission:{' '}
                   <strong style={{ color: activeSource.rightsStatus === 'Approved' ? '#2E7D32' : '#9A5B00' }}>
-                    {activeSource.rightsStatus}
+                    {activeSource.rightsStatus === 'Approved' ? 'Business Confirmed' : activeSource.rightsStatus}
                   </strong>
+                  {activeSource.sourceBasis ? ` (${activeSource.sourceBasis})` : ''}
                 </Typography>
+                {activeSource.permissionNote && (
+                  <Typography variant="caption" sx={{ color: '#2E7D32', display: 'block', mt: 0.4 }}>
+                    {activeSource.permissionNote}
+                  </Typography>
+                )}
+                {activeSource.driveWebViewLink && (
+                  <MuiLink
+                    href={activeSource.driveWebViewLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    variant="caption"
+                    sx={{ display: 'inline-block', mt: 0.5, fontWeight: 600 }}
+                  >
+                    View Google Drive source file
+                  </MuiLink>
+                )}
                 {activeSource.note && (
-                  <Typography variant="caption" sx={{ color: '#B71C1C', display: 'block', mt: 0.5, fontWeight: 600 }}>
+                  <Typography variant="caption" sx={{ color: '#9A5B00', display: 'block', mt: 0.5, fontWeight: 600 }}>
                     {activeSource.note}
                   </Typography>
                 )}
+              </Paper>
+            )}
+
+            {/* Business Authorisation & Supplier Source Record */}
+            {(product.authorizationRecord || (product.supplierDocuments && product.supplierDocuments.length > 0)) && (
+              <Paper
+                elevation={0}
+                sx={{ mt: 2, p: 2, bgcolor: '#F6FBF6', borderRadius: 2, border: '1px solid rgba(46,125,50,0.22)' }}
+              >
+                <Typography variant="caption" sx={{ fontWeight: 700, display: 'block', color: '#1B5E20', mb: 0.5 }}>
+                  Source Document, SKU Mapping &amp; Authorisation Record
+                </Typography>
+                {product.authorizationRecord && (
+                  <Typography variant="caption" sx={{ color: '#2E7D32', display: 'block', mb: 0.75 }}>
+                    Authenticity: <strong>{product.authorizationRecord.authenticityConfirmed ? 'Confirmed' : 'Pending'}</strong>
+                    {' · '}Supplier Authorised: <strong>{product.authorizationRecord.supplierAuthorized ? 'Yes' : 'No'}</strong>
+                    {' · '}Confirmed {product.authorizationRecord.confirmedAt}
+                  </Typography>
+                )}
+                {(product.supplierDocuments || []).map((doc) => (
+                  <Typography key={`${doc.fileId}-${doc.docType}`} variant="caption" sx={{ color: '#444', display: 'block', mb: 0.25 }}>
+                    • <strong>{doc.fileName}</strong> ({doc.docType.replace(/_/g, ' ')})
+                    {doc.source === 'google_drive' ? ' · Google Drive' : ''}
+                  </Typography>
+                ))}
               </Paper>
             )}
           </Grid>
@@ -375,12 +451,79 @@ export const BeautyPersonalCareDetailPage: React.FC = () => {
 
             <Divider sx={{ my: 2.5 }} />
 
-            <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1 }}>
-              Description
-            </Typography>
-            <Typography variant="body2" sx={{ color: '#444', lineHeight: 1.7, mb: 2 }}>
-              {product.description}
-            </Typography>
+            {product.description && !product.description.startsWith('Imported from') && (
+              <Box sx={{ mb: 2.5 }}>
+                <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1 }}>
+                  Product Details
+                </Typography>
+                <Typography variant="body2" sx={{ color: '#444', lineHeight: 1.7 }}>
+                  {product.description}
+                </Typography>
+              </Box>
+            )}
+
+            {product.benefits && product.benefits.length > 0 && (
+              <Box sx={{ mb: 2.5 }}>
+                <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 0.75 }}>
+                  Key Features
+                </Typography>
+                <Box component="ul" sx={{ m: 0, pl: 2.2 }}>
+                  {product.benefits.map((b) => (
+                    <Typography component="li" variant="body2" key={b} sx={{ color: '#444', mb: 0.4 }}>
+                      {b}
+                    </Typography>
+                  ))}
+                </Box>
+              </Box>
+            )}
+
+            {product.ingredients && (
+              <Box sx={{ mb: 2.5 }}>
+                <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 0.75 }}>
+                  Ingredients (INCI)
+                </Typography>
+                <Typography variant="body2" sx={{ color: '#444', lineHeight: 1.65 }}>
+                  {product.ingredients}
+                </Typography>
+              </Box>
+            )}
+
+            {product.howToUse && (
+              <Box sx={{ mb: 2.5 }}>
+                <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 0.75 }}>
+                  How to Use
+                </Typography>
+                <Typography variant="body2" sx={{ color: '#444', lineHeight: 1.65 }}>
+                  {product.howToUse}
+                </Typography>
+              </Box>
+            )}
+
+            {product.warnings && product.warnings.length > 0 && (
+              <Paper elevation={0} sx={{ p: 2, bgcolor: '#FFF8F0', border: '1px solid rgba(154,91,0,0.2)', borderRadius: 2, mb: 2.5 }}>
+                <Typography variant="caption" fontWeight={700} sx={{ color: '#9A5B00', display: 'block', mb: 0.75 }}>
+                  Warnings &amp; Precautions
+                </Typography>
+                <Box component="ul" sx={{ m: 0, pl: 2.2 }}>
+                  {product.warnings.map((w) => (
+                    <Typography component="li" variant="caption" key={w} sx={{ color: '#5c4119', mb: 0.35 }}>
+                      {w}
+                    </Typography>
+                  ))}
+                </Box>
+              </Paper>
+            )}
+
+            <Box sx={{ mb: 2.5, p: 2, bgcolor: '#fff', borderRadius: 2, border: '1px solid rgba(0,0,0,0.08)' }}>
+              <Typography variant="caption" fontWeight={700} sx={{ color: '#161616', display: 'block', mb: 0.5 }}>
+                Product Specifications
+              </Typography>
+              <Typography variant="caption" sx={{ color: '#555', display: 'block' }}>
+                Manufacturer: <strong>{product.authenticity?.manufacturer || product.brand}</strong>
+                {product.authenticity?.countryOfOrigin ? ` · Country of Origin: ${product.authenticity.countryOfOrigin}` : ''}
+                {product.packSize ? ` · Net Quantity: ${product.packSize}` : ''}
+              </Typography>
+            </Box>
 
             {product.reviewFlags && product.reviewFlags.length > 0 && (
               <Paper elevation={0} sx={{ p: 2, bgcolor: '#FFF8F0', border: '1px solid rgba(154,91,0,0.2)', borderRadius: 2, mb: 2 }}>
@@ -418,23 +561,28 @@ export const BeautyPersonalCareDetailPage: React.FC = () => {
             <Typography variant="h5" sx={{ fontFamily: '"Cormorant Garamond", serif', fontWeight: 700, mb: 2.5 }}>
               Related in Beauty &amp; Personal Care
             </Typography>
-            <Grid container spacing={2.5}>
+            <Grid container spacing={{ xs: 1.5, sm: 2.5 }}>
               {related.map((item) => (
-                <Grid item key={item.sku} xs={6} sm={3}>
+                <Grid item key={item.sku} xs={6} sm={4} md={3}>
                   <Card elevation={0} sx={{ height: '100%', border: '1px solid rgba(0,0,0,0.08)', borderRadius: 2 }}>
                     <CardActionArea component={Link} to={`/beauty-personal-care/${item.sku}`}>
                       <Box sx={{ aspectRatio: '1 / 1', bgcolor: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 2 }}>
-                        {item.thumbnail || item.primaryImage ? (
-                          <Box
-                            component="img"
-                            src={item.thumbnail || item.primaryImage}
-                            alt={item.name}
-                            loading="lazy"
-                            sx={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}
-                          />
-                        ) : (
-                          <ImageNotSupportedOutlinedIcon sx={{ color: '#bbb', fontSize: 36 }} />
-                        )}
+                        {(() => {
+                          const relThumb = item.thumbnail && !failedUrls[item.thumbnail] ? item.thumbnail : undefined;
+                          const relSrc = relThumb || (item.primaryImage && !failedUrls[item.primaryImage] ? item.primaryImage : undefined);
+                          return relSrc ? (
+                            <Box
+                              component="img"
+                              src={relSrc}
+                              alt={item.name}
+                              loading="lazy"
+                              onError={() => setFailedUrls((prev) => ({ ...prev, [relSrc]: true }))}
+                              sx={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain' }}
+                            />
+                          ) : (
+                            <ImageNotSupportedOutlinedIcon sx={{ color: '#bbb', fontSize: 36 }} />
+                          );
+                        })()}
                       </Box>
                       <CardContent sx={{ p: 1.5 }}>
                         <Typography variant="caption" sx={{ color: '#B76E79', fontWeight: 700 }}>
