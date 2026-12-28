@@ -1,0 +1,112 @@
+/**
+ * Security & Autogravity Remediation Regression Tests.
+ */
+import { validateBulkImport, commitBulkImport, deleteServerProduct, updateWarehouseStock } from '../src/server/adminService';
+import { appendConsentRevocation } from '../src/server/aiHubService';
+import { updateBpcProduct, linkDriveAssetToBpcSku } from '../src/server/bpcService';
+import { verifyPaymentServer } from '../src/server/checkoutService';
+import {
+  claimInitialPasscode,
+  verifyAdminPasscode,
+  issueSessionToken,
+  verifySessionToken,
+} from '../src/server/aiHubAuth';
+
+let passed = 0;
+let failed = 0;
+
+function check(cond: boolean, label: string) {
+  if (cond) {
+    console.log(`  ✓ ${label}`);
+    passed++;
+  } else {
+    console.error(`  ✗ ${label}`);
+    failed++;
+  }
+}
+
+async function run() {
+  console.log('\n======================================================');
+  console.log(' MARIYAM MAQUILLAGE — SECURITY REGRESSION SUITE');
+  console.log('======================================================\n');
+
+  // 1. Bulk import NaN & spoofed status bypass
+  const nanReport = validateBulkImport([
+    { sku: 'MM-NAN-1', name: 'NaN Price', price: 'not-a-number', stock: 10 },
+    { sku: 'MM-NEG-1', name: 'Negative Stock', price: 500, stock: -5 },
+  ]);
+  check(nanReport.errorCount === 2 && nanReport.validCount === 0, 'validateBulkImport rejects NaN price and negative stock');
+
+  const spoofedCommit = commitBulkImport([
+    { sku: 'MM-SPOOF-1', name: 'Spoofed Bad Price', brand: 'Test', department: 'Makeup', subcategory: 'Lip', price: -999, mrp: 100, stock: 5, status: 'valid', errors: [], warnings: [] },
+  ], 'test');
+  check(spoofedCommit.length === 0, 'commitBulkImport re-validates rows server-side and rejects spoofed valid status');
+
+  // 2. Clean up guard check on valid commit
+  const goodCommit = commitBulkImport([
+    { sku: 'MM-SEC-OK-1', name: 'Clean Valid Item', brand: 'Test', department: 'Makeup', subcategory: 'Lip', price: 499, mrp: 599, stock: 5, status: 'valid', errors: [], warnings: [] },
+  ], 'test');
+  check(goodCommit.length === 1, 'commitBulkImport accepts genuinely valid row');
+  if (goodCommit[0]) {
+    const stockRes = updateWarehouseStock(goodCommit[0].id, { central: -10 as number }, 'test');
+    check(Boolean(stockRes && stockRes.central >= 0), 'updateWarehouseStock ignores negative stock updates');
+    deleteServerProduct(goodCommit[0].id, 'test');
+  }
+
+  // 3. URL injection protection in BPC image & Drive asset endpoints
+  const badImg = updateBpcProduct('IND-COS-001', { images: ['javascript:alert(1)'] }, 'test');
+  check(!badImg.ok && badImg.status === 400, 'updateBpcProduct rejects javascript: image URLs');
+
+  const badDrive = linkDriveAssetToBpcSku('IND-COS-001', {
+    driveFileId: 'test-xss',
+    driveFileName: 'bad.png',
+    mimeType: 'image/png',
+    webViewLink: 'javascript:alert(1)',
+    docType: 'approved_image',
+  }, 'test');
+  check(!badDrive.ok && badDrive.status === 400, 'linkDriveAssetToBpcSku rejects javascript: webViewLink');
+
+  // 4. Consent revocation must NOT silently attach to beautyHubs[0]
+  const unmatchedRevoke = appendConsentRevocation({ sessionRef: 'nonexistent-session-ref-9999' });
+  check(!unmatchedRevoke.ok, 'appendConsentRevocation rejects unmatched sessionRef instead of mutating BPL-001');
+
+  // 5. Razorpay HMAC strict hex verification
+  const prevSecret = process.env.RAZORPAY_KEY_SECRET;
+  process.env.RAZORPAY_KEY_SECRET = 'test_secret_key_for_hmac';
+  const badSig = verifyPaymentServer({
+    orderId: 'ord-test',
+    paymentMethod: 'Razorpay',
+    razorpayOrderId: 'order_123',
+    razorpayPaymentId: 'pay_123',
+    razorpaySignature: 'zzzz-not-hex',
+  });
+  check(badSig.verified === false && badSig.isSandbox === false, 'verifyPaymentServer rejects malformed non-hex Razorpay signature');
+  if (prevSecret === undefined) delete process.env.RAZORPAY_KEY_SECRET;
+  else process.env.RAZORPAY_KEY_SECRET = prevSecret;
+
+  // 6. Admin auth token signing & tampering rejection
+  const prevAdminKey = process.env.ADMIN_HUB_KEY;
+  delete process.env.ADMIN_HUB_KEY;
+  const claim = claimInitialPasscode('SuperSecure!Pass1');
+  check(claim.ok && Boolean(claim.token), 'Initial passcode claim enforces scrypt hashing and returns session token');
+  check(verifyAdminPasscode('SuperSecure!Pass1') === true, 'Valid admin passcode accepted');
+  check(verifyAdminPasscode('WrongPasscode!') === false, 'Invalid admin passcode rejected');
+  const secondClaim = claimInitialPasscode('AnotherPass!1234');
+  check(!secondClaim.ok, 'Second passcode claim rejected once locked');
+
+  const tok = issueSessionToken('hub_admin');
+  check(verifySessionToken(tok).valid === true, 'Valid HMAC session token accepted');
+  check(verifySessionToken(`${tok}tampered`).valid === false, 'Tampered HMAC session token rejected');
+  if (prevAdminKey !== undefined) process.env.ADMIN_HUB_KEY = prevAdminKey;
+
+  console.log('\n======================================================');
+  console.log(` SECURITY RESULTS: ${passed} PASSED, ${failed} FAILED`);
+  console.log('======================================================\n');
+
+  if (failed > 0) process.exit(1);
+}
+
+run().catch((err) => {
+  console.error('Fatal security test error:', err);
+  process.exit(1);
+});

@@ -55,7 +55,7 @@ export const BeautyAdvisorChatbot: React.FC = () => {
     }
   }, [messages, isAdvisorOpen, isTyping]);
 
-  const handleSendMessage = (textToSend?: string) => {
+  const handleSendMessage = async (textToSend?: string) => {
     const query = (textToSend || inputValue).trim();
     if (!query) return;
 
@@ -66,47 +66,73 @@ export const BeautyAdvisorChatbot: React.FC = () => {
       timestamp: 'Just now',
     };
 
+    const historyPayload = messages.slice(-6).map((m) => ({
+      role: (m.sender === 'user' ? 'user' : 'model') as 'user' | 'model',
+      text: m.text,
+    }));
+
     setMessages((prev) => [...prev, userMsg]);
     if (!textToSend) setInputValue('');
     setIsTyping(true);
 
-    // AI Response generation logic based on query analysis
-    setTimeout(() => {
-      const lower = query.toLowerCase();
-      let reply = '';
-      let recommended: Product[] = [];
-
-      if (lower.includes('foundation') || lower.includes('shade') || lower.includes('undertone')) {
-        reply = "For seamless camera-proof wear without cakey dryness, I highly recommend our Royal Silk Luminous Foundation. If you have golden or olive nuances, Warm Almond 35W or Golden Sand 25W will illuminate your skin naturally. Don't forget to lock it with our 24K Micro-Mist!";
-        recommended = products.filter((p) => p.subcategory === 'Foundation' || p.name.includes('Foundation') || p.id === 'mm-prod-1' || p.id === 'mm-prod-3').slice(0, 2);
-      } else if (lower.includes('dry') || lower.includes('hydration') || lower.includes('barrier') || lower.includes('winter')) {
-        reply = "When skin feels dehydrated, makeup tends to separate around the nose. Start with a hydrating peptide glaze to flood the skin with moisture, and restore the intercellular barrier with a rich ceramide night cream.";
-        recommended = products.filter((p) => p.department === 'Skincare' || p.category === 'Skincare').slice(0, 2);
-      } else if (lower.includes('lipstick') || lower.includes('lip') || lower.includes('wedding')) {
-        reply = "For weddings and festive dinners, you need a formula that won't feather or transfer onto glasses. Our Hydra-Velvet Matte Liquid Lipstick in Bombay Nude or Sindoor Crimson gives 12-hour comfortable suede wear without flaking.";
-        recommended = products.filter((p) => p.subcategory === 'Lipstick' || p.name.includes('Lipstick') || p.id === 'mm-prod-2').slice(0, 2);
-      } else if (lower.includes('acne') || lower.includes('pore') || lower.includes('oil') || lower.includes('spot')) {
-        reply = "For pore congestion and excess shine, use our Botanical Clarifying Gel Cleanser with encapsulated actives. Pair it with an airbrush compact powder to set and blur without clogging pores.";
-        recommended = products.filter((p) => p.subcategory === 'Compact Powder' || (p.concerns && p.concerns.some(c => c.toLowerCase().includes('acne')))).slice(0, 2);
-      } else if (lower.includes('routine') || lower.includes('glow') || lower.includes('prep')) {
-        reply = "Here is my signature Glass-Skin Glamour Prep: 1) Cleanse gently with Botanical Gel Cleanser, 2) Press 3 drops of Peptide Glaze for bouncy radiance, 3) Smooth Royal Silk Foundation, and 4) Seal with 24K Setting Spray.";
-        recommended = products.filter((p) => p.brand === 'Mariyam Maquillage').slice(0, 2);
-      } else {
-        reply = `Thank you for asking! Based on our artistry philosophy, the most radiant results come from nourishing the skin barrier and using micro-milled pigments that adapt to your facial contours. Here are our top hero essentials:`;
-        recommended = products.slice(0, 2);
+    try {
+      const res = await fetch('/api/ai/advisor', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: query, history: historyPayload }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          reply: string;
+          recommendedProducts?: Product[];
+          source?: 'gemini' | 'catalog-engine';
+        };
+        const botMsg: ChatMessage = {
+          id: `msg-${Date.now() + 1}`,
+          sender: 'advisor',
+          text:
+            data.source === 'gemini'
+              ? data.reply
+              : `${data.reply}\n\n(Catalog recommendation mode — live Gemini AI is not configured in this environment.)`,
+          timestamp: data.source === 'gemini' ? 'Live Gemini AI' : 'Catalog Engine',
+          recommendedProducts: Array.isArray(data.recommendedProducts) ? data.recommendedProducts.slice(0, 3) : [],
+        };
+        setMessages((prev) => [...prev, botMsg]);
+        setIsTyping(false);
+        return;
       }
+    } catch {
+      // Fall through to offline catalog guidance below
+    }
 
-      const botMsg: ChatMessage = {
-        id: `msg-${Date.now() + 1}`,
-        sender: 'advisor',
-        text: reply,
-        timestamp: 'Just now',
-        recommendedProducts: recommended,
-      };
+    const lower = query.toLowerCase();
+    let reply = '';
+    let recommended: Product[] = [];
 
-      setMessages((prev) => [...prev, botMsg]);
-      setIsTyping(false);
-    }, 700);
+    if (lower.includes('foundation') || lower.includes('shade') || lower.includes('undertone')) {
+      reply = "For seamless camera-proof wear without cakey dryness, I recommend our Royal Silk Luminous Foundation. If you have golden or olive nuances, Warm Almond 35W or Golden Sand 25W blend naturally.";
+      recommended = products.filter((p) => p.subcategory === 'Foundation' || p.name.includes('Foundation')).slice(0, 2);
+    } else if (lower.includes('dry') || lower.includes('hydration') || lower.includes('barrier') || lower.includes('winter')) {
+      reply = "Start with a hydrating peptide glaze to flood the skin with moisture, then seal with a ceramide barrier cream.";
+      recommended = products.filter((p) => p.department === 'Skincare' || p.category === 'Skincare').slice(0, 2);
+    } else if (lower.includes('lipstick') || lower.includes('lip') || lower.includes('wedding')) {
+      reply = "For weddings and festive dinners, choose a transfer-proof matte or satin liquid lipstick that resists humidity.";
+      recommended = products.filter((p) => p.subcategory === 'Lipstick' || p.name.includes('Lipstick')).slice(0, 2);
+    } else {
+      reply = "Here are top essentials matched from our current catalog. Let me know your skin type or undertone for tailored guidance.";
+      recommended = products.slice(0, 2);
+    }
+
+    const botMsg: ChatMessage = {
+      id: `msg-${Date.now() + 1}`,
+      sender: 'advisor',
+      text: `${reply}\n\n(Offline catalog fallback — live Gemini AI service unavailable.)`,
+      timestamp: 'Offline Fallback',
+      recommendedProducts: recommended,
+    };
+
+    setMessages((prev) => [...prev, botMsg]);
+    setIsTyping(false);
   };
 
   const handleQuickAdd = (product: Product) => {
@@ -123,19 +149,29 @@ export const BeautyAdvisorChatbot: React.FC = () => {
           <Paper
             elevation={4}
             onClick={() => setIsAdvisorOpen(true)}
+            role="button"
+            tabIndex={0}
+            aria-label="Ask Mariyam AI Beauty Advisor"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setIsAdvisorOpen(true);
+              }
+            }}
             sx={{
               position: 'fixed',
-              bottom: { xs: 72, md: 32 },
+              bottom: { xs: 76, md: 32 },
               right: { xs: 12, md: 32 },
               zIndex: 1200,
               bgcolor: '#1a1a1a',
               color: '#ffffff',
               borderRadius: 30,
-              px: { xs: 1.5, sm: 2.5 },
-              py: { xs: 0.9, sm: 1.4 },
+              p: { xs: 0.7, sm: 0 },
+              px: { xs: 0.7, sm: 2.5 },
+              py: { xs: 0.7, sm: 1.4 },
               display: 'flex',
               alignItems: 'center',
-              gap: { xs: 1, sm: 1.5 },
+              gap: { xs: 0, sm: 1.5 },
               cursor: 'pointer',
               border: '1px solid rgba(212, 163, 115, 0.4)',
               boxShadow: '0 8px 30px rgba(0,0,0,0.2)',
@@ -148,13 +184,14 @@ export const BeautyAdvisorChatbot: React.FC = () => {
           >
             <Avatar
               src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=150&q=80"
-              sx={{ width: { xs: 30, sm: 34 }, height: { xs: 30, sm: 34 }, border: '2px solid #D4A373' }}
+              alt="Mariyam AI Beauty Advisor"
+              sx={{ width: { xs: 34, sm: 34 }, height: { xs: 34, sm: 34 }, border: '2px solid #D4A373' }}
             />
-            <Box>
-              <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: { xs: '0.78rem', sm: '0.85rem' }, color: '#fff', lineHeight: 1.1 }}>
+            <Box sx={{ display: { xs: 'none', sm: 'block' } }}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.85rem', color: '#fff', lineHeight: 1.1 }}>
                 Ask Mariyam AI
               </Typography>
-              <Typography variant="caption" sx={{ display: { xs: 'none', sm: 'block' }, color: '#D4A373', fontSize: '0.7rem' }}>
+              <Typography variant="caption" sx={{ display: 'block', color: '#D4A373', fontSize: '0.7rem' }}>
                 Beauty Advisor Online
               </Typography>
             </Box>

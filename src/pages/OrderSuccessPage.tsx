@@ -23,13 +23,18 @@ export const OrderSuccessPage: React.FC = () => {
   const { orderId } = useParams<{ orderId: string }>();
   const { orders } = useStore();
 
-  const currentOrder = orders.find((o) => o.id === orderId || o.orderNumber === orderId) || orders[0];
+  const currentOrder = orderId
+    ? orders.find((o) => o.id === orderId || o.orderNumber === orderId)
+    : orders[0];
 
   if (!currentOrder) {
     return (
       <Container maxWidth="md" sx={{ py: 10, textAlign: 'center' }}>
         <Typography variant="h5" sx={{ fontWeight: 700, mb: 2 }}>
           Order Not Found
+        </Typography>
+        <Typography variant="body2" sx={{ color: '#666', mb: 3 }}>
+          We could not find an order matching &ldquo;{orderId}&rdquo;.
         </Typography>
         <Button component={Link} to="/shop" variant="contained">
           Return to Atelier
@@ -79,7 +84,11 @@ export const OrderSuccessPage: React.FC = () => {
           </Box>
 
           <Typography variant="overline" sx={{ color: '#8C4852', fontWeight: 700, letterSpacing: '0.15em' }}>
-            Payment Verified & Authenticated
+            {currentOrder.paymentStatus === 'Paid'
+              ? 'Payment Verified & Authenticated'
+              : currentOrder.paymentStatus === 'Pending COD'
+              ? 'Order Confirmed · Cash on Delivery'
+              : 'Order Recorded · Payment Pending'}
           </Typography>
           <Typography variant="h3" sx={{ fontWeight: 800, color: '#1a1a1a', my: 1 }}>
             Thank You For Your Order
@@ -88,7 +97,7 @@ export const OrderSuccessPage: React.FC = () => {
             Your artisanal beauty formulation has been reserved in our climate-controlled fulfillment atelier.
           </Typography>
 
-          <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 2, mt: 3, p: 1.5, bgcolor: '#FAF8F5', borderRadius: 2 }}>
+          <Box sx={{ display: 'inline-flex', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center', gap: 2, mt: 3, p: 1.5, bgcolor: '#FAF8F5', borderRadius: 2 }}>
             <Typography variant="body2" sx={{ fontWeight: 700, color: '#1a1a1a' }}>
               Order Reference: <span style={{ color: '#8C4852' }}>{currentOrder.orderNumber}</span>
             </Typography>

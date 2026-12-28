@@ -255,7 +255,7 @@ export interface Order {
   discount: number;
   total: number;
   paymentMethod: PaymentMethodType;
-  paymentStatus: 'Paid' | 'Pending COD' | 'Refunded';
+  paymentStatus: 'Pending' | 'Paid' | 'Pending COD' | 'Failed' | 'Refunded';
   shippingAddress: ShippingAddress;
   trackingNumber: string;
   courierName?: string;

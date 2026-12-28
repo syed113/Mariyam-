@@ -104,12 +104,23 @@ export async function askBeautyAdvisor(req: AIAdvisorRequest): Promise<AIAdvisor
   const client = getGeminiClient();
   if (client) {
     try {
+      const priorTurns = Array.isArray(req.history)
+        ? req.history
+            .slice(-6)
+            .filter((h) => h && (h.role === 'user' || h.role === 'model') && typeof h.text === 'string' && h.text.trim())
+            .map((h) => ({
+              role: h.role,
+              parts: [{ text: h.text.trim().slice(0, 600) }],
+            }))
+        : [];
+
       const contentsPayload = [
+        ...priorTurns,
         {
-          role: 'user',
+          role: 'user' as const,
           parts: [
             {
-              text: `Customer Query: "${req.message}"
+              text: `Customer Query: "${req.message.slice(0, 1000)}"
 Customer Context:
 - Skin Type: ${req.userProfile?.skinType || 'Not specified'}
 - Skin Tone: ${req.userProfile?.skinTone || 'Not specified'}

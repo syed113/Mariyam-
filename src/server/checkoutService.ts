@@ -79,6 +79,7 @@ export function calculateCheckout(req: CalculationRequest): CalculationResult {
   let totalMrp = 0;
 
   const verifiedItems: CalculationResult['verifiedItems'] = [];
+  const requestedQtyByProduct = new Map<string, number>();
 
   for (const item of req.items) {
     if (!item || typeof item.productId !== 'string' || !item.productId.trim()) {
@@ -133,8 +134,12 @@ export function calculateCheckout(req: CalculationRequest): CalculationResult {
       }
     }
 
-    // Check inventory authoritatively
-    const inStock = Boolean(product.inStock) && product.stockCount >= quantity;
+    // Aggregate quantities across duplicate cart lines so stock checks cannot be bypassed
+    const cumulativeQty = (requestedQtyByProduct.get(product.id) || 0) + quantity;
+    requestedQtyByProduct.set(product.id, cumulativeQty);
+
+    // Check inventory authoritatively against cumulative requested quantity
+    const inStock = Boolean(product.inStock) && product.stockCount >= cumulativeQty;
     if (!inStock) {
       errors.push(`Item "${product.name}" only has ${product.stockCount} units available in inventory.`);
     }
@@ -343,7 +348,7 @@ export function createOrderWithIdempotency(data: CreateOrderInput): { order: Ord
     }
   }
 
-  const orderNumber = `MM-IN-${Math.floor(100000 + Math.random() * 900000)}`;
+  const orderNumber = `MM-IN-${crypto.randomInt(100000, 1000000)}`;
   const dateStr = new Date().toLocaleDateString('en-IN', {
     month: 'short',
     day: 'numeric',
@@ -367,10 +372,10 @@ export function createOrderWithIdempotency(data: CreateOrderInput): { order: Ord
   const isCOD = data.paymentMethod === 'Cash on Delivery';
 
   const order: Order = {
-    id: `ord-${Date.now()}`,
+    id: `ord-${crypto.randomUUID()}`,
     orderNumber,
     date: dateStr,
-    status: 'Confirmed',
+    status: isCOD ? 'Confirmed' : 'Processing',
     items: data.calculation.verifiedItems.map((item) => ({
       productId: item.productId,
       sku: item.sku,
@@ -387,19 +392,21 @@ export function createOrderWithIdempotency(data: CreateOrderInput): { order: Ord
     discount: data.calculation.discount,
     total: data.calculation.total,
     paymentMethod: data.paymentMethod,
-    paymentStatus: isCOD ? 'Pending COD' : 'Paid',
+    paymentStatus: isCOD ? 'Pending COD' : 'Pending',
     shippingAddress: data.shippingAddress,
-    trackingNumber: `TRK-${Math.floor(10000000 + Math.random() * 90000000)}IN`,
+    trackingNumber: `TRK-${crypto.randomInt(10000000, 100000000)}IN`,
     courierName: courier,
     estimatedDelivery,
     city,
     pincode,
     trackingSteps: [
       {
-        title: 'Order Confirmed',
+        title: isCOD ? 'Order Confirmed' : 'Order Received — Awaiting Payment Verification',
         date: `${dateStr}, Just now`,
-        completed: true,
-        description: 'Payment verified and order authenticated in atelier database.',
+        completed: isCOD,
+        description: isCOD
+          ? 'Cash on Delivery order confirmed in atelier database.'
+          : 'Awaiting server payment signature verification before dispatch.',
       },
       {
         title: 'Fulfillment Processing',
@@ -437,6 +444,24 @@ export function createOrderWithIdempotency(data: CreateOrderInput): { order: Ord
   return { order, duplicate: false };
 }
 
+export function markOrderPaymentVerified(orderId: string, verified: boolean): Order | null {
+  const needle = String(orderId || '').trim();
+  const target = ordersStore.find((o) => o.id === needle || o.orderNumber === needle);
+  if (!target) return null;
+  if (verified) {
+    target.status = 'Confirmed';
+    target.paymentStatus = 'Paid';
+    if (target.trackingSteps?.[0]) {
+      target.trackingSteps[0].completed = true;
+      target.trackingSteps[0].title = 'Order Confirmed & Payment Verified';
+    }
+  } else {
+    target.paymentStatus = 'Failed';
+  }
+  persistOrdersStore();
+  return cloneOrder(target);
+}
+
 export function createOrderOnServer(data: CreateOrderInput): Order {
   return createOrderWithIdempotency(data).order;
 }
@@ -470,8 +495,10 @@ export function verifyPaymentServer(req: {
 
     const providedHex = req.razorpaySignature.trim().toLowerCase();
     const expectedBuf = Buffer.from(expectedHex, 'hex');
-    const providedBuf = Buffer.from(providedHex, 'hex');
+    const isValidHex = /^[0-9a-f]{64}$/.test(providedHex);
+    const providedBuf = isValidHex ? Buffer.from(providedHex, 'hex') : Buffer.alloc(0);
     const signatureValid =
+      isValidHex &&
       expectedBuf.length === providedBuf.length &&
       crypto.timingSafeEqual(expectedBuf, providedBuf);
 

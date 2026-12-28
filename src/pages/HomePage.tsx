@@ -39,7 +39,7 @@ export const HomePage: React.FC = () => {
     .slice(0, 4);
 
   return (
-    <Box sx={{ overflowX: 'hidden' }}>
+    <Box sx={{ overflowX: 'clip', width: '100%' }}>
       {/* 1. Hero Campaign Banner */}
       <Box
         sx={{

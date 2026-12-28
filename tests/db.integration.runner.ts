@@ -1,0 +1,290 @@
+/**
+ * Real PostgreSQL Integration, Constraint, Concurrency & Restart Persistence Tests.
+ * Runs against process.env.DATABASE_URL (PostgreSQL 14+ / 16+).
+ */
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import { Pool } from 'pg';
+import {
+  closeDatabasePool,
+  dbQuery,
+  isDatabaseConfigured,
+  runMigrations,
+} from '../src/server/db';
+import {
+  createOrderInDbTransactional,
+  getUserBySessionToken,
+  listOrdersForUserFromDb,
+  loginUserInDb,
+  recordPaymentVerificationInDb,
+  registerUserInDb,
+  revokeSessionInDb,
+  seedCatalogIfEmpty,
+} from '../src/server/pgRepository';
+
+let passed = 0;
+let failed = 0;
+
+function check(cond: boolean, label: string) {
+  if (cond) {
+    console.log(`  ✓ ${label}`);
+    passed++;
+  } else {
+    console.error(`  ✗ ${label}`);
+    failed++;
+  }
+}
+
+async function run() {
+  console.log('\n======================================================');
+  console.log(' MARIYAM MAQUILLAGE — POSTGRESQL INTEGRATION SUITE');
+  console.log('======================================================\n');
+
+  if (!isDatabaseConfigured()) {
+    console.error('  ✗ DATABASE_URL is required to run db.integration.test.ts');
+    process.exit(1);
+  }
+
+  // 1. Idempotent migrations (run TWICE)
+  const mig1 = await runMigrations();
+  const mig2 = await runMigrations();
+  check(mig1.applied.includes('001_ai_hub_schema.sql') && mig1.applied.includes('002_commerce_schema.sql'), 'Migrations 001 & 002 applied');
+  check(mig2.applied.length === 2, 'Re-running migrations 001 & 002 is idempotent');
+
+  // 2. Idempotent catalog seeding & BPC Draft isolation
+  const seed1 = await seedCatalogIfEmpty();
+  const seed2 = await seedCatalogIfEmpty();
+  check(seed1.productsSeeded >= 590, `Initial seed populated ${seed1.productsSeeded} products (540 main + 50 BPC)`);
+  check(seed2.productsSeeded === 0, 'Re-seeding is idempotent (0 duplicates inserted)');
+
+  const bpcDraftRes = await dbQuery<{ count: string }>(
+    `SELECT COUNT(*)::text AS count FROM products WHERE catalog_source = 'bpc' AND publish_status = 'Draft'`
+  );
+  check(Number(bpcDraftRes.rows[0].count) === 50, 'All 50 BPC SKUs persisted as Draft in PostgreSQL');
+
+  // 3. Constraint check: publishing BPC with 0 MRP / unknown stock rejected by DB
+  let bpcConstraintFailed = false;
+  try {
+    await dbQuery(`UPDATE products SET publish_status = 'Published' WHERE sku = 'IND-COS-001'`);
+  } catch {
+    bpcConstraintFailed = true;
+  }
+  check(bpcConstraintFailed, 'DB CHECK constraint blocks publishing BPC SKU with MRP=0 / unknown stock');
+
+  // 4. DPDP consent_logs immutability trigger (append-only)
+  const hubInsert = await dbQuery<{ id: string }>(
+    `INSERT INTO beauty_hubs (hub_code, shop_name, owner_name, phone, locality, trade_type, chair_count, preferred_opportunity, stage)
+     VALUES ($1,'Test Studio','Owner','+919000099999','MP Nagar','Barbershop',3,'both','approved')
+     ON CONFLICT (hub_code) DO UPDATE SET shop_name = EXCLUDED.shop_name
+     RETURNING id`,
+    [`BPL-TST-${crypto.randomInt(100, 999)}`]
+  );
+  const testHubId = hubInsert.rows[0].id;
+  const testReceipt = `DPDP-TST-${crypto.randomUUID().slice(0, 8)}`;
+  await dbQuery(
+    `INSERT INTO consent_logs (receipt_code, hub_id, hub_code, action, language, role, purpose, explicit_consent)
+     VALUES ($1,$2,'BPL-TST','grant','en','staff','pov_data',TRUE)`,
+    [testReceipt, testHubId]
+  );
+
+  let consentUpdateBlocked = false;
+  try {
+    await dbQuery(`UPDATE consent_logs SET explicit_consent = FALSE WHERE receipt_code = $1`, [testReceipt]);
+  } catch {
+    consentUpdateBlocked = true;
+  }
+  let consentDeleteBlocked = false;
+  try {
+    await dbQuery(`DELETE FROM consent_logs WHERE receipt_code = $1`, [testReceipt]);
+  } catch {
+    consentDeleteBlocked = true;
+  }
+  check(consentUpdateBlocked && consentDeleteBlocked, 'DPDP consent_logs trigger blocks UPDATE and DELETE');
+
+  // 5. Face-blur QA constraint on capture_batches
+  let blurConstraintBlocked = false;
+  try {
+    await dbQuery(
+      `INSERT INTO capture_batches (batch_code, hub_id, vendor_name, task_type, recorded_hours, approved_hours, face_blur_verified, status)
+       VALUES ($1,$2,'Test Vendor','Fade POV',2,1,FALSE,'approved')`,
+      [`BATCH-TST-${crypto.randomUUID().slice(0, 6)}`, testHubId]
+    );
+  } catch {
+    blurConstraintBlocked = true;
+  }
+  check(blurConstraintBlocked, 'capture_batches CHECK constraint blocks approval without face_blur_verified');
+
+  // 6. Customer auth: register, hashed password/session, login, reject bad password, logout
+  const email = `customer-${Date.now()}@example.com`;
+  const reg = await registerUserInDb({
+    email,
+    password: 'StrongPassword!123',
+    name: 'Ananya Verma',
+    phone: '+919845099999',
+  });
+  check(reg.ok && reg.user.rewardPoints === 100, 'Customer registered with 100 welcome loyalty points');
+  assert(reg.ok);
+
+  const dupReg = await registerUserInDb({
+    email,
+    password: 'StrongPassword!123',
+    name: 'Duplicate',
+  });
+  check(!dupReg.ok && dupReg.status === 409, 'Duplicate email registration rejected with 409');
+
+  const rawPassCheck = await dbQuery<{ password_hash: string }>(
+    `SELECT password_hash FROM users WHERE id = $1`,
+    [reg.user.id]
+  );
+  check(!rawPassCheck.rows[0].password_hash.includes('StrongPassword'), 'Password stored as scrypt hash (never plaintext)');
+
+  const badLogin = await loginUserInDb({ email, password: 'WrongPassword!' });
+  check(!badLogin.ok && badLogin.status === 401, 'Invalid password rejected with 401');
+
+  const goodLogin = await loginUserInDb({ email, password: 'StrongPassword!123' });
+  check(goodLogin.ok, 'Valid password login issued session token');
+  assert(goodLogin.ok);
+
+  const sessionUser = await getUserBySessionToken(goodLogin.sessionToken);
+  check(Boolean(sessionUser && sessionUser.id === reg.user.id), 'Session token resolves authenticated user');
+
+  await revokeSessionInDb(goodLogin.sessionToken);
+  const revokedUser = await getUserBySessionToken(goodLogin.sessionToken);
+  check(revokedUser === null, 'Revoked session token rejected immediately');
+
+  // 7. Concurrent inventory protection (stock=2, 5 parallel orders for qty=1 => exactly 2 succeed, 3 return 409)
+  const raceProdId = `db-race-${Date.now()}`;
+  const raceSku = `MM-RACE-${crypto.randomInt(10000, 99999)}`;
+  await dbQuery(
+    `INSERT INTO products (id, sku, slug, catalog_source, name, brand, department, price_inr, mrp_inr, stock_count, stock_known, in_stock, publish_status)
+     VALUES ($1,$2,$3,'main','Race Test Serum','Mariyam','Skincare',1999,2499,2,TRUE,TRUE,'Published')`,
+    [raceProdId, raceSku, raceSku.toLowerCase()]
+  );
+  await dbQuery(
+    `INSERT INTO warehouse_inventory (product_id, sku, central, bengaluru, bhopal, low_stock_threshold)
+     VALUES ($1,$2,2,0,0,1)`,
+    [raceProdId, raceSku]
+  );
+
+  const racePromises = Array.from({ length: 5 }, (_, idx) =>
+    createOrderInDbTransactional({
+      userId: reg.user.id,
+      idempotencyKey: `race-key-${raceProdId}-${idx}`,
+      items: [{ productId: raceProdId, quantity: 1 }],
+      shippingAddress: {
+        fullName: 'Ananya Verma',
+        phone: '+919845099999',
+        addressLine1: '100ft Rd Indiranagar',
+        city: 'Bengaluru',
+        state: 'Karnataka',
+        postalCode: '560038',
+        country: 'India',
+      },
+      paymentMethod: 'UPI',
+      subtotal: 1999,
+      shipping: 0,
+      discount: 0,
+      tax: 305,
+      total: 1999,
+      city: 'Bengaluru',
+      pincode: '560038',
+      courierName: 'Delhivery Express',
+      estimatedDelivery: 'Tomorrow',
+    })
+  );
+
+  const raceResults = await Promise.all(racePromises);
+  const succeeded = raceResults.filter((r) => r.ok && !r.duplicate);
+  const rejected409 = raceResults.filter((r) => !r.ok && r.status === 409);
+  check(succeeded.length === 2 && rejected409.length === 3, `Concurrent stock lock: 2 succeeded, 3 rejected with 409 (got ${succeeded.length}/${rejected409.length})`);
+
+  const stockAfter = await dbQuery<{ stock_count: number }>(`SELECT stock_count FROM products WHERE id = $1`, [raceProdId]);
+  check(Number(stockAfter.rows[0].stock_count) === 0, 'Final product stock is exactly 0 (zero overselling)');
+
+  // 8. Concurrent idempotent order creation (3 parallel calls with same idempotency key => 1 DB row)
+  const firstOrder = succeeded[0];
+  assert(firstOrder.ok);
+  const idemKey = `idem-db-${Date.now()}`;
+  const idemResults = await Promise.all(
+    Array.from({ length: 3 }, () =>
+      createOrderInDbTransactional({
+        userId: reg.user.id,
+        idempotencyKey: idemKey,
+        items: [{ productId: 'mm-prod-1', quantity: 1 }],
+        shippingAddress: {
+          fullName: 'Ananya Verma',
+          phone: '+919845099999',
+          addressLine1: '100ft Rd Indiranagar',
+          city: 'Bengaluru',
+          state: 'Karnataka',
+          postalCode: '560038',
+          country: 'India',
+        },
+        paymentMethod: 'UPI',
+        subtotal: 1899,
+        shipping: 0,
+        discount: 0,
+        tax: 290,
+        total: 1899,
+        city: 'Bengaluru',
+        pincode: '560038',
+        courierName: 'Delhivery Express',
+        estimatedDelivery: 'Tomorrow',
+      })
+    )
+  );
+  const uniqueOrderNumbers = new Set(idemResults.filter((r) => r.ok).map((r) => r.ok && r.orderNumber));
+  check(uniqueOrderNumbers.size === 1, 'Parallel identical idempotency keys produce exactly 1 order');
+  const idemOrder = idemResults.find((r) => r.ok);
+  assert(idemOrder && idemOrder.ok);
+  check(idemOrder.paymentStatus === 'Pending', 'Non-COD DB order starts in Pending payment status');
+
+  // 9. Payment verification promotes order to Confirmed / Paid and awards loyalty points
+  const payOk = await recordPaymentVerificationInDb({
+    orderId: idemOrder.orderId,
+    gateway: 'Razorpay',
+    gatewayOrderId: `order_test_${Date.now()}`,
+    gatewayPaymentId: `pay_test_${Date.now()}`,
+    verified: true,
+    isSandbox: false,
+  });
+  check(payOk, 'Payment record inserted and order promoted to Confirmed/Paid');
+
+  // 10. Multi-instance durability check: close primary pool and read via fresh independent Pool
+  await closeDatabasePool();
+  const secondInstancePool = new Pool({ connectionString: process.env.DATABASE_URL });
+  try {
+    const orderCheck = await secondInstancePool.query<{ status: string; payment_status: string }>(
+      `SELECT status, payment_status FROM orders WHERE id = $1`,
+      [idemOrder.orderId]
+    );
+    check(
+      orderCheck.rows[0]?.status === 'Confirmed' && orderCheck.rows[0]?.payment_status === 'Paid',
+      'Second independent DB instance reads committed Confirmed/Paid order cleanly'
+    );
+    const payCheck = await secondInstancePool.query<{ count: string }>(
+      `SELECT COUNT(*)::text AS count FROM payment_records WHERE order_id = $1`,
+      [idemOrder.orderId]
+    );
+    check(Number(payCheck.rows[0].count) === 1, 'Payment verification record persisted across instances');
+  } finally {
+    await secondInstancePool.end();
+  }
+
+  // Cleanup test order/race product (leave core seed intact; consent_logs stays append-only!)
+  const ordersForUser = await listOrdersForUserFromDb(reg.user.id);
+  check(ordersForUser.length === 3, `Authenticated user order history returns all 3 orders (got ${ordersForUser.length})`);
+  await closeDatabasePool();
+
+  console.log('\n======================================================');
+  console.log(` POSTGRESQL RESULTS: ${passed} PASSED, ${failed} FAILED`);
+  console.log('======================================================\n');
+
+  if (failed > 0) process.exit(1);
+}
+
+run().catch(async (err) => {
+  console.error('Fatal DB integration test error:', err);
+  await closeDatabasePool();
+  process.exit(1);
+});

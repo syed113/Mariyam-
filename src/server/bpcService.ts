@@ -18,6 +18,18 @@ function cloneCatalog(items: Product[]): Product[] {
   return JSON.parse(JSON.stringify(items)) as Product[];
 }
 
+function isSafeAssetUrl(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return true;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
 interface PersistedBpcStore {
   version: 1;
   updatedAt: string;
@@ -260,6 +272,10 @@ export function updateBpcProduct(
 
   if (Array.isArray(updates.images)) {
     const cleanImgs = updates.images.map((u) => String(u || '').trim()).filter(Boolean);
+    const unsafeImg = cleanImgs.find((u) => !isSafeAssetUrl(u));
+    if (unsafeImg) {
+      return { ok: false, status: 400, error: 'Image URLs must use https://, http://, or a relative / path.' };
+    }
     next.images = cleanImgs;
     next.primaryImage = cleanImgs[0];
     next.gallery = cleanImgs;
@@ -338,6 +354,26 @@ export function updateBpcProduct(
   }
 
   if (updates.publishStatus) {
+    if (updates.publishStatus === 'Published') {
+      const blockers: string[] = [];
+      if (next.mrp <= 0) blockers.push('verified MRP (> ₹0)');
+      if (!next.stockKnown) blockers.push('verified stock quantity');
+      if (next.images.length === 0) blockers.push('at least one approved product image');
+      if (next.imageRightsStatus !== 'Approved') blockers.push('approved image rights status');
+      if (next.variantVerificationStatus === 'Needs Shade Verification') {
+        blockers.push('resolved shade verification');
+      }
+      if (next.variantVerificationStatus === 'Needs Pack Verification') {
+        blockers.push('resolved pack verification');
+      }
+      if (blockers.length > 0) {
+        return {
+          ok: false,
+          status: 422,
+          error: `Cannot publish "${next.sku}" until the following are verified: ${blockers.join(', ')}.`,
+        };
+      }
+    }
     next.publishStatus = updates.publishStatus;
     next.isPublished = updates.publishStatus === 'Published';
     if (updates.publishStatus === 'Published') {
@@ -389,6 +425,12 @@ export function linkDriveAssetToBpcSku(
   const mimeType = String(payload.mimeType || '').trim();
   if (!fileId || !fileName || !mimeType) {
     return { ok: false, status: 400, error: 'driveFileId, driveFileName, and mimeType are required.' };
+  }
+  if (payload.webViewLink && !isSafeAssetUrl(payload.webViewLink)) {
+    return { ok: false, status: 400, error: 'webViewLink must use https:// or http://.' };
+  }
+  if (payload.approvedImageUrl && !isSafeAssetUrl(payload.approvedImageUrl)) {
+    return { ok: false, status: 400, error: 'approvedImageUrl must use https://, http://, or a relative / path.' };
   }
 
   const now = new Date().toISOString().slice(0, 10);

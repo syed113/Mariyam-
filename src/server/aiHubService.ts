@@ -672,11 +672,10 @@ export function appendConsentRevocation(
 
   const matchedHub =
     (matchedGrant && beautyHubs.find((h) => h.id === matchedGrant?.hubId)) ||
-    beautyHubs.find((h) => h.hubCode === hubCodeInput) ||
-    beautyHubs[0];
+    (hubCodeInput ? beautyHubs.find((h) => h.hubCode === hubCodeInput) : undefined);
 
   if (!matchedHub) {
-    return { ok: false, error: 'No matching hub record exists for this revocation request.' };
+    return { ok: false, error: 'No matching consent grant or Hub Code found for this revocation request.' };
   }
 
   const receiptCode = `DPDP-${new Date().getFullYear()}-${pad(1001 + consentRecords.length, 4)}`;

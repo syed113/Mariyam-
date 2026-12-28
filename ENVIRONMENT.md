@@ -1,51 +1,28 @@
 # Environment Variables Specification - Mariyam Maquillage
 
-This document defines all environment variables used across local development, preview deployments, and production releases.
+Separate Development, Preview, and Production values in your hosting dashboard. Never commit `.env` files or secrets to GitHub.
 
 ## Server-Only Variables (Never expose to browser)
 
-### `PORT`
-- **Default**: `3000`
-- **Description**: Port on which the Express server (`server.ts`) listens for API requests and static `dist/` assets.
-
-### `NODE_ENV`
-- **Allowed Values**: `development`, `test`, `production`
-- **Description**: Controls Express static serving mode, CORS strictness, and error detail redaction.
-
-### `GEMINI_API_KEY`
-- **Required**: Yes for live Gemini responses (curated catalog fallback works when omitted)
-- **Description**: API key used by `src/server/aiService.ts` for the AI Beauty Advisor.
-
-### `RAZORPAY_KEY_ID`
-- **Required**: Optional in sandbox, required for live payments
-- **Description**: Razorpay Merchant Key ID.
-
-### `RAZORPAY_KEY_SECRET`
-- **Required**: Optional in sandbox, required for live signature verification
-- **Description**: Used by `src/server/checkoutService.ts` to verify Razorpay payment signatures via constant-time HMAC-SHA256.
-
-### `DATABASE_URL`
-- **Required**: Required for production PostgreSQL persistence (Neon, Supabase, or Cloud SQL)
-- **Description**: PostgreSQL connection string for running `db/migrations/001_ai_hub_schema.sql`.
-
-### `ADMIN_HUB_KEY`
-- **Required**: Strongly recommended for production
-- **Description**: Shared admin passcode protecting all `/api/admin/*` and `/admin/ai-hub` backend operations. Overrides any first-run preview passcode once set.
-
-### `ALLOWED_ORIGINS`
-- **Required**: Optional (needed only when the frontend is hosted on a separate origin from `server.ts`)
-- **Description**: Comma-separated list of allowed browser origins for production CORS (e.g. `https://www.mariyammaquillage.com,https://mariyam-m.vercel.app`).
+| Variable | Required in Prod | Description |
+| :--- | :--- | :--- |
+| `PORT` | Optional (default `3000`) | Express listening port. |
+| `NODE_ENV` | Yes (`production`) | Enables strict CORS, error redaction, static `dist/` serving, and disables runtime `/api/admin/ai-hub/setup`. |
+| `DATABASE_URL` | **Yes** (multi-instance) | PostgreSQL 14+/16+ connection string (`pg`). Enables persistent accounts, hashed sessions, transactional concurrent-safe orders, payment records, and audit logs. When unset, server falls back to local file/memory mode (`storageMode: "file-fallback"`). |
+| `DATABASE_SSL` | Optional | Set `true` to force SSL (auto-enabled in production for non-localhost DB URLs). |
+| `DATABASE_SSL_REJECT_UNAUTHORIZED` | Optional | Defaults to `true`. Set `false` only for self-signed staging DBs. |
+| `DATABASE_POOL_MAX` | Optional (default `10`) | Max PostgreSQL pool connections per instance. |
+| `ADMIN_HUB_KEY` | **Yes** | Shared admin key protecting `/api/admin/*`. Overrides any fallback. |
+| `ALLOW_RUNTIME_ADMIN_SETUP` | Do **not** set in prod | Must be `'true'` to permit `/api/admin/ai-hub/setup` when `NODE_ENV=production`. |
+| `GEMINI_API_KEY` | Optional (live AI) | Enables live Gemini responses on `/api/ai/advisor`. When omitted, returns `source: "catalog-engine"`. |
+| `RAZORPAY_KEY_ID` | Optional (live pay) | Razorpay Merchant Key ID. |
+| `RAZORPAY_KEY_SECRET` | Optional (live pay) | Enables strict 64-hex HMAC-SHA256 verification. When omitted, returns `isSandbox: true`. |
+| `ALLOWED_ORIGINS` | Split deploy only | Comma-separated allowed browser origins for `/api/*` CORS (same-origin `Host` matches are allowed automatically). |
 
 ## Client-Exposed Variables (`VITE_` prefix)
 
-### `VITE_SITE_URL`
-- **Default**: `https://www.mariyammaquillage.com`
-- **Description**: Canonical public base URL used for SEO metadata and allowed as a CORS origin on the server.
-
-### `VITE_APP_TITLE`
-- **Default**: `Mariyam Maquillage | Luxury Indian Beauty & AI Shade Studio`
-- **Description**: Public application title.
-
-### `VITE_APP_ENVIRONMENT`
-- **Default**: `production`
-- **Description**: Client environment label.
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `VITE_SITE_URL` | `https://www.mariyammaquillage.com` | Canonical public URL; also added to server CORS allowlist. |
+| `VITE_APP_TITLE` | `Mariyam Maquillage \| Luxury Indian Beauty & AI Shade Studio` | Public app title. |
+| `VITE_APP_ENVIRONMENT` | `production` | Public environment label. |
