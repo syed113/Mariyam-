@@ -38,7 +38,9 @@ interface PersistedBpcStore {
   importErrors: { sku: string; reason: string; timestamp: string }[];
 }
 
-const BPC_STORE_DIR = path.resolve(process.cwd(), 'data');
+const BPC_STORE_DIR = process.env.VERCEL
+  ? path.join('/tmp', 'mm-data')
+  : path.resolve(process.cwd(), 'data');
 const BPC_STORE_FILE = path.join(BPC_STORE_DIR, 'bpc_store.json');
 
 function loadBpcStore(): {

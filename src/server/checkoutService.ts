@@ -240,7 +240,43 @@ interface PersistedOrdersStore {
   idempotencyMap: Record<string, string>;
 }
 
-const ORDERS_STORE_DIR = path.resolve(process.cwd(), 'data');
+export function validatePromoCode(code: string, subtotal: number): {
+  valid: boolean;
+  code?: string;
+  discountPercent?: number;
+  discountAmount?: number;
+  minOrder?: number;
+  description?: string;
+  error?: string;
+} {
+  const codeKey = (code || '').trim().toUpperCase();
+  const rule = SERVER_PROMO_CODES[codeKey];
+  if (!rule) {
+    return { valid: false, error: `Promo code "${codeKey}" is invalid or expired.` };
+  }
+  const safeSubtotal = Number.isFinite(subtotal) && subtotal >= 0 ? subtotal : 0;
+  if (safeSubtotal < rule.minOrder) {
+    return {
+      valid: false,
+      code: codeKey,
+      minOrder: rule.minOrder,
+      error: `Promo code ${codeKey} requires a minimum order of ₹${rule.minOrder}.`,
+    };
+  }
+  const discountAmount = Math.round((safeSubtotal * rule.percent) / 100);
+  return {
+    valid: true,
+    code: codeKey,
+    discountPercent: rule.percent,
+    discountAmount,
+    minOrder: rule.minOrder,
+    description: rule.description,
+  };
+}
+
+const ORDERS_STORE_DIR = process.env.VERCEL
+  ? path.join('/tmp', 'mm-data')
+  : path.resolve(process.cwd(), 'data');
 const ORDERS_STORE_FILE = path.join(ORDERS_STORE_DIR, 'orders_store.json');
 
 function cloneOrder(order: Order): Order {
@@ -523,7 +559,19 @@ export function verifyPaymentServer(req: {
     };
   }
 
-  // Sandbox fallback when RAZORPAY_KEY_SECRET is not configured
+  // In production without Razorpay secrets, never mark real orders as Paid unless explicitly allowed for sandbox testing
+  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_SANDBOX_PAYMENTS !== 'true') {
+    return {
+      verified: false,
+      orderId: req.orderId,
+      paymentId: '',
+      gateway: 'Razorpay',
+      isSandbox: true,
+      message: 'Live payment verification is disabled until RAZORPAY_KEY_SECRET is configured.',
+    };
+  }
+
+  // Sandbox fallback for local development / explicit test environments
   return {
     verified: true,
     orderId: req.orderId,
