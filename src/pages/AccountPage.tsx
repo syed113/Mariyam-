@@ -57,30 +57,180 @@ export const AccountPage: React.FC = () => {
     setTimeout(() => setAddressSaved(false), 2500);
   };
 
+  const [authMode, setAuthMode] = useState<'none' | 'login' | 'register'>('none');
+  const [authName, setAuthName] = useState('');
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authMsg, setAuthMsg] = useState<{ severity: 'success' | 'error' | 'info'; text: string } | null>(null);
+  const [liveUser, setLiveUser] = useState<{ id: string; email: string; name: string } | null>(null);
+  const [liveOrders, setLiveOrders] = useState<
+    Array<{
+      id: string;
+      order_number: string;
+      status: string;
+      payment_method: string;
+      payment_status: string;
+      total_inr: number;
+      tracking_number?: string;
+      estimated_delivery?: string;
+      created_at?: string;
+    }>
+  >([]);
+
+  useEffect(() => {
+    const token = sessionStorage.getItem('mm_customer_token');
+    if (!token) return;
+    fetch('/api/auth/me', { headers: { Authorization: `Bearer ${token}` } })
+      .then(async (res) => {
+        if (!res.ok) {
+          sessionStorage.removeItem('mm_customer_token');
+          return;
+        }
+        const data = (await res.json()) as { user?: { id: string; email: string; name: string } };
+        if (data.user) setLiveUser(data.user);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!liveUser) {
+      setLiveOrders([]);
+      return;
+    }
+    const token = sessionStorage.getItem('mm_customer_token');
+    if (!token) return;
+    fetch('/api/orders/me', { headers: { Authorization: `Bearer ${token}` } })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const data = (await res.json()) as { orders?: typeof liveOrders };
+        if (Array.isArray(data.orders)) setLiveOrders(data.orders);
+      })
+      .catch(() => {});
+  }, [liveUser]);
+
+  const handleAuthSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthMsg(null);
+    const endpoint = authMode === 'register' ? '/api/auth/register' : '/api/auth/login';
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(
+          authMode === 'register'
+            ? { name: authName, email: authEmail, password: authPassword }
+            : { email: authEmail, password: authPassword }
+        ),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string; user?: { id: string; email: string; name: string }; token?: string };
+      if (!res.ok) {
+        setAuthMsg({
+          severity: res.status === 503 ? 'info' : 'error',
+          text:
+            res.status === 503
+              ? 'Live customer accounts require DATABASE_URL on the backend host. Showing local preview profile below.'
+              : data.error || 'Authentication failed.',
+        });
+        return;
+      }
+      if (data.token && data.user) {
+        sessionStorage.setItem('mm_customer_token', data.token);
+        setLiveUser(data.user);
+        updateUserProfile({ name: data.user.name, email: data.user.email });
+        setAuthMode('none');
+        setAuthPassword('');
+        setAuthMsg({ severity: 'success', text: `Signed in as ${data.user.email}.` });
+      }
+    } catch {
+      setAuthMsg({ severity: 'info', text: 'Auth server unreachable — showing local preview profile.' });
+    }
+  };
+
+  const handleSignOut = async () => {
+    const token = sessionStorage.getItem('mm_customer_token');
+    if (token) {
+      await fetch('/api/auth/logout', { method: 'POST', headers: { Authorization: `Bearer ${token}` } }).catch(() => {});
+      sessionStorage.removeItem('mm_customer_token');
+    }
+    setLiveUser(null);
+    setLiveOrders([]);
+    setAuthMsg({ severity: 'info', text: 'Signed out of live session.' });
+  };
+
   const wishlistedProducts = products.filter((p) => wishlist.includes(p.id));
 
   return (
     <Box sx={{ py: { xs: 4, md: 8 }, bgcolor: '#FAF8F5', minHeight: '85vh' }}>
       <Container maxWidth="xl">
         {/* Header Greeting */}
-        <Box sx={{ mb: 5 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1 }}>
-            <Typography variant="overline" sx={{ color: '#B76E79', fontWeight: 700, letterSpacing: '0.15em' }}>
-              My Atelier Portal
-            </Typography>
-            <Chip
-              label={user.loyaltyTier}
-              size="small"
-              sx={{ bgcolor: '#1a1a1a', color: '#D4A373', fontWeight: 700, fontSize: '0.7rem' }}
-            />
+        <Box sx={{ mb: 4 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1.5, mb: 1 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+              <Typography variant="overline" sx={{ color: '#B76E79', fontWeight: 700, letterSpacing: '0.15em' }}>
+                My Atelier Portal
+              </Typography>
+              <Chip
+                label={liveUser ? 'Verified Session' : 'Preview Profile'}
+                size="small"
+                sx={{
+                  bgcolor: liveUser ? '#2E7D32' : '#1a1a1a',
+                  color: liveUser ? '#fff' : '#D4A373',
+                  fontWeight: 700,
+                  fontSize: '0.7rem',
+                }}
+              />
+            </Box>
+            <Box sx={{ display: 'flex', gap: 1 }}>
+              {liveUser ? (
+                <Button size="small" variant="outlined" onClick={handleSignOut}>
+                  Sign Out
+                </Button>
+              ) : (
+                <>
+                  <Button size="small" variant={authMode === 'login' ? 'contained' : 'outlined'} onClick={() => setAuthMode(authMode === 'login' ? 'none' : 'login')}>
+                    Sign In
+                  </Button>
+                  <Button size="small" variant={authMode === 'register' ? 'contained' : 'outlined'} onClick={() => setAuthMode(authMode === 'register' ? 'none' : 'register')}>
+                    Create Account
+                  </Button>
+                </>
+              )}
+            </Box>
           </Box>
           <Typography variant="h3" sx={{ fontWeight: 700, color: '#1a1a1a' }}>
-            Welcome back, {user.name}
+            Welcome back, {liveUser ? liveUser.name : user.name}
           </Typography>
           <Typography variant="body2" sx={{ color: '#666' }}>
             Manage your past and active orders, view your customized beauty diagnosis, and redeem reward points.
           </Typography>
         </Box>
+
+        {authMsg && (
+          <Alert severity={authMsg.severity} sx={{ mb: 3 }} onClose={() => setAuthMsg(null)}>
+            {authMsg.text}
+          </Alert>
+        )}
+
+        {authMode !== 'none' && !liveUser && (
+          <Paper sx={{ p: 3, mb: 4, borderRadius: 3, bgcolor: '#fff', border: '1px solid rgba(183, 110, 121, 0.2)', maxWidth: 540 }}>
+            <Typography variant="h6" sx={{ fontWeight: 700, mb: 2 }}>
+              {authMode === 'register' ? 'Create Customer Account' : 'Sign In to Your Account'}
+            </Typography>
+            <Box component="form" onSubmit={handleAuthSubmit} sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              {authMode === 'register' && (
+                <TextField size="small" label="Full Name" required value={authName} onChange={(e) => setAuthName(e.target.value)} />
+              )}
+              <TextField size="small" label="Email" type="email" required value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} />
+              <TextField size="small" label="Password" type="password" required inputProps={{ minLength: 8 }} value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} />
+              <Box sx={{ display: 'flex', gap: 1.5 }}>
+                <Button type="submit" variant="contained" sx={{ fontWeight: 700 }}>
+                  {authMode === 'register' ? 'Register' : 'Sign In'}
+                </Button>
+                <Button variant="text" onClick={() => setAuthMode('none')}>Cancel</Button>
+              </Box>
+            </Box>
+          </Paper>
+        )}
 
         <Grid container spacing={4}>
           {/* Sidebar Menu (Inspired by Hayah Laboratories /my-account/) */}
@@ -204,9 +354,60 @@ export const AccountPage: React.FC = () => {
             {/* 2. Orders & Tracking Tab */}
             {activeTab === 'orders' && (
               <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                {liveUser && (
+                  <Paper sx={{ p: 3.5, borderRadius: 3, bgcolor: '#ffffff', border: '1px solid rgba(46, 125, 50, 0.25)' }}>
+                    <Typography variant="h5" sx={{ fontWeight: 700, mb: 1 }}>
+                      Verified Account Orders ({liveOrders.length})
+                    </Typography>
+                    <Typography variant="caption" sx={{ color: '#666', display: 'block', mb: 2 }}>
+                      Loaded live from PostgreSQL for {liveUser.email}.
+                    </Typography>
+                    {liveOrders.length === 0 ? (
+                      <Typography variant="body2" sx={{ color: '#666' }}>
+                        No server-persisted orders found for this account yet.
+                      </Typography>
+                    ) : (
+                      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                        {liveOrders.map((ord) => (
+                          <Box
+                            key={ord.id}
+                            sx={{
+                              p: 2.5,
+                              borderRadius: 2,
+                              border: '1px solid #e0e8e1',
+                              bgcolor: '#F8FBF8',
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              flexWrap: 'wrap',
+                              gap: 1.5,
+                            }}
+                          >
+                            <Box>
+                              <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+                                Order #{ord.order_number}
+                              </Typography>
+                              <Typography variant="caption" sx={{ color: '#555' }}>
+                                {ord.payment_method} · {ord.payment_status}
+                                {ord.tracking_number ? ` · Tracking: ${ord.tracking_number}` : ''}
+                              </Typography>
+                            </Box>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                              <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                                {formatCurrency(Number(ord.total_inr))}
+                              </Typography>
+                              <Chip label={ord.status} size="small" sx={{ bgcolor: '#E8F5E9', color: '#2E7D32', fontWeight: 700 }} />
+                            </Box>
+                          </Box>
+                        ))}
+                      </Box>
+                    )}
+                  </Paper>
+                )}
+
                 <Paper sx={{ p: 3.5, borderRadius: 3, bgcolor: '#ffffff', border: '1px solid #f0eae4' }}>
                   <Typography variant="h5" sx={{ fontWeight: 700, mb: 3 }}>
-                    Order History & Real-Time Shipment Tracking
+                    {liveUser ? 'Local Preview Orders' : 'Order History & Real-Time Shipment Tracking'}
                   </Typography>
 
                   {orders.map((ord) => (

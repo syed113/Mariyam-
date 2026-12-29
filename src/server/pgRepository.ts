@@ -47,8 +47,7 @@ export async function seedCatalogIfEmpty(): Promise<{ productsSeeded: number }> 
     const insertProduct = async (p: Product, source: 'main' | 'bpc') => {
       const price = source === 'bpc' ? (p.b2cPrice ?? p.price) : p.price;
       const mrp = p.mrp ?? 0;
-      const publishStatus =
-        source === 'bpc' ? (p.publishStatus || 'Draft') : 'Published';
+      const publishStatus = p.publishStatus || (source === 'bpc' ? 'Draft' : 'Published');
       const stockKnown = source === 'bpc' ? Boolean(p.stockKnown) : true;
       const res = await client.query(
         `INSERT INTO products (

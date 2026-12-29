@@ -4,7 +4,7 @@
 import { validateBulkImport, commitBulkImport, deleteServerProduct, updateWarehouseStock } from '../src/server/adminService';
 import { appendConsentRevocation } from '../src/server/aiHubService';
 import { updateBpcProduct, linkDriveAssetToBpcSku } from '../src/server/bpcService';
-import { verifyPaymentServer } from '../src/server/checkoutService';
+import { verifyPaymentServer, validatePromoCode } from '../src/server/checkoutService';
 import {
   claimInitialPasscode,
   verifyAdminPasscode,
@@ -97,7 +97,42 @@ async function run() {
   const tok = issueSessionToken('hub_admin');
   check(verifySessionToken(tok).valid === true, 'Valid HMAC session token accepted');
   check(verifySessionToken(`${tok}tampered`).valid === false, 'Tampered HMAC session token rejected');
-  if (prevAdminKey !== undefined) process.env.ADMIN_HUB_KEY = prevAdminKey;
+
+  // 7. Production payment verify guard (must never mark Paid without RAZORPAY_KEY_SECRET)
+  const prevNodeEnv = process.env.NODE_ENV;
+  const prevAllowSandbox = process.env.ALLOW_SANDBOX_PAYMENTS;
+  delete process.env.RAZORPAY_KEY_SECRET;
+  delete process.env.ALLOW_SANDBOX_PAYMENTS;
+  process.env.NODE_ENV = 'production';
+  const prodNoSecret = verifyPaymentServer({
+    orderId: 'ord-prod-test',
+    paymentMethod: 'Razorpay',
+  });
+  check(
+    prodNoSecret.verified === false && prodNoSecret.isSandbox === true,
+    'verifyPaymentServer blocks fake Paid status in production when RAZORPAY_KEY_SECRET is unset'
+  );
+  if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+  else process.env.NODE_ENV = prevNodeEnv;
+  if (prevAllowSandbox === undefined) delete process.env.ALLOW_SANDBOX_PAYMENTS;
+  else process.env.ALLOW_SANDBOX_PAYMENTS = prevAllowSandbox;
+  if (prevSecret !== undefined) process.env.RAZORPAY_KEY_SECRET = prevSecret;
+
+  // 8. Server-side coupon validation rules
+  const lowCoupon = validatePromoCode('LUXE20', 70);
+  check(!lowCoupon.valid, 'validatePromoCode rejects LUXE20 below ₹999 minimum');
+  const validCoupon = validatePromoCode('LUXE20', 1899);
+  check(validCoupon.valid && validCoupon.discountAmount === 380, 'validatePromoCode computes ₹380 off for LUXE20 on ₹1,899');
+
+  // 9. Multi-instance HMAC verification using configured ADMIN_HUB_KEY
+  process.env.ADMIN_HUB_KEY = 'shared-cluster-key-test-123456';
+  const sharedTok = issueSessionToken('hub_admin');
+  check(verifySessionToken(sharedTok).valid === true, 'HMAC session token verifies with shared ADMIN_HUB_KEY');
+  process.env.ADMIN_HUB_KEY = 'different-instance-key-654321';
+  check(verifySessionToken(sharedTok).valid === false, 'HMAC session token rejected when ADMIN_HUB_KEY mismatches');
+
+  if (prevAdminKey === undefined) delete process.env.ADMIN_HUB_KEY;
+  else process.env.ADMIN_HUB_KEY = prevAdminKey;
 
   console.log('\n======================================================');
   console.log(` SECURITY RESULTS: ${passed} PASSED, ${failed} FAILED`);

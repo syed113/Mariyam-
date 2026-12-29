@@ -45,7 +45,30 @@ export const CheckoutPage: React.FC = () => {
   const [cardCvc, setCardCvc] = useState('');
 
   const [errorMsg, setErrorMsg] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [backendStatus, setBackendStatus] = useState<{
+    databaseConfigured: boolean;
+    paymentsEnabled: boolean;
+    reachable: boolean;
+  } | null>(null);
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
+
+  React.useEffect(() => {
+    fetch('/api/config/public')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data) {
+          setBackendStatus({
+            databaseConfigured: Boolean(data.databaseConfigured),
+            paymentsEnabled: Boolean(data.paymentsEnabled),
+            reachable: true,
+          });
+        } else {
+          setBackendStatus({ databaseConfigured: false, paymentsEnabled: false, reachable: false });
+        }
+      })
+      .catch(() => setBackendStatus({ databaseConfigured: false, paymentsEnabled: false, reachable: false }));
+  }, []);
 
   if (cart.length === 0 && !confirmedOrder) {
     return (
@@ -67,7 +90,7 @@ export const CheckoutPage: React.FC = () => {
 
   const EXPRESS_FEE = 150;
 
-  const handlePlaceOrder = (e: React.FormEvent) => {
+  const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (
       !address.fullName ||
@@ -81,6 +104,66 @@ export const CheckoutPage: React.FC = () => {
       return;
     }
     setErrorMsg('');
+    setSubmitting(true);
+
+    const idempotencyKey =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `mm-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+
+    try {
+      const token = sessionStorage.getItem('mm_customer_token') || '';
+      const res = await fetch('/api/checkout/create-order', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': idempotencyKey,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          items: cart.map((c) => ({
+            productId: c.productId,
+            quantity: c.quantity,
+            shadeId: c.selectedShade?.id,
+          })),
+          promoCode: appliedPromo?.code,
+          pincode: address.postalCode,
+          city: address.city,
+          deliveryMethod: shippingMethod,
+          shippingAddress: address,
+          paymentMethod,
+        }),
+      });
+
+      if (res.status >= 400 && res.status < 500) {
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        setErrorMsg(body.error || 'Order validation failed on server.');
+        setSubmitting(false);
+        return;
+      }
+
+      if (res.ok) {
+        const serverOrder = (await res.json()) as {
+          id?: string;
+          orderNumber?: string;
+          total?: number;
+          persistedTo?: string;
+        };
+        const newOrder = createOrder({
+          shippingAddress: address,
+          paymentMethod,
+          shippingMethod,
+          serverOrder,
+        });
+        setConfirmedOrder(newOrder);
+        navigate(`/order/${newOrder.id}`);
+        return;
+      }
+    } catch {
+      // Backend unreachable; fall through to local preview recording below
+    } finally {
+      setSubmitting(false);
+    }
 
     const newOrder = createOrder({
       shippingAddress: address,
@@ -181,7 +264,14 @@ export const CheckoutPage: React.FC = () => {
         </Box>
 
         <Alert severity="info" sx={{ mb: 4, maxWidth: 900, mx: 'auto' }}>
-          <strong>Preview Mode:</strong> Live payments are intentionally disabled in this preview release. Placing an order saves a preview record locally and does not charge any card, UPI, or bank account.
+          <strong>{backendStatus?.paymentsEnabled ? 'Checkout:' : 'Preview Mode:'}</strong>{' '}
+          {backendStatus?.reachable
+            ? backendStatus.databaseConfigured
+              ? backendStatus.paymentsEnabled
+                ? 'Orders are validated and saved to PostgreSQL.'
+                : 'Backend API and PostgreSQL are connected; live payments remain intentionally disabled (no card, UPI, or bank account is charged).'
+              : 'Backend API is connected (DATABASE_URL not yet configured); orders are validated server-side and live payments remain disabled.'
+            : 'Live payments are intentionally disabled in this preview release. Placing an order saves a preview record locally and does not charge any card, UPI, or bank account.'}
         </Alert>
 
         {errorMsg && (
@@ -449,10 +539,13 @@ export const CheckoutPage: React.FC = () => {
                   color="primary"
                   size="large"
                   fullWidth
+                  disabled={submitting}
                   startIcon={<LockOutlinedIcon />}
                   sx={{ py: 1.8, borderRadius: 2, fontWeight: 700, fontSize: '1rem', letterSpacing: '0.1em' }}
                 >
-                  Place Order · {formatCurrency(cartTotal + (shippingMethod === 'express' ? EXPRESS_FEE : 0))}
+                  {submitting
+                    ? 'Validating Order...'
+                    : `Place Order · ${formatCurrency(cartTotal + (shippingMethod === 'express' ? EXPRESS_FEE : 0))}`}
                 </Button>
               </Box>
             </Card>

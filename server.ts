@@ -8,8 +8,11 @@ import {
   createOrderWithIdempotency,
   getPersistedOrders,
   markOrderPaymentVerified,
+  validatePromoCode,
   verifyPaymentServer,
 } from './src/server/checkoutService';
+import { VERIFIED_CONSUMER_CATALOG } from './src/data/catalogData';
+import { Product } from './src/types';
 import {
   checkDatabaseHealth,
   isDatabaseConfigured,
@@ -85,7 +88,37 @@ function paramString(value: string | string[] | undefined): string {
   return Array.isArray(value) ? (value[0] || '') : (value || '');
 }
 
-async function startServer() {
+function sanitizePublicProduct(product: Product): Product {
+  const publicProduct = { ...product };
+  delete publicProduct.b2bPrice;
+  delete publicProduct.tradeMarginPercent;
+  delete publicProduct.gstInfo;
+  delete publicProduct.reviewFlags;
+  delete publicProduct.incompleteFields;
+  delete publicProduct.supplierDocuments;
+  return publicProduct;
+}
+
+let dbInitPromise: Promise<void> | null = null;
+async function ensureDatabaseInitialized(): Promise<void> {
+  if (!isDatabaseConfigured()) return;
+  if (!dbInitPromise) {
+    dbInitPromise = (async () => {
+      const mig = await runMigrations();
+      const seeded = await seedCatalogIfEmpty();
+      console.log(
+        `[Mariyam Maquillage DB] Connected. Migrations verified (${mig.applied.length}). Products seeded: ${seeded.productsSeeded}.`
+      );
+    })().catch((err) => {
+      dbInitPromise = null;
+      console.error('[Mariyam Maquillage DB] Lazy init error:', err);
+      throw err;
+    });
+  }
+  await dbInitPromise;
+}
+
+export function createApiApp(): express.Express {
   const app = express();
 
   app.set('trust proxy', 1);
@@ -93,6 +126,7 @@ async function startServer() {
   const allowedOrigins = new Set<string>(
     [
       process.env.VITE_SITE_URL,
+      process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined,
       ...(process.env.ALLOWED_ORIGINS || '').split(','),
       'http://localhost:3000',
       'http://127.0.0.1:3000',
@@ -179,21 +213,111 @@ async function startServer() {
   // API ROUTES
   // ==========================================
 
+  // Lazy DB initialization for serverless runtimes (only attempts when DATABASE_URL is set)
+  app.use(['/api/auth', '/api/orders', '/api/checkout/create-order', '/api/payment/verify'], async (_req: Request, _res: Response, next: NextFunction) => {
+    if (isDatabaseConfigured()) {
+      await ensureDatabaseInitialized().catch(() => {
+        // Individual handlers surface 503/500 cleanly if DB is down
+      });
+    }
+    next();
+  });
+
   // Health & Environment info
   app.get('/api/health', async (_req: Request, res: Response) => {
     const dbHealth = await checkDatabaseHealth();
+    const isServerless = Boolean(process.env.VERCEL);
     res.json({
       status: 'healthy',
       brand: 'Mariyam Maquillage',
       tagline: 'Your Beauty, Your Power!',
       environment: process.env.NODE_ENV || 'development',
+      runtime: isServerless ? 'vercel-serverless' : 'node-server',
       geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
-      storageMode: dbHealth.connected ? 'postgres' : dbHealth.configured ? 'postgres-degraded' : 'file-fallback',
+      razorpayConfigured: Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET),
+      storageMode: dbHealth.connected
+        ? 'postgres'
+        : dbHealth.configured
+        ? 'postgres-degraded'
+        : isServerless
+        ? 'ephemeral-serverless'
+        : 'file-fallback',
       database: dbHealth,
       hubs: ['Bengaluru Central', 'Bhopal Regional', 'Pan-India Surface'],
       currency: 'INR (₹)',
       version: '1.0.0-production',
     });
+  });
+
+  // Public runtime flags (non-secret) so frontend displays honest backend/payment mode
+  app.get('/api/config/public', (_req: Request, res: Response) => {
+    const razorpayConfigured = Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET);
+    res.json({
+      databaseConfigured: isDatabaseConfigured(),
+      geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
+      razorpayConfigured,
+      paymentsEnabled: razorpayConfigured && process.env.ENABLE_LIVE_PAYMENTS === 'true',
+      previewMode: !isDatabaseConfigured() || !razorpayConfigured,
+      freeShippingThreshold: 999,
+      flatShippingFee: 99,
+      expressSurcharge: 150,
+    });
+  });
+
+  // Public Consumer Catalog (verified 100 SKUs; strips B2B/wholesale/audit fields)
+  app.get('/api/products', publicApiRateLimit, (req: Request, res: Response) => {
+    const category = typeof req.query.category === 'string' ? req.query.category.trim() : '';
+    const brand = typeof req.query.brand === 'string' ? req.query.brand.trim() : '';
+    const search = typeof req.query.search === 'string' ? req.query.search.trim().toLowerCase() : '';
+    const inStockOnly = req.query.inStock === 'true';
+    const minPrice = req.query.minPrice !== undefined ? Number(req.query.minPrice) : 0;
+    const maxPrice = req.query.maxPrice !== undefined ? Number(req.query.maxPrice) : Infinity;
+    const sort = typeof req.query.sort === 'string' ? req.query.sort : '';
+
+    const items = VERIFIED_CONSUMER_CATALOG.filter((p) => {
+      if (category && category !== 'All' && p.category !== category && p.department !== category) return false;
+      if (brand && p.brand.toLowerCase() !== brand.toLowerCase()) return false;
+      if (inStockOnly && (!p.inStock || p.stockCount <= 0)) return false;
+      if (Number.isFinite(minPrice) && p.price < minPrice) return false;
+      if (Number.isFinite(maxPrice) && p.price > maxPrice) return false;
+      if (search) {
+        const hay = [p.sku, p.name, p.brand, p.subcategory, p.category, p.description, ...(p.concerns || [])]
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(search)) return false;
+      }
+      return true;
+    }).map(sanitizePublicProduct);
+
+    if (sort === 'price-low') items.sort((a, b) => a.price - b.price);
+    else if (sort === 'price-high') items.sort((a, b) => b.price - a.price);
+    else if (sort === 'rating') items.sort((a, b) => b.rating - a.rating);
+    else if (sort === 'newest') items.sort((a, b) => (b.isNew ? 1 : 0) - (a.isNew ? 1 : 0));
+
+    res.json({ products: items, total: items.length });
+  });
+
+  app.get('/api/products/:slugOrId', publicApiRateLimit, (req: Request, res: Response) => {
+    const key = paramString(req.params.slugOrId).trim();
+    const keyLower = key.toLowerCase();
+    const product = VERIFIED_CONSUMER_CATALOG.find(
+      (p) => p.slug === key || p.id === key || p.sku.toLowerCase() === keyLower
+    );
+    if (!product) {
+      return res.status(404).json({ error: 'Product not found.' });
+    }
+    res.json({ product: sanitizePublicProduct(product) });
+  });
+
+  // Server-side Coupon Validation
+  app.post('/api/coupons/validate', publicApiRateLimit, (req: Request, res: Response) => {
+    const code = typeof req.body?.code === 'string' ? req.body.code : '';
+    const subtotal = Number(req.body?.subtotal ?? 0);
+    if (!code.trim()) {
+      return res.status(400).json({ valid: false, error: 'Promo code is required.' });
+    }
+    const result = validatePromoCode(code, subtotal);
+    res.status(result.valid ? 200 : 400).json(result);
   });
 
   // Customer Accounts & Sessions (PostgreSQL-backed; returns 503 when DATABASE_URL is unset)
@@ -426,7 +550,8 @@ async function startServer() {
       } else if (req.body?.orderId) {
         markOrderPaymentVerified(String(req.body.orderId), result.verified);
       }
-      res.status(result.verified ? 200 : 400).json(result);
+      const status = result.verified ? 200 : result.isSandbox ? 503 : 400;
+      res.status(status).json(result);
     } catch (err: unknown) {
       res.status(500).json(errorPayload('Payment verification failed.', err));
     }
@@ -750,6 +875,15 @@ async function startServer() {
     res.status(404).json({ error: 'API endpoint not found.' });
   });
 
+  return app;
+}
+
+const defaultApp = createApiApp();
+export default defaultApp;
+
+async function startServer() {
+  const app = defaultApp;
+
   // ==========================================
   // FRONTEND INTEGRATION (Vite dev or Static dist)
   // ==========================================
@@ -773,11 +907,7 @@ async function startServer() {
 
   if (isDatabaseConfigured()) {
     try {
-      const mig = await runMigrations();
-      const seeded = await seedCatalogIfEmpty();
-      console.log(
-        `[Mariyam Maquillage DB] Connected. Migrations verified (${mig.applied.length}). Products seeded: ${seeded.productsSeeded}.`
-      );
+      await ensureDatabaseInitialized();
     } catch (err) {
       console.error('[Mariyam Maquillage DB] Migration/seed error on boot:', err);
       if (isProduction && process.env.ALLOW_DEGRADED_DB_BOOT !== 'true') {
@@ -793,7 +923,14 @@ async function startServer() {
   });
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start server:', err);
-  process.exit(1);
-});
+const isDirectEntry =
+  Boolean(process.argv[1]) &&
+  !process.env.VERCEL &&
+  (process.argv[1].endsWith('/server.ts') || process.argv[1].endsWith('/server.js') || process.argv[1] === 'server.ts');
+
+if (isDirectEntry) {
+  startServer().catch((err) => {
+    console.error('Failed to start server:', err);
+    process.exit(1);
+  });
+}

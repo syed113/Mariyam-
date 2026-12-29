@@ -1,5 +1,25 @@
 # Remediation Log — Mariyam Maquillage
 
+## Wave 5 — Vercel Serverless Backend Cutover & Real API Integration (`fix/vercel-backend-api`, branched from `origin/main` `21d60b1`)
+1. **Vercel `/api/*` 404 Root Cause Fix**:
+   - `server.ts`: Extracted and exported `createApiApp()` (plus `export default defaultApp;`), guarded `startServer()` / `app.listen()` behind `isDirectEntry && !process.env.VERCEL`, added lazy cached `ensureDatabaseInitialized()` middleware for warm serverless containers, added `process.env.VERCEL_URL` to CORS origins, and enhanced `/api/health` with `runtime`, `razorpayConfigured`, and `storageMode`.
+   - `api/index.ts` (new): Exports the Express app directly as a Vercel Serverless Function handler.
+   - `vercel.json`: Configured `functions["api/index.ts"]` (`maxDuration: 30`, `includeFiles: "db/migrations/**"`) and added `/api/(.*)` → `/api/index` rewrite before the SPA fallback.
+   - `src/server/db.ts`: Resolved SQL migrations against both `process.cwd()/db/migrations` and `import.meta.url` relative fallback (`../../db/migrations`).
+2. **Serverless & Production Security Fixes**:
+   - `src/server/checkoutService.ts` & `src/server/bpcService.ts`: Switched ephemeral JSON fallback directory to `/tmp/mm-data` when `VERCEL` is set (prevents `EROFS` on read-only `/var/task`). Exported `validatePromoCode()`.
+   - `src/server/checkoutService.ts` & `server.ts`: Blocked sandbox payment auto-verification when `NODE_ENV=production` and `RAZORPAY_KEY_SECRET` is unset (returns HTTP `503`, preventing false `Paid` status on unpaid orders).
+   - `src/server/aiHubAuth.ts`: Derived HMAC session signing key from `ADMIN_SESSION_SECRET || ADMIN_HUB_KEY` (SHA-256 domain separation) so admin tokens verify across serverless instances and cold starts.
+   - `src/server/pgRepository.ts`: Preserved `Draft` publish status for unpriced Lilium row 21 SKUs (`LIL-FK60-01..04`) during PostgreSQL seeding.
+3. **New Public Customer APIs & Real Frontend Wiring**:
+   - `server.ts`: Added `GET /api/config/public`, `GET /api/products` (100 sanitized SKUs stripping `b2bPrice`, `tradeMarginPercent`, `gstInfo`, `reviewFlags`, `incompleteFields`, `supplierDocuments`), `GET /api/products/:slugOrId`, and `POST /api/coupons/validate`.
+   - `src/pages/CheckoutPage.tsx` & `src/context/StoreContext.tsx`: Loaded backend readiness flags from `/api/config/public`, submitted orders to `/api/checkout/create-order` with `Idempotency-Key` and optional `Bearer` token, surfaced all `4xx` server validation/stock errors (`400`/`409`/`422`), and propagated authoritative `serverOrder` `id`/`orderNumber`/`total` to `OrderSuccessPage`.
+   - `src/pages/AccountPage.tsx`: Added Sign In / Create Account / Sign Out wired to `/api/auth/*`, fetched `/api/orders/me` into a dedicated `Verified Account Orders` section when authenticated, and preserved honest `503` preview fallback when `DATABASE_URL` is unset.
+   - `.env.example`: Documented `ADMIN_SESSION_SECRET` and `ENABLE_LIVE_PAYMENTS=false`.
+   - `tests/security.regression.runner.ts`: Added regression coverage for production payment verification block, `validatePromoCode`, and shared `ADMIN_HUB_KEY` HMAC verification.
+
+---
+
 ## Wave 4 — Live Preview Audit, Overlap/Visual Polish & Code-Splitting (`fix/preview-polish`, branched from `origin/main` `2cd9829`)
 1. **Security & Data Leak Prevention**:
    - `src/data/liliumCatalogData.ts`: Stripped internal `MP_SUPER_PRICE_LIST.pdf` notes, wholesale rates (`₹104.90`, `₹111.45`), and dev notes (`"Split SKUs by tier."`) from customer-facing `product.description` (retained strictly in `LILIUM_PRICE_LIST_BY_SKU` & `reviewFlags`). Exported `LILIUM_PRICE_REV = 'mp-super-2026-12-v2'`.

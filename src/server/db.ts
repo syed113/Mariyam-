@@ -64,7 +64,10 @@ export async function runMigrations(): Promise<{ applied: string[]; skipped: boo
     return { applied: [], skipped: true };
   }
 
-  const migrationsDir = path.resolve(process.cwd(), 'db', 'migrations');
+  const cwdMigrations = path.resolve(process.cwd(), 'db', 'migrations');
+  const moduleDir = path.dirname(new URL(import.meta.url).pathname);
+  const relMigrations = path.resolve(moduleDir, '..', '..', 'db', 'migrations');
+  const migrationsDir = fs.existsSync(cwdMigrations) ? cwdMigrations : relMigrations;
   if (!fs.existsSync(migrationsDir)) {
     return { applied: [], skipped: false };
   }

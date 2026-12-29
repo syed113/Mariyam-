@@ -1,9 +1,16 @@
 import crypto from 'crypto';
 import { Request, Response, NextFunction } from 'express';
 
-// Ephemeral in-memory HMAC signing secret generated at process boot.
-// Never hardcoded and never persisted to client storage or repo files.
-const TOKEN_SIGNING_SECRET = crypto.randomBytes(32);
+// Derive HMAC signing secret from configured server env secret so tokens verify across
+// serverless/multi-instance deployments. Falls back to ephemeral CSPRNG bytes when unset.
+function getSigningSecret(): Buffer {
+  const configured = (process.env.ADMIN_SESSION_SECRET || process.env.ADMIN_HUB_KEY || '').trim();
+  if (configured) {
+    return crypto.createHash('sha256').update(`mm-admin-session-v1:${configured}`, 'utf8').digest();
+  }
+  return ephemeralSecret;
+}
+const ephemeralSecret = crypto.randomBytes(32);
 const TOKEN_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours (short-lived in-memory session)
 
 // First-run fallback credential hash (used only when process.env.ADMIN_HUB_KEY is unset).
@@ -95,7 +102,7 @@ export function issueSessionToken(subject: string): string {
   };
   const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
   const sig = crypto
-    .createHmac('sha256', TOKEN_SIGNING_SECRET)
+    .createHmac('sha256', getSigningSecret())
     .update(encoded)
     .digest('base64url');
   return `${encoded}.${sig}`;
@@ -107,7 +114,7 @@ export function verifySessionToken(token: string): { valid: true; sub: string } 
   if (parts.length !== 2) return { valid: false };
   const [encoded, sig] = parts;
   const expectedSig = crypto
-    .createHmac('sha256', TOKEN_SIGNING_SECRET)
+    .createHmac('sha256', getSigningSecret())
     .update(encoded)
     .digest('base64url');
   if (!safeEqualStrings(sig, expectedSig)) return { valid: false };

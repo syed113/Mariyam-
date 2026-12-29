@@ -129,6 +129,12 @@ interface StoreContextType {
     shippingAddress: ShippingAddress;
     paymentMethod: any;
     shippingMethod?: 'standard' | 'express';
+    serverOrder?: {
+      id?: string;
+      orderNumber?: string;
+      total?: number;
+      persistedTo?: string;
+    };
   }) => Order;
   // Admin Operations
   addProduct: (product: Product) => void;
@@ -732,17 +738,25 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     shippingAddress,
     paymentMethod,
     shippingMethod = 'standard',
+    serverOrder,
   }: {
     shippingAddress: ShippingAddress;
     paymentMethod: any;
     shippingMethod?: 'standard' | 'express';
+    serverOrder?: {
+      id?: string;
+      orderNumber?: string;
+      total?: number;
+      persistedTo?: string;
+    };
   }) => {
     const randomSuffix = Math.floor(10000 + Math.random() * 90000);
-    const orderNumber = `MM-IN-${randomSuffix}`;
+    const orderNumber = serverOrder?.orderNumber || `MM-IN-${randomSuffix}`;
     const expressSurcharge = shippingMethod === 'express' ? 150 : 0;
     const effectiveShipping = cartShipping + expressSurcharge;
-    const effectiveTotal = cartTotal + expressSurcharge;
+    const effectiveTotal = typeof serverOrder?.total === 'number' ? serverOrder.total : cartTotal + expressSurcharge;
     const isCod = paymentMethod === 'Cash on Delivery';
+    const isPgPersisted = serverOrder?.persistedTo === 'postgres';
 
     const orderItems = cart.map((c) => ({
       productId: c.productId,
@@ -755,7 +769,7 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     }));
 
     const newOrder: Order = {
-      id: `ord-${Date.now()}`,
+      id: serverOrder?.id || `ord-${Date.now()}`,
       orderNumber,
       date: new Date().toLocaleDateString('en-IN', { month: 'long', day: 'numeric', year: 'numeric' }),
       status: isCod ? 'Confirmed' : 'Processing',
@@ -778,10 +792,18 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       }),
       trackingSteps: [
         {
-          title: isCod ? 'Preview Order Recorded (COD Pending)' : 'Preview Order Recorded (Payment Pending)',
+          title: isPgPersisted
+            ? isCod
+              ? 'Order Saved (COD Pending)'
+              : 'Order Saved (Payment Pending)'
+            : isCod
+            ? 'Preview Order Recorded (COD Pending)'
+            : 'Preview Order Recorded (Payment Pending)',
           date: 'Just now',
           completed: true,
-          description: isCod
+          description: isPgPersisted
+            ? 'Validated server-side and persisted to PostgreSQL.'
+            : isCod
             ? 'Recorded in browser preview mode. Live backend dispatch activates after production deployment.'
             : 'Recorded in browser preview mode. No real payment was charged.',
         },
