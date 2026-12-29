@@ -62,6 +62,7 @@ export interface AIAdvisorResponse {
   recommendedProducts: Product[];
   actionType?: 'quiz' | 'shade' | 'routine' | 'bridal' | 'track';
   source: 'gemini' | 'catalog-engine';
+  fallbackReason?: 'not-configured' | 'upstream-error' | 'empty-response';
 }
 
 export async function askBeautyAdvisor(req: AIAdvisorRequest): Promise<AIAdvisorResponse> {
@@ -102,6 +103,7 @@ export async function askBeautyAdvisor(req: AIAdvisorRequest): Promise<AIAdvisor
 
   // Try calling Gemini if API key is configured
   const client = getGeminiClient();
+  let fallbackReason: AIAdvisorResponse['fallbackReason'] = client ? 'empty-response' : 'not-configured';
   if (client) {
     try {
       const priorTurns = Array.isArray(req.history)
@@ -138,7 +140,7 @@ Provide an expert, concise, warm response. Mention recommended products by name 
       ];
 
       const response = await client.models.generateContent({
-        model: 'gemini-3.8-flash',
+        model: process.env.GEMINI_MODEL || 'gemini-3.8-flash',
         contents: contentsPayload,
         config: {
           systemInstruction: SYSTEM_INSTRUCTION,
@@ -163,7 +165,8 @@ Provide an expert, concise, warm response. Mention recommended products by name 
         };
       }
     } catch (err) {
-      console.warn('Gemini API call skipped or errored; falling back to curated beauty advisor intelligence:', err);
+      fallbackReason = 'upstream-error';
+      console.warn('Gemini API call skipped or errored; falling back to curated beauty advisor intelligence:', err instanceof Error ? err.message : String(err));
     }
   }
 
@@ -192,5 +195,6 @@ Provide an expert, concise, warm response. Mention recommended products by name 
     recommendedProducts: finalRecommended,
     actionType: action,
     source: 'catalog-engine',
+    fallbackReason,
   };
 }

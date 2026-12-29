@@ -1,14 +1,19 @@
+import crypto from 'node:crypto';
 import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import { askBeautyAdvisor } from './aiService.js';
 import { lookupPincode } from './pincodeService.js';
 import {
   calculateCheckout,
+  checkRazorpayKeyMode,
   createOrderWithIdempotency,
+  createRazorpayOrderOnServer,
   getPersistedOrders,
   markOrderPaymentVerified,
   validatePromoCode,
+  validateShippingAddress,
   verifyPaymentServer,
+  verifyRazorpayWebhookSignature,
 } from './checkoutService.js';
 import { VERIFIED_CONSUMER_CATALOG } from '../data/catalogData.js';
 import { Product } from '../types/index.js';
@@ -18,14 +23,41 @@ import {
   runMigrations,
 } from './db.js';
 import {
+  addUserWishlistItemInDb,
+  cancelOrderInDbTransactional,
+  changePasswordInDb,
+  claimWebhookEventInDb,
+  consumeEmailVerificationTokenInDb,
+  consumePasswordResetTokenInDb,
+  createEmailVerificationTokenInDb,
   createOrderInDbTransactional,
+  createPasswordResetTokenInDb,
+  createRefundRequestInDb,
+  createUserAddressInDb,
+  deleteUserAddressInDb,
+  finalizeWebhookEventInDb,
+  findOrderByRazorpayOrderId,
+  getBeautyProfileFromDb,
+  getOrderDetailForUserFromDb,
   getUserBySessionToken,
+  getUserCartFromDb,
+  linkRazorpayOrderIdInDb,
+  listAllOrdersForAdminFromDb,
   listOrdersForUserFromDb,
+  listUserAddressesFromDb,
+  listUserWishlistFromDb,
   loginUserInDb,
   recordPaymentVerificationInDb,
   registerUserInDb,
+  removeUserWishlistItemInDb,
+  replaceUserCartInDb,
   revokeSessionInDb,
   seedCatalogIfEmpty,
+  updateOrderStatusByAdminInDb,
+  updateUserAddressInDb,
+  updateUserProfileInDb,
+  upsertBeautyProfileInDb,
+  writeAdminAuditLogToDb,
 } from './pgRepository.js';
 import {
   getServerProducts,
@@ -119,6 +151,7 @@ export async function ensureDatabaseInitialized(): Promise<void> {
 export function createApiApp(): express.Express {
   const app = express();
 
+  app.disable('x-powered-by');
   app.set('trust proxy', 1);
 
   const allowedOrigins = new Set<string>(
@@ -187,7 +220,16 @@ export function createApiApp(): express.Express {
     next();
   });
 
-  app.use(express.json({ limit: '2mb' }));
+  app.use(
+    express.json({
+      limit: '2mb',
+      verify: (req, _res, buf) => {
+        if (buf && buf.length > 0) {
+          (req as Request & { rawBody?: Buffer }).rawBody = Buffer.from(buf);
+        }
+      },
+    })
+  );
 
   app.use((err: Error & { type?: string }, _req: Request, res: Response, next: NextFunction) => {
     if (err?.message === 'Origin not allowed by CORS policy.') {
@@ -202,6 +244,9 @@ export function createApiApp(): express.Express {
   });
 
   const publicApiRateLimit = createRateLimiter({ bucket: 'public_api', maxRequests: 60, windowMs: 10 * 60 * 1000 });
+  const authLoginRateLimit = createRateLimiter({ bucket: 'customer_auth_login', maxRequests: 10, windowMs: 15 * 60 * 1000 });
+  const authRegisterRateLimit = createRateLimiter({ bucket: 'customer_auth_register', maxRequests: 10, windowMs: 15 * 60 * 1000 });
+  const passwordResetRateLimit = createRateLimiter({ bucket: 'customer_password_reset', maxRequests: 5, windowMs: 15 * 60 * 1000 });
   const errorPayload = (message: string, err?: unknown) =>
     isProduction
       ? { error: message }
@@ -212,19 +257,34 @@ export function createApiApp(): express.Express {
   // ==========================================
 
   // Lazy DB initialization for serverless runtimes (only attempts when DATABASE_URL is set)
-  app.use(['/api/auth', '/api/orders', '/api/checkout/create-order', '/api/payment/verify'], async (_req: Request, _res: Response, next: NextFunction) => {
-    if (isDatabaseConfigured()) {
-      await ensureDatabaseInitialized().catch(() => {
-        // Individual handlers surface 503/500 cleanly if DB is down
-      });
+  app.use(
+    [
+      '/api/auth',
+      '/api/addresses',
+      '/api/cart',
+      '/api/wishlist',
+      '/api/profile',
+      '/api/orders',
+      '/api/admin/orders',
+      '/api/checkout/create-order',
+      '/api/payment',
+      '/api/webhooks/razorpay',
+    ],
+    async (_req: Request, _res: Response, next: NextFunction) => {
+      if (isDatabaseConfigured()) {
+        await ensureDatabaseInitialized().catch(() => {
+          // Individual handlers surface 503/500 cleanly if DB is down
+        });
+      }
+      next();
     }
-    next();
-  });
+  );
 
   // Health & Environment info (never crashes if database check fails)
   app.get('/api/health', async (_req: Request, res: Response) => {
     const isServerless = Boolean(process.env.VERCEL);
-    let dbHealth: { configured: boolean; connected: boolean; migrationsApplied: boolean; error?: string };
+    const keyMode = checkRazorpayKeyMode();
+    let dbHealth: { configured: boolean; connected: boolean; migrationsApplied: boolean; migrationsCount?: number; error?: string };
     try {
       dbHealth = await checkDatabaseHealth();
     } catch {
@@ -242,7 +302,8 @@ export function createApiApp(): express.Express {
       environment: process.env.NODE_ENV || 'development',
       runtime: isServerless ? 'vercel-serverless' : 'node-server',
       geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
-      razorpayConfigured: Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET),
+      razorpayConfigured: keyMode.configured,
+      razorpayMode: !keyMode.configured ? 'disabled' : keyMode.isTestKey ? 'test' : keyMode.livePaymentsEnabled ? 'live' : 'live-locked',
       storageMode: dbHealth.connected
         ? 'postgres'
         : dbHealth.configured
@@ -259,13 +320,16 @@ export function createApiApp(): express.Express {
 
   // Public runtime flags (non-secret) so frontend displays honest backend/payment mode
   app.get('/api/config/public', (_req: Request, res: Response) => {
-    const razorpayConfigured = Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET);
+    const keyMode = checkRazorpayKeyMode();
+    const paymentsEnabled = keyMode.configured && keyMode.livePaymentsEnabled;
     res.json({
       databaseConfigured: isDatabaseConfigured(),
       geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
-      razorpayConfigured,
-      paymentsEnabled: razorpayConfigured && process.env.ENABLE_LIVE_PAYMENTS === 'true',
-      previewMode: !isDatabaseConfigured() || !razorpayConfigured,
+      razorpayConfigured: keyMode.configured,
+      razorpayMode: !keyMode.configured ? 'disabled' : keyMode.isTestKey ? 'test' : paymentsEnabled ? 'live' : 'live-locked',
+      emailDeliveryConfigured: Boolean(process.env.RESEND_API_KEY || process.env.SMTP_URL),
+      paymentsEnabled,
+      previewMode: !isDatabaseConfigured() || !keyMode.configured,
       freeShippingThreshold: 999,
       flatShippingFee: 99,
       expressSurcharge: 150,
@@ -334,7 +398,30 @@ export function createApiApp(): express.Express {
     return h.startsWith('Bearer ') ? h.slice(7).trim() : '';
   };
 
-  app.post('/api/auth/register', publicApiRateLimit, async (req: Request, res: Response) => {
+  const requireCustomer = async (req: Request, res: Response) => {
+    if (!isDatabaseConfigured()) {
+      res.status(503).json({ error: 'This feature requires DATABASE_URL to be configured.' });
+      return null;
+    }
+    const token = extractBearer(req);
+    if (!token) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return null;
+    }
+    try {
+      const user = await getUserBySessionToken(token);
+      if (!user) {
+        res.status(401).json({ error: 'Invalid or expired session.' });
+        return null;
+      }
+      return user;
+    } catch (err: unknown) {
+      res.status(500).json(errorPayload('Failed to verify customer session.', err));
+      return null;
+    }
+  };
+
+  app.post('/api/auth/register', authRegisterRateLimit, async (req: Request, res: Response) => {
     if (!isDatabaseConfigured()) {
       return res.status(503).json({ error: 'Account persistence requires DATABASE_URL to be configured.' });
     }
@@ -358,7 +445,7 @@ export function createApiApp(): express.Express {
     }
   });
 
-  app.post('/api/auth/login', publicApiRateLimit, async (req: Request, res: Response) => {
+  app.post('/api/auth/login', authLoginRateLimit, async (req: Request, res: Response) => {
     if (!isDatabaseConfigured()) {
       return res.status(503).json({ error: 'Account persistence requires DATABASE_URL to be configured.' });
     }
@@ -386,42 +473,406 @@ export function createApiApp(): express.Express {
   });
 
   app.get('/api/auth/me', async (req: Request, res: Response) => {
-    if (!isDatabaseConfigured()) {
-      return res.status(503).json({ error: 'Account persistence requires DATABASE_URL to be configured.' });
-    }
-    const token = extractBearer(req);
-    if (!token) {
-      return res.status(401).json({ error: 'Authentication required.' });
-    }
+    const user = await requireCustomer(req, res);
+    if (!user) return;
+    res.json({ user });
+  });
+
+  app.get('/api/auth/profile', async (req: Request, res: Response) => {
+    const user = await requireCustomer(req, res);
+    if (!user) return;
+    res.json({ user });
+  });
+
+  app.put('/api/auth/profile', async (req: Request, res: Response) => {
+    const user = await requireCustomer(req, res);
+    if (!user) return;
     try {
-      const user = await getUserBySessionToken(token);
-      if (!user) {
-        return res.status(401).json({ error: 'Invalid or expired session.' });
+      const result = await updateUserProfileInDb(user.id, {
+        name: typeof req.body?.name === 'string' ? req.body.name : undefined,
+        phone: req.body?.phone === null ? null : typeof req.body?.phone === 'string' ? req.body.phone : undefined,
+      });
+      if (!result.ok) {
+        return res.status(result.status).json({ error: result.error });
       }
-      res.json({ user });
+      res.json({ user: result.user });
     } catch (err: unknown) {
-      res.status(500).json(errorPayload('Failed to verify customer session.', err));
+      res.status(500).json(errorPayload('Failed to update profile.', err));
     }
   });
 
-  app.get('/api/orders/me', async (req: Request, res: Response) => {
-    if (!isDatabaseConfigured()) {
-      return res.status(503).json({ error: 'Order history persistence requires DATABASE_URL to be configured.' });
-    }
-    const token = extractBearer(req);
-    if (!token) {
-      return res.status(401).json({ error: 'Authentication required.' });
+  app.post('/api/auth/change-password', authLoginRateLimit, async (req: Request, res: Response) => {
+    const user = await requireCustomer(req, res);
+    if (!user) return;
+    const { currentPassword, newPassword } = req.body || {};
+    if (typeof currentPassword !== 'string' || typeof newPassword !== 'string') {
+      return res.status(400).json({ error: 'currentPassword and newPassword are required.' });
     }
     try {
-      const user = await getUserBySessionToken(token);
-      if (!user) {
-        return res.status(401).json({ error: 'Invalid or expired session.' });
+      const result = await changePasswordInDb({ userId: user.id, currentPassword, newPassword });
+      if (!result.ok) {
+        return res.status(result.status).json({ error: result.error });
       }
+      res.json({ success: true, token: result.sessionToken });
+    } catch (err: unknown) {
+      res.status(500).json(errorPayload('Failed to update password.', err));
+    }
+  });
+
+  app.post('/api/auth/forgot-password', passwordResetRateLimit, async (req: Request, res: Response) => {
+    if (!isDatabaseConfigured()) {
+      return res.status(503).json({ error: 'Password reset requires DATABASE_URL to be configured.' });
+    }
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      return res.status(400).json({ error: 'Enter a valid email address.' });
+    }
+    try {
+      await createPasswordResetTokenInDb(email);
+      // Always return generic message to prevent email enumeration; never expose raw tokens.
+      res.json({
+        success: true,
+        emailDeliveryConfigured: Boolean(process.env.RESEND_API_KEY || process.env.SMTP_URL),
+        message: 'If an account exists for this email, a password reset link will be sent once email delivery is configured.',
+      });
+    } catch (err: unknown) {
+      res.status(500).json(errorPayload('Unable to process password reset request.', err));
+    }
+  });
+
+  app.post('/api/auth/reset-password', passwordResetRateLimit, async (req: Request, res: Response) => {
+    if (!isDatabaseConfigured()) {
+      return res.status(503).json({ error: 'Password reset requires DATABASE_URL to be configured.' });
+    }
+    const { token, newPassword } = req.body || {};
+    if (typeof token !== 'string' || typeof newPassword !== 'string') {
+      return res.status(400).json({ error: 'token and newPassword are required.' });
+    }
+    try {
+      const result = await consumePasswordResetTokenInDb({ token, newPassword });
+      if (!result.ok) {
+        return res.status(result.status).json({ error: result.error });
+      }
+      res.json({ success: true, message: 'Password updated. Please sign in with your new password.' });
+    } catch (err: unknown) {
+      res.status(500).json(errorPayload('Unable to reset password.', err));
+    }
+  });
+
+  app.post('/api/auth/request-email-verification', passwordResetRateLimit, async (req: Request, res: Response) => {
+    const user = await requireCustomer(req, res);
+    if (!user) return;
+    try {
+      await createEmailVerificationTokenInDb(user.id);
+      res.json({
+        success: true,
+        emailDeliveryConfigured: Boolean(process.env.RESEND_API_KEY || process.env.SMTP_URL),
+        message: (process.env.RESEND_API_KEY || process.env.SMTP_URL)
+          ? 'Verification email queued.'
+          : 'Verification token generated, but email delivery (RESEND_API_KEY/SMTP_URL) is not yet configured.',
+      });
+    } catch (err: unknown) {
+      res.status(500).json(errorPayload('Failed to generate verification request.', err));
+    }
+  });
+
+  app.post('/api/auth/verify-email', passwordResetRateLimit, async (req: Request, res: Response) => {
+    if (!isDatabaseConfigured()) {
+      return res.status(503).json({ error: 'Email verification requires DATABASE_URL to be configured.' });
+    }
+    const token = typeof req.body?.token === 'string' ? req.body.token : '';
+    try {
+      const result = await consumeEmailVerificationTokenInDb(token);
+      if (!result.ok) {
+        return res.status(result.status).json({ error: result.error });
+      }
+      res.json({ success: true, message: 'Email verified.' });
+    } catch (err: unknown) {
+      res.status(500).json(errorPayload('Unable to verify email.', err));
+    }
+  });
+
+  // Saved Addresses (strictly scoped to authenticated user)
+  app.get('/api/addresses', async (req: Request, res: Response) => {
+    const user = await requireCustomer(req, res);
+    if (!user) return;
+    try {
+      const addresses = await listUserAddressesFromDb(user.id);
+      res.json({ addresses });
+    } catch (err: unknown) {
+      res.status(500).json(errorPayload('Failed to load addresses.', err));
+    }
+  });
+
+  app.post('/api/addresses', async (req: Request, res: Response) => {
+    const user = await requireCustomer(req, res);
+    if (!user) return;
+    const valid = validateShippingAddress(req.body);
+    if (!valid.ok) {
+      return res.status(400).json({ error: valid.error });
+    }
+    try {
+      const address = await createUserAddressInDb(user.id, {
+        ...valid.value,
+        isDefault: Boolean(req.body?.isDefault),
+      });
+      res.status(201).json({ address });
+    } catch (err: unknown) {
+      res.status(500).json(errorPayload('Failed to save address.', err));
+    }
+  });
+
+  app.put('/api/addresses/:id', async (req: Request, res: Response) => {
+    const user = await requireCustomer(req, res);
+    if (!user) return;
+    const valid = validateShippingAddress(req.body);
+    if (!valid.ok) {
+      return res.status(400).json({ error: valid.error });
+    }
+    try {
+      const updated = await updateUserAddressInDb(user.id, paramString(req.params.id), {
+        ...valid.value,
+        isDefault: Boolean(req.body?.isDefault),
+      });
+      if (!updated) {
+        return res.status(404).json({ error: 'Address not found.' });
+      }
+      res.json({ address: updated });
+    } catch (err: unknown) {
+      res.status(500).json(errorPayload('Failed to update address.', err));
+    }
+  });
+
+  app.delete('/api/addresses/:id', async (req: Request, res: Response) => {
+    const user = await requireCustomer(req, res);
+    if (!user) return;
+    try {
+      const deleted = await deleteUserAddressInDb(user.id, paramString(req.params.id));
+      if (!deleted) {
+        return res.status(404).json({ error: 'Address not found.' });
+      }
+      res.json({ success: true });
+    } catch (err: unknown) {
+      res.status(500).json(errorPayload('Failed to delete address.', err));
+    }
+  });
+
+  // Persistent Cart & Wishlist (strictly scoped to authenticated user)
+  app.get('/api/cart', async (req: Request, res: Response) => {
+    const user = await requireCustomer(req, res);
+    if (!user) return;
+    try {
+      const items = await getUserCartFromDb(user.id);
+      res.json({ items });
+    } catch (err: unknown) {
+      res.status(500).json(errorPayload('Failed to load cart.', err));
+    }
+  });
+
+  app.put('/api/cart', async (req: Request, res: Response) => {
+    const user = await requireCustomer(req, res);
+    if (!user) return;
+    if (!Array.isArray(req.body?.items)) {
+      return res.status(400).json({ error: 'items array is required.' });
+    }
+    try {
+      const result = await replaceUserCartInDb(user.id, req.body.items);
+      if (!result.ok) {
+        return res.status(result.status).json({ error: result.error });
+      }
+      res.json({ success: true, count: result.count });
+    } catch (err: unknown) {
+      res.status(500).json(errorPayload('Failed to sync cart.', err));
+    }
+  });
+
+  app.get('/api/wishlist', async (req: Request, res: Response) => {
+    const user = await requireCustomer(req, res);
+    if (!user) return;
+    try {
+      const productIds = await listUserWishlistFromDb(user.id);
+      res.json({ productIds });
+    } catch (err: unknown) {
+      res.status(500).json(errorPayload('Failed to load wishlist.', err));
+    }
+  });
+
+  app.post('/api/wishlist/:productId', async (req: Request, res: Response) => {
+    const user = await requireCustomer(req, res);
+    if (!user) return;
+    try {
+      const ok = await addUserWishlistItemInDb(user.id, paramString(req.params.productId));
+      if (!ok) {
+        return res.status(404).json({ error: 'Product not found.' });
+      }
+      res.status(201).json({ success: true });
+    } catch (err: unknown) {
+      res.status(500).json(errorPayload('Failed to update wishlist.', err));
+    }
+  });
+
+  app.delete('/api/wishlist/:productId', async (req: Request, res: Response) => {
+    const user = await requireCustomer(req, res);
+    if (!user) return;
+    try {
+      await removeUserWishlistItemInDb(user.id, paramString(req.params.productId));
+      res.json({ success: true });
+    } catch (err: unknown) {
+      res.status(500).json(errorPayload('Failed to remove wishlist item.', err));
+    }
+  });
+
+  app.get('/api/profile/beauty', async (req: Request, res: Response) => {
+    const user = await requireCustomer(req, res);
+    if (!user) return;
+    try {
+      const profile = await getBeautyProfileFromDb(user.id);
+      res.json({ profile });
+    } catch (err: unknown) {
+      res.status(500).json(errorPayload('Failed to load beauty profile.', err));
+    }
+  });
+
+  app.put('/api/profile/beauty', async (req: Request, res: Response) => {
+    const user = await requireCustomer(req, res);
+    if (!user) return;
+    try {
+      const profile = await upsertBeautyProfileInDb(user.id, (req.body || {}) as Record<string, unknown>);
+      res.json({ profile });
+    } catch (err: unknown) {
+      res.status(500).json(errorPayload('Failed to save beauty profile.', err));
+    }
+  });
+
+  // Customer Orders (IDOR-safe: strictly scoped to authenticated user)
+  app.get('/api/orders/me', async (req: Request, res: Response) => {
+    const user = await requireCustomer(req, res);
+    if (!user) return;
+    try {
       const orders = await listOrdersForUserFromDb(user.id);
       res.json({ orders });
     } catch (err: unknown) {
       res.status(500).json(errorPayload('Failed to fetch customer orders.', err));
     }
+  });
+
+  app.get('/api/orders/:orderId', async (req: Request, res: Response) => {
+    const user = await requireCustomer(req, res);
+    if (!user) return;
+    try {
+      const order = await getOrderDetailForUserFromDb(paramString(req.params.orderId), user.id);
+      if (!order) {
+        return res.status(404).json({ error: 'Order not found.' });
+      }
+      res.json({ order });
+    } catch (err: unknown) {
+      res.status(500).json(errorPayload('Failed to fetch order details.', err));
+    }
+  });
+
+  app.post('/api/orders/:orderId/cancel', async (req: Request, res: Response) => {
+    const user = await requireCustomer(req, res);
+    if (!user) return;
+    try {
+      const reason = typeof req.body?.reason === 'string' ? req.body.reason : undefined;
+      const result = await cancelOrderInDbTransactional({
+        orderIdOrNumber: paramString(req.params.orderId),
+        userId: user.id,
+        reason,
+        actor: user.email,
+      });
+      if (!result.ok) {
+        return res.status(result.status).json({ error: result.error });
+      }
+      res.json({ success: true, orderNumber: result.orderNumber, restoredUnits: result.restoredUnits });
+    } catch (err: unknown) {
+      res.status(500).json(errorPayload('Failed to cancel order.', err));
+    }
+  });
+
+  app.post('/api/orders/:orderId/refund-request', async (req: Request, res: Response) => {
+    const user = await requireCustomer(req, res);
+    if (!user) return;
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason : '';
+    const idempotencyKey = (req.header('Idempotency-Key') || '').trim() || undefined;
+    try {
+      const result = await createRefundRequestInDb({
+        orderIdOrNumber: paramString(req.params.orderId),
+        userId: user.id,
+        reason,
+        idempotencyKey,
+      });
+      if (!result.ok) {
+        return res.status(result.status).json({ error: result.error });
+      }
+      res.status(201).json({
+        success: true,
+        refund: result.refund,
+        liveGatewayRefundExecuted: false,
+        message: 'Refund request recorded for admin review. No automated gateway refund was issued.',
+      });
+    } catch (err: unknown) {
+      res.status(500).json(errorPayload('Failed to submit refund request.', err));
+    }
+  });
+
+  // Admin: Order Management (Protected by server-side admin authentication)
+  app.get('/api/admin/orders', requireHubAdmin, async (req: Request, res: Response) => {
+    if (!isDatabaseConfigured()) {
+      return res.json({ orders: getPersistedOrders(), storageMode: 'file-fallback' });
+    }
+    try {
+      const orders = await listAllOrdersForAdminFromDb({
+        status: typeof req.query.status === 'string' ? req.query.status : undefined,
+        limit: req.query.limit ? Number(req.query.limit) : undefined,
+      });
+      res.json({ orders, storageMode: 'postgres' });
+    } catch (err: unknown) {
+      res.status(500).json(errorPayload('Failed to list orders.', err));
+    }
+  });
+
+  app.patch('/api/admin/orders/:orderId/status', requireHubAdmin, async (req: Request, res: Response) => {
+    if (!isDatabaseConfigured()) {
+      return res.status(503).json({ error: 'Order lifecycle updates require DATABASE_URL.' });
+    }
+    const nextStatus = typeof req.body?.status === 'string' ? req.body.status : '';
+    const actor = String(res.locals.adminSubject || 'admin');
+    try {
+      const result = await updateOrderStatusByAdminInDb({
+        orderIdOrNumber: paramString(req.params.orderId),
+        nextStatus,
+        actor,
+        reason: typeof req.body?.reason === 'string' ? req.body.reason : undefined,
+      });
+      if (!result.ok) {
+        return res.status(result.status).json({ error: result.error });
+      }
+      res.json({ order: result.order });
+    } catch (err: unknown) {
+      res.status(500).json(errorPayload('Failed to update order status.', err));
+    }
+  });
+
+  app.post('/api/admin/orders/:orderId/refund', requireHubAdmin, async (req: Request, res: Response) => {
+    if (process.env.ENABLE_LIVE_PAYMENTS !== 'true') {
+      if (isDatabaseConfigured()) {
+        await writeAdminAuditLogToDb({
+          actor: String(res.locals.adminSubject || 'admin'),
+          role: 'order_manager',
+          action: 'REFUND_BLOCKED_LIVE_DISABLED',
+          entity: 'Order',
+          entityId: paramString(req.params.orderId),
+          details: 'Blocked automated gateway refund because ENABLE_LIVE_PAYMENTS is false.',
+        }).catch(() => {});
+      }
+      return res.status(403).json({
+        error: 'Automated Razorpay refunds are locked because ENABLE_LIVE_PAYMENTS is false.',
+      });
+    }
+    return res.status(501).json({
+      error: 'Live Razorpay refund API dispatch requires explicit owner activation and webhook verification.',
+    });
   });
 
   // Pincode Serviceability Engine
@@ -465,6 +916,14 @@ export function createApiApp(): express.Express {
       if ((!calculation && !Array.isArray(items)) || !shippingAddress || !paymentMethod) {
         return res.status(400).json({ error: 'Missing required order placement payload.' });
       }
+      const addrCheck = validateShippingAddress(shippingAddress);
+      if (!addrCheck.ok) {
+        return res.status(400).json({ error: addrCheck.error });
+      }
+      const allowedMethods = new Set(['UPI', 'UPI / Netbanking', 'Credit/Debit Card', 'Net Banking', 'Cash on Delivery', 'Razorpay']);
+      if (typeof paymentMethod !== 'string' || !allowedMethods.has(paymentMethod)) {
+        return res.status(400).json({ error: 'Invalid payment method.' });
+      }
       const rawItems = Array.isArray(items)
         ? items
         : Array.isArray(calculation?.verifiedItems)
@@ -477,8 +936,8 @@ export function createApiApp(): express.Express {
       const authoritativeCalc = calculateCheckout({
         items: rawItems,
         promoCode: typeof promoCode === 'string' ? promoCode : calculation?.appliedCoupon?.code,
-        pincode: typeof pincode === 'string' ? pincode : shippingAddress?.postalCode,
-        city: typeof city === 'string' ? city : shippingAddress?.city,
+        pincode: typeof pincode === 'string' ? pincode : addrCheck.value.postalCode,
+        city: typeof city === 'string' ? city : addrCheck.value.city,
         deliveryMethod: deliveryMethod === 'express' ? 'express' : 'standard',
       });
       if (!authoritativeCalc.valid || authoritativeCalc.verifiedItems.length === 0) {
@@ -494,8 +953,8 @@ export function createApiApp(): express.Express {
       if (isDatabaseConfigured()) {
         const bearer = extractBearer(req);
         const sessionUser = bearer ? await getUserBySessionToken(bearer) : null;
-        const resolvedCity = typeof city === 'string' && city.trim() ? city.trim() : (shippingAddress?.city || 'Bengaluru');
-        const resolvedPin = typeof pincode === 'string' && pincode.trim() ? pincode.trim() : (shippingAddress?.postalCode || '560038');
+        const resolvedCity = typeof city === 'string' && city.trim() ? city.trim() : addrCheck.value.city;
+        const resolvedPin = typeof pincode === 'string' && pincode.trim() ? pincode.trim() : addrCheck.value.postalCode;
         const dbResult = await createOrderInDbTransactional({
           userId: sessionUser?.id || null,
           idempotencyKey,
@@ -504,8 +963,8 @@ export function createApiApp(): express.Express {
             quantity: i.quantity,
             shadeId: i.shadeId,
           })),
-          shippingAddress,
-          paymentMethod,
+          shippingAddress: addrCheck.value,
+          paymentMethod: paymentMethod as 'UPI' | 'Credit/Debit Card' | 'Net Banking' | 'Cash on Delivery',
           promoCode: authoritativeCalc.appliedCoupon?.code,
           subtotal: authoritativeCalc.subtotal,
           shipping: authoritativeCalc.shipping,
@@ -537,10 +996,10 @@ export function createApiApp(): express.Express {
 
       const { order, duplicate } = createOrderWithIdempotency({
         calculation: authoritativeCalc,
-        shippingAddress,
-        paymentMethod,
-        city,
-        pincode,
+        shippingAddress: addrCheck.value,
+        paymentMethod: paymentMethod as 'UPI' | 'Credit/Debit Card' | 'Net Banking' | 'Cash on Delivery',
+        city: addrCheck.value.city,
+        pincode: addrCheck.value.postalCode,
         idempotencyKey,
       });
       res.status(duplicate ? 200 : 201).json(duplicate ? { ...order, duplicate: true } : order);
@@ -549,27 +1008,170 @@ export function createApiApp(): express.Express {
     }
   });
 
-  // Payment Verification
+  // Server-side Razorpay Order Creation (Test-mode only while ENABLE_LIVE_PAYMENTS !== 'true')
+  app.post('/api/payment/create-order', publicApiRateLimit, async (req: Request, res: Response) => {
+    const orderId = typeof req.body?.orderId === 'string' ? req.body.orderId.trim() : '';
+    if (!orderId) {
+      return res.status(400).json({ error: 'orderId is required.' });
+    }
+    try {
+      if (!isDatabaseConfigured()) {
+        return res.status(503).json({ error: 'Server-side Razorpay order creation requires DATABASE_URL.' });
+      }
+      const user = await requireCustomer(req, res);
+      if (!user) return;
+      const order = await getOrderDetailForUserFromDb(orderId, user.id);
+      if (!order) {
+        return res.status(404).json({ error: 'Order not found.' });
+      }
+      if (order.status !== 'Pending Payment') {
+        return res.status(409).json({ error: `Cannot create payment order for status "${String(order.status)}".` });
+      }
+      const created = await createRazorpayOrderOnServer({
+        orderNumber: String(order.order_number),
+        amountInr: Number(order.total_inr),
+        notes: { orderNumber: String(order.order_number), environment: process.env.NODE_ENV || 'development' },
+      });
+      if (!created.ok) {
+        return res.status(created.status).json({ error: created.error });
+      }
+      await linkRazorpayOrderIdInDb(String(order.id), created.razorpayOrderId);
+      res.status(201).json({
+        razorpayOrderId: created.razorpayOrderId,
+        keyId: created.keyId,
+        amountPaise: created.amountPaise,
+        currency: created.currency,
+        mode: created.mode,
+      });
+    } catch (err: unknown) {
+      res.status(500).json(errorPayload('Failed to initialize Razorpay order.', err));
+    }
+  });
+
+  // Payment Verification (never marks orders Paid in production without valid Razorpay HMAC signature)
   app.post('/api/payment/verify', publicApiRateLimit, async (req: Request, res: Response) => {
     try {
       const result = verifyPaymentServer(req.body);
-      if (isDatabaseConfigured() && req.body?.orderId) {
-        await recordPaymentVerificationInDb({
-          orderId: String(req.body.orderId),
-          gateway: String(result.gateway || req.body?.paymentMethod || 'Razorpay'),
-          gatewayOrderId: typeof req.body?.razorpayOrderId === 'string' ? req.body.razorpayOrderId : undefined,
-          gatewayPaymentId: result.paymentId || undefined,
-          verified: result.verified,
-          isSandbox: result.isSandbox,
-          rawMeta: { message: result.message },
-        });
-      } else if (req.body?.orderId) {
-        markOrderPaymentVerified(String(req.body.orderId), result.verified);
+      const isTestKey = (process.env.RAZORPAY_KEY_ID || '').startsWith('rzp_test_');
+      if (!result.isSandbox && isDatabaseConfigured() && req.body?.orderId) {
+        const orderRecord = await getOrderDetailForUserFromDb(String(req.body.orderId));
+        if (!orderRecord) {
+          return res.status(404).json({ error: 'Order not found.' });
+        }
+        const expectedRzpOrderId = orderRecord.razorpay_order_id ? String(orderRecord.razorpay_order_id) : '';
+        const providedRzpOrderId = typeof req.body?.razorpayOrderId === 'string' ? req.body.razorpayOrderId.trim() : '';
+        if (expectedRzpOrderId && providedRzpOrderId !== expectedRzpOrderId) {
+          return res.status(400).json({ error: 'Razorpay order ID does not match this order.' });
+        }
+        if (result.verified || (expectedRzpOrderId && providedRzpOrderId === expectedRzpOrderId)) {
+          await recordPaymentVerificationInDb({
+            orderId: String(req.body.orderId),
+            gateway: String(result.gateway || req.body?.paymentMethod || 'Razorpay'),
+            gatewayOrderId: providedRzpOrderId || undefined,
+            gatewayPaymentId: result.paymentId || undefined,
+            verified: result.verified,
+            isSandbox: isTestKey,
+            rawMeta: { message: result.message },
+          });
+        }
+      } else if (!result.isSandbox && req.body?.orderId && result.verified) {
+        markOrderPaymentVerified(String(req.body.orderId), true);
       }
       const status = result.verified ? 200 : result.isSandbox ? 503 : 400;
       res.status(status).json(result);
     } catch (err: unknown) {
       res.status(500).json(errorPayload('Payment verification failed.', err));
+    }
+  });
+
+  // Razorpay Signed Webhook Handler (HMAC-SHA256 rawBody + DB event deduplication)
+  app.post('/api/webhooks/razorpay', async (req: Request, res: Response) => {
+    const rawBody = (req as Request & { rawBody?: Buffer }).rawBody;
+    const signature = req.header('x-razorpay-signature');
+    const sigCheck = verifyRazorpayWebhookSignature(rawBody || Buffer.alloc(0), signature);
+    if (!sigCheck.ok) {
+      if (sigCheck.reason === 'secret-missing') {
+        return res.status(503).json({ error: 'RAZORPAY_WEBHOOK_SECRET is not configured.' });
+      }
+      return res.status(401).json({ error: 'Invalid webhook signature.' });
+    }
+    if (!isDatabaseConfigured()) {
+      return res.status(503).json({ error: 'Webhook persistence requires DATABASE_URL.' });
+    }
+
+    const payload = (req.body || {}) as {
+      event?: string;
+      payload?: {
+        payment?: { entity?: { id?: string; order_id?: string; amount?: number; status?: string } };
+      };
+    };
+    const eventType = String(payload.event || 'unknown');
+    const paymentEntity = payload.payload?.payment?.entity;
+    const payloadHash = crypto.createHash('sha256').update(rawBody || Buffer.alloc(0)).digest('hex');
+    const eventId = (req.header('x-razorpay-event-id') || payloadHash).trim().slice(0, 160);
+
+    try {
+      const claim = await claimWebhookEventInDb({
+        provider: 'razorpay',
+        eventId,
+        eventType,
+        payloadHash,
+      });
+      if (claim.duplicate) {
+        return res.status(200).json({ received: true, duplicate: true });
+      }
+
+      if (eventType === 'payment.captured' && paymentEntity?.order_id) {
+        const order = await findOrderByRazorpayOrderId(paymentEntity.order_id);
+        if (!order) {
+          await finalizeWebhookEventInDb({ provider: 'razorpay', eventId, status: 'ignored', errorMessage: 'Order not matched' });
+          return res.status(200).json({ received: true, ignored: true });
+        }
+        const expectedPaise = Math.round(order.totalInr * 100);
+        if (typeof paymentEntity.amount === 'number' && paymentEntity.amount !== expectedPaise) {
+          await finalizeWebhookEventInDb({ provider: 'razorpay', eventId, status: 'failed', errorMessage: 'Amount mismatch' });
+          return res.status(400).json({ error: 'Webhook payment amount does not match order total.' });
+        }
+        await recordPaymentVerificationInDb({
+          orderId: order.id,
+          gateway: 'Razorpay',
+          gatewayOrderId: paymentEntity.order_id,
+          gatewayPaymentId: paymentEntity.id,
+          verified: true,
+          isSandbox: (process.env.RAZORPAY_KEY_ID || '').startsWith('rzp_test_'),
+          rawMeta: { source: 'webhook', eventType },
+        });
+        await finalizeWebhookEventInDb({ provider: 'razorpay', eventId, status: 'processed' });
+        return res.status(200).json({ received: true, processed: true });
+      }
+
+      if (eventType === 'payment.failed' && paymentEntity?.order_id) {
+        const order = await findOrderByRazorpayOrderId(paymentEntity.order_id);
+        if (order && order.paymentStatus !== 'Paid') {
+          await recordPaymentVerificationInDb({
+            orderId: order.id,
+            gateway: 'Razorpay',
+            gatewayOrderId: paymentEntity.order_id,
+            gatewayPaymentId: paymentEntity.id,
+            verified: false,
+            isSandbox: (process.env.RAZORPAY_KEY_ID || '').startsWith('rzp_test_'),
+            rawMeta: { source: 'webhook', eventType },
+          });
+        }
+        await finalizeWebhookEventInDb({ provider: 'razorpay', eventId, status: 'processed' });
+        return res.status(200).json({ received: true, processed: true });
+      }
+
+      await finalizeWebhookEventInDb({ provider: 'razorpay', eventId, status: 'ignored' });
+      res.status(200).json({ received: true, ignored: true });
+    } catch (err: unknown) {
+      await finalizeWebhookEventInDb({
+        provider: 'razorpay',
+        eventId,
+        status: 'failed',
+        errorMessage: err instanceof Error ? err.message.slice(0, 300) : 'Unhandled webhook error',
+      }).catch(() => {});
+      res.status(500).json(errorPayload('Webhook processing error.', err));
     }
   });
 
