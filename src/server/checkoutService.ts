@@ -581,3 +581,148 @@ export function verifyPaymentServer(req: {
     message: 'Payment processed in development sandbox mode (configure RAZORPAY_KEY_SECRET for live verification).',
   };
 }
+
+export function validateShippingAddress(addr: unknown): { ok: true; value: ShippingAddress } | { ok: false; error: string } {
+  if (!addr || typeof addr !== 'object') {
+    return { ok: false, error: 'Shipping address is required.' };
+  }
+  const raw = addr as Record<string, unknown>;
+  const fullName = typeof raw.fullName === 'string' ? raw.fullName.trim() : '';
+  const phone = typeof raw.phone === 'string' ? raw.phone.trim() : '';
+  const addressLine1 = typeof raw.addressLine1 === 'string' ? raw.addressLine1.trim() : '';
+  const addressLine2 = typeof raw.addressLine2 === 'string' ? raw.addressLine2.trim() : undefined;
+  const city = typeof raw.city === 'string' ? raw.city.trim() : '';
+  const state = typeof raw.state === 'string' ? raw.state.trim() : '';
+  const postalCode = typeof raw.postalCode === 'string' ? raw.postalCode.replace(/\D/g, '') : '';
+  const country = typeof raw.country === 'string' && raw.country.trim() ? raw.country.trim() : 'India';
+
+  if (fullName.length < 2 || fullName.length > 120) {
+    return { ok: false, error: 'Full name must be between 2 and 120 characters.' };
+  }
+  const phoneDigits = phone.replace(/\D/g, '');
+  if (phoneDigits.length < 10 || phoneDigits.length > 13) {
+    return { ok: false, error: 'Enter a valid 10-digit Indian phone number.' };
+  }
+  if (addressLine1.length < 5 || addressLine1.length > 240) {
+    return { ok: false, error: 'Street address must be at least 5 characters.' };
+  }
+  if (city.length < 2 || city.length > 100 || state.length < 2 || state.length > 100) {
+    return { ok: false, error: 'City and state are required.' };
+  }
+  if (!/^[1-9][0-9]{5}$/.test(postalCode)) {
+    return { ok: false, error: 'Enter a valid 6-digit Indian PIN code.' };
+  }
+
+  return {
+    ok: true,
+    value: {
+      fullName,
+      phone,
+      addressLine1,
+      ...(addressLine2 ? { addressLine2: addressLine2.slice(0, 240) } : {}),
+      city,
+      state,
+      postalCode,
+      country: country.slice(0, 60),
+    },
+  };
+}
+
+export function verifyRazorpayWebhookSignature(
+  rawBody: Buffer | string,
+  signatureHeader: string | undefined,
+  webhookSecret?: string
+): { ok: boolean; reason?: string } {
+  const secret = (webhookSecret ?? process.env.RAZORPAY_WEBHOOK_SECRET ?? '').trim();
+  if (!secret) {
+    return { ok: false, reason: 'secret-missing' };
+  }
+  const providedHex = (signatureHeader || '').trim().toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(providedHex)) {
+    return { ok: false, reason: 'invalid-signature' };
+  }
+  const expectedHex = crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
+  const expectedBuf = Buffer.from(expectedHex, 'hex');
+  const providedBuf = Buffer.from(providedHex, 'hex');
+  const match = expectedBuf.length === providedBuf.length && crypto.timingSafeEqual(expectedBuf, providedBuf);
+  return match ? { ok: true } : { ok: false, reason: 'signature-mismatch' };
+}
+
+export function checkRazorpayKeyMode(): {
+  configured: boolean;
+  isLiveKey: boolean;
+  isTestKey: boolean;
+  livePaymentsEnabled: boolean;
+} {
+  const keyId = (process.env.RAZORPAY_KEY_ID || '').trim();
+  const keySecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
+  const configured = Boolean(keyId && keySecret);
+  return {
+    configured,
+    isLiveKey: keyId.startsWith('rzp_live_'),
+    isTestKey: keyId.startsWith('rzp_test_'),
+    livePaymentsEnabled: process.env.ENABLE_LIVE_PAYMENTS === 'true',
+  };
+}
+
+export async function createRazorpayOrderOnServer(input: {
+  orderNumber: string;
+  amountInr: number;
+  notes?: Record<string, string>;
+}): Promise<
+  | { ok: true; razorpayOrderId: string; keyId: string; amountPaise: number; currency: 'INR'; mode: 'test' | 'live' }
+  | { ok: false; status: number; error: string }
+> {
+  const modeInfo = checkRazorpayKeyMode();
+  if (!modeInfo.configured) {
+    return { ok: false, status: 503, error: 'Razorpay credentials are not configured on this environment.' };
+  }
+  if (!modeInfo.livePaymentsEnabled && !modeInfo.isTestKey) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Live Razorpay payments are locked because ENABLE_LIVE_PAYMENTS is false. Use rzp_test_ credentials for test mode.',
+    };
+  }
+  const amountPaise = Math.round(Number(input.amountInr) * 100);
+  if (!Number.isInteger(amountPaise) || amountPaise < 100) {
+    return { ok: false, status: 400, error: 'Order amount must be at least ₹1.00 for Razorpay order creation.' };
+  }
+
+  const keyId = (process.env.RAZORPAY_KEY_ID || '').trim();
+  const keySecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
+  const auth = Buffer.from(`${keyId}:${keySecret}`, 'utf8').toString('base64');
+
+  try {
+    const res = await fetch('https://api.razorpay.com/v1/orders', {
+      method: 'POST',
+      headers: {
+        Authorization: `Basic ${auth}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        amount: amountPaise,
+        currency: 'INR',
+        receipt: input.orderNumber.slice(0, 40),
+        notes: input.notes || {},
+      }),
+    });
+    if (!res.ok) {
+      return { ok: false, status: 502, error: 'Failed to create payment order with Razorpay.' };
+    }
+    const data = (await res.json()) as { id?: string; amount?: number };
+    if (!data.id) {
+      return { ok: false, status: 502, error: 'Invalid response received from Razorpay order API.' };
+    }
+    return {
+      ok: true,
+      razorpayOrderId: data.id,
+      keyId,
+      amountPaise: typeof data.amount === 'number' ? data.amount : amountPaise,
+      currency: 'INR',
+      mode: modeInfo.isTestKey ? 'test' : 'live',
+    };
+  } catch {
+    return { ok: false, status: 502, error: 'Unable to reach Razorpay API.' };
+  }
+}

@@ -14,15 +14,21 @@ export function getPool(): Pool | null {
   if (!isDatabaseConfigured()) return null;
   if (!pool) {
     const connectionString = (process.env.DATABASE_URL || '').trim();
+    const isServerless = Boolean(process.env.VERCEL);
     const useSsl =
       process.env.DATABASE_SSL === 'true' ||
       (process.env.NODE_ENV === 'production' && !connectionString.includes('127.0.0.1') && !connectionString.includes('localhost'));
 
+    const defaultMax = isServerless ? '3' : '10';
+    const parsedMax = parseInt(process.env.DATABASE_POOL_MAX || defaultMax, 10);
+    const safeMax = Number.isFinite(parsedMax) && parsedMax > 0 ? Math.min(parsedMax, 50) : Number(defaultMax);
+
     const createdPool = new Pool({
       connectionString,
-      max: parseInt(process.env.DATABASE_POOL_MAX || '10', 10),
-      idleTimeoutMillis: 30_000,
-      connectionTimeoutMillis: 5_000,
+      max: safeMax,
+      idleTimeoutMillis: isServerless ? 15_000 : 30_000,
+      connectionTimeoutMillis: 8_000,
+      statement_timeout: 10_000,
       ssl: useSsl ? { rejectUnauthorized: process.env.DATABASE_SSL_REJECT_UNAUTHORIZED !== 'false' } : undefined,
     });
     createdPool.on('error', (err) => {
@@ -110,6 +116,7 @@ export async function checkDatabaseHealth(): Promise<{
   configured: boolean;
   connected: boolean;
   migrationsApplied: boolean;
+  migrationsCount?: number;
   error?: string;
 }> {
   if (!isDatabaseConfigured()) {
@@ -117,7 +124,16 @@ export async function checkDatabaseHealth(): Promise<{
   }
   try {
     await dbQuery('SELECT 1');
-    return { configured: true, connected: true, migrationsApplied: initialized };
+    let migrationsCount: number | undefined;
+    let migrationsApplied = initialized;
+    try {
+      const migRes = await dbQuery<{ cnt: number }>(`SELECT COUNT(*)::int AS cnt FROM schema_migrations`);
+      migrationsCount = Number(migRes.rows[0]?.cnt || 0);
+      migrationsApplied = migrationsCount > 0;
+    } catch {
+      migrationsApplied = false;
+    }
+    return { configured: true, connected: true, migrationsApplied, migrationsCount };
   } catch (err) {
     return {
       configured: true,

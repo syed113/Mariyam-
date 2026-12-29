@@ -1,53 +1,48 @@
-# Mobile & Responsive Verification Report — Mariyam Maquillage
+# Mobile & Desktop Responsiveness Report — Mariyam Maquillage
 
-**Verification Date:** 2026-12-28  
-**Tooling:** Python Playwright (headless Chromium) + Browser Subagent live verification on https://mariyam-phi.vercel.app/  
-**Test Routes:** `/`, `/shop`, `/product/royal-silk-luminous-foundation`, `/checkout` (plus 19 routes checked at `1440×900` and `375×812` in baseline).
+**Audit Date:** 2026-12-29  
+**Browser Engine:** Playwright Chromium (headless) against built production bundle (`npm run build` + `NODE_ENV=production tsx server.ts`)  
+**Total Viewport/Route Checks:** **`65`**  
+**Horizontal Overflow Failures (`scrollWidth > innerWidth + 1`):** **`0`**  
+**Blank Page Failures (`bodyTextLen < 40`):** **`0`**  
+**Broken Images (`naturalWidth === 0`):** **`0`**  
+**Uncaught JS `pageerror`s:** **`0`**  
+**Interactive E2E (`Add to Bag` → `/checkout` at `390x844`):** **PASS**
 
-## 1. Viewport Matrix (All 11 Required Sizes)
-| Viewport | `/` Home | `/shop` | `/product/:slug` | `/checkout` | Horizontal Overflow | Blank Side Gap |
-|---|---|---|---|---|---|---|
-| `320×568` | PASS | PASS | PASS | PASS | `0 px` | `0 px` |
-| `360×740` | PASS | PASS | PASS | PASS | `0 px` | `0 px` |
-| `375×812` | PASS | PASS | PASS | PASS | `0 px` | `0 px` |
-| `390×844` | PASS | PASS | PASS | PASS | `0 px` | `0 px` |
-| `414×896` | PASS | PASS | PASS | PASS | `0 px` | `0 px` |
-| `430×932` | PASS | PASS | PASS | PASS | `0 px` | `0 px` |
-| `768×1024` | PASS | PASS | PASS | PASS | `0 px` | `0 px` |
-| `1024×768` | PASS | PASS | PASS | PASS | `0 px` | `0 px` |
-| `1280×800` | PASS | PASS | PASS | PASS | `0 px` | `0 px` |
-| `1440×900` | PASS | PASS | PASS | PASS | `0 px` | `0 px` |
-| `1920×1080` | PASS | PASS | PASS | PASS | `0 px` | `0 px` |
+---
 
-Total viewport checks: **44/44 PASS** (`overflowPx = 0`, `gap = 0`).
+## 1. Viewports & Routes Matrix
 
-## 2. Browser Zoom Matrix (All 6 Required Levels)
-Simulated effective CSS viewport scaling (`base_width / zoom_factor`):
-
-| Base Viewport | Zoom | Effective CSS Viewport | Overflow | Gap | Result |
+| Viewport | Size | Routes Audited | Horizontal Overflow | Blank Pages | Broken Images |
 |---|---|---|---|---|---|
-| `1440×900` | `80%` | `1800×1125` | `0 px` | `0 px` | PASS |
-| `1440×900` | `90%` | `1600×1000` | `0 px` | `0 px` | PASS |
-| `1440×900` | `100%` | `1440×900` | `0 px` | `0 px` | PASS |
-| `1440×900` | `110%` | `1309×818` | `0 px` | `0 px` | PASS |
-| `1440×900` | `125%` | `1152×720` | `0 px` | `0 px` | PASS |
-| `1440×900` | `150%` | `960×600` | `0 px` | `0 px` | PASS |
-| `390×844` | `80%` | `488×1055` | `0 px` | `0 px` | PASS |
-| `390×844` | `90%` | `433×938` | `0 px` | `0 px` | PASS |
-| `390×844` | `100%` | `390×844` | `0 px` | `0 px` | PASS |
-| `390×844` | `110%` | `355×767` | `0 px` | `0 px` | PASS |
-| `390×844` | `125%` | `312×675` | `0 px` | `0 px` | PASS |
-| `390×844` | `150%` | `260×563` | `0 px` | `0 px` | PASS |
+| Extra-small mobile | `320x740` | `/`, `/shop`, `/product/royal-silk-luminous-foundation`, `/beauty-personal-care`, `/lilium`, `/quiz`, `/checkout`, `/account`, `/admin` | `0` | `0` | `0` |
+| Small Android | `360x780` | `/`, `/shop`, `/product/royal-silk-luminous-foundation`, `/account`, `/checkout` | `0` | `0` | `0` |
+| iPhone SE/Mini | `375x812` | All 9 routes | `0` | `0` | `0` |
+| Modern mobile | `390x844` | All 5 core routes + E2E add-to-bag/checkout | `0` | `0` | `0` |
+| Large mobile | `430x932` | `/`, `/shop`, `/product/royal-silk-luminous-foundation`, `/account`, `/checkout` | `0` | `0` | `0` |
+| Tablet portrait | `768x1024` | All 9 routes | `0` | `0` | `0` |
+| Tablet landscape / small laptop | `1024x768` | `/`, `/shop`, `/product/royal-silk-luminous-foundation`, `/account`, `/checkout` | `0` | `0` | `0` |
+| Standard laptop | `1366x768` | All 9 routes | `0` | `0` | `0` |
+| Full HD desktop | `1920x1080` | All 9 routes | `0` | `0` | `0` |
 
-Total zoom checks: **12/12 PASS**.
+*(Note: Console logged `65` occurrences of `net::ERR_CERT_AUTHORITY_INVALID` — 1 per route load — caused by the remote VM sandbox proxy CA certificate intercepting an external CDN/font origin in headless Chromium, not by application JavaScript errors. Zero `pageerror` exceptions occurred.)*
 
-## 3. Specific Mobile & Desktop Visual Fixes Applied
-- **Floating AI Chatbot (`BeautyAdvisorChatbot.tsx`)**: Replaced wide desktop pill that occluded *"Clean, Cruelty-Free Actives"*, footer SSL text, and PDP pincode `Check` button with a sleek circular avatar trigger (`36px` mobile / `42px` desktop avatar inside thin gold border, `bottom: 70px` mobile / `20px` desktop, `right: 10px` mobile / `18px` desktop).
-- **PDP Pincode Checker (`ProductDetailPage.tsx`)**: Constrained 6-digit pincode `TextField` to `flex: { xs: 1, sm: '0 1 240px' }` so the `Check` button stays compact and completely clear of the floating AI avatar.
-- **Hero Promo Badge (`HomePage.tsx`)**: Changed mobile (`xs`) positioning from `absolute` (`bottom: -15px`, hanging past card border) to clean in-flow `relative` with `mt: 1.5`.
-- **Category Grid Symmetry (`visualAssets.ts`, `HomePage.tsx`)**: Added 8th `Lilium Professional` card (`/lilium`) so desktop renders a balanced `4×2` grid with zero blank orphan slot.
-- **AI Suite Mobile CTA (`HomePage.tsx`)**: Centered multi-line `"OPEN LIVE CHAT ADVISOR"` label on narrow phones.
-- **Footer Clearance (`Footer.tsx`)**: Increased bottom padding (`pb: { xs: 11, md: 9 }`) to keep copyright/payment badges unobstructed above mobile bottom nav and compact AI button.
-- **App Shell Height (`App.tsx`)**: Updated `minHeight: '100vh'` → `'100dvh'` for accurate mobile browser toolbar sizing.
-- **Dead Mobile Bottom Nav Search (`App.tsx`, `Navbar.tsx`)**: Mounted `<SearchOverlay />` so tapping **Search** on mobile bottom nav opens the search dialog cleanly.
-- **Notes**: `lilium/catalog` pages 21–40 use `loading="lazy"` intentionally; all 40 `.webp` page files are verified present on disk in `public/images/products/lilium/pages/`.
+---
+
+## 2. Visual Screenshot Inspection Findings
+
+Screenshots were captured and directly inspected for `home_320.png`, `home_768.png`, `home_1366.png`, `home_1920.png`, `shop_375.png`, `pdp_375.png`, `checkout_375.png`, `account_375.png`, and `admin_1366.png`:
+
+- **`home_1366.png`, `home_1920.png`, `home_768.png`:** Balanced luxury hero layout, crisp typography, no unexplained blank regions, floating AI advisor clear of hero CTAs and bottom nav bar.
+- **`home_320.png`:** Clean zero-overflow layout. Minor expected narrow-screen behavior: navbar brand truncates smoothly with ellipsis (`MARIYAM MAQUIL...`) at `320px` (renders in full at `375px+`), and the fixed bottom-right floating AI Beauty Advisor bubble slightly overlaps the right edge of the `TAKE 60-SEC BEAUTY QUIZ` button at initial scroll position (`scrollY = 0`). Scrolling clears the button cleanly.
+- **`checkout_375.png`:** Clean empty-bag state with clear `RETURN TO SHOP` button and unobstructed bottom nav bar.
+- **`account_375.png`:** Displays honest **`Preview Profile`** pill badge alongside `SIGN IN` / `CREATE ACCOUNT` controls when `DATABASE_URL` is not configured.
+- **`pdp_375.png`:** Clean non-overlapping thumbnail gallery, legible `24% OFF` and `ATELIER EXCLUSIVE` badges, **confirms open content defect** that `mm-prod-1` (*Royal Silk Luminous Foundation SPF 25*) uses stock bottle imagery showing shampoo/conditioner bottles (`Repair & Protect`) — tracked in `CATALOGUE_INTEGRITY_REPORT.md` and `FINAL_LAUNCH_BLOCKERS.md`.
+- **`shop_375.png`:** Capture occurred mid-lazy-load spinner (`700ms` wait before chunk finished decoding on first hit); DOM metrics verified zero overflow and non-empty render across all viewports.
+- **`admin_1366.png`:** Renders cleanly with zero overflow; **UX observation logged**: unauthenticated `/admin` shows a static demo overview (`Aanya Sen (Sign in for Server Ops)`) before login, though all `/api/admin/*` routes strictly enforce `401` server-side.
+
+---
+
+## 3. Prior PR #4 Fixes Preserved
+
+All responsive fixes merged in PR #4 (`21d60b1`) — `minHeight: '100dvh'`, `overflowX: 'clip'` on the root shell, `minWidth: 0` on flex main, responsive hero/grid/card sizing, and `object-fit: contain` on product imagery — remain intact and verified.

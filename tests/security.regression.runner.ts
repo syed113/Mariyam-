@@ -4,7 +4,14 @@
 import { validateBulkImport, commitBulkImport, deleteServerProduct, updateWarehouseStock } from '../src/server/adminService';
 import { appendConsentRevocation } from '../src/server/aiHubService';
 import { updateBpcProduct, linkDriveAssetToBpcSku } from '../src/server/bpcService';
-import { verifyPaymentServer, validatePromoCode } from '../src/server/checkoutService';
+import crypto from 'node:crypto';
+import {
+  verifyPaymentServer,
+  validatePromoCode,
+  verifyRazorpayWebhookSignature,
+  createRazorpayOrderOnServer,
+  validateShippingAddress,
+} from '../src/server/checkoutService';
 import {
   claimInitialPasscode,
   verifyAdminPasscode,
@@ -133,6 +140,35 @@ async function run() {
 
   if (prevAdminKey === undefined) delete process.env.ADMIN_HUB_KEY;
   else process.env.ADMIN_HUB_KEY = prevAdminKey;
+
+  // 10. Razorpay webhook HMAC raw-body verification
+  const rawWebhookPayload = Buffer.from(JSON.stringify({ event: 'payment.captured', payload: { payment: { entity: { id: 'pay_1' } } } }), 'utf8');
+  const webhookSecret = 'whsec_test_secret_123456';
+  const goodWebhookSig = crypto.createHmac('sha256', webhookSecret).update(rawWebhookPayload).digest('hex');
+  check(verifyRazorpayWebhookSignature(rawWebhookPayload, goodWebhookSig, webhookSecret).ok === true, 'Valid Razorpay webhook HMAC-SHA256 signature accepted');
+  check(verifyRazorpayWebhookSignature(rawWebhookPayload, '0'.repeat(64), webhookSecret).ok === false, 'Invalid Razorpay webhook HMAC-SHA256 signature rejected');
+  check(verifyRazorpayWebhookSignature(rawWebhookPayload, goodWebhookSig, '').reason === 'secret-missing', 'Webhook verification refuses unsigned payloads when secret is unset');
+
+  // 11. Live Razorpay key refused when ENABLE_LIVE_PAYMENTS !== 'true'
+  const prevKeyId = process.env.RAZORPAY_KEY_ID;
+  const prevKeySec = process.env.RAZORPAY_KEY_SECRET;
+  const prevLiveFlag = process.env.ENABLE_LIVE_PAYMENTS;
+  process.env.RAZORPAY_KEY_ID = 'rzp_live_blocked_probe';
+  process.env.RAZORPAY_KEY_SECRET = 'dummy_secret';
+  process.env.ENABLE_LIVE_PAYMENTS = 'false';
+  const liveLock = await createRazorpayOrderOnServer({ orderNumber: 'MM-IN-999999', amountInr: 1899 });
+  check(!liveLock.ok && liveLock.status === 403, 'createRazorpayOrderOnServer refuses rzp_live_ keys when ENABLE_LIVE_PAYMENTS=false');
+  if (prevKeyId === undefined) delete process.env.RAZORPAY_KEY_ID;
+  else process.env.RAZORPAY_KEY_ID = prevKeyId;
+  if (prevKeySec === undefined) delete process.env.RAZORPAY_KEY_SECRET;
+  else process.env.RAZORPAY_KEY_SECRET = prevKeySec;
+  if (prevLiveFlag === undefined) delete process.env.ENABLE_LIVE_PAYMENTS;
+  else process.env.ENABLE_LIVE_PAYMENTS = prevLiveFlag;
+
+  // 12. Shipping address validation enforces valid Indian PIN code and phone
+  const badAddr = validateShippingAddress({ fullName: 'Aanya', phone: '123', addressLine1: 'MG Road', city: 'Bengaluru', state: 'Karnataka', postalCode: '000123' });
+  const goodAddr = validateShippingAddress({ fullName: 'Aanya Sen', phone: '+91 98450 12345', addressLine1: '100 Feet Road, Indiranagar', city: 'Bengaluru', state: 'Karnataka', postalCode: '560038' });
+  check(!badAddr.ok && goodAddr.ok, 'validateShippingAddress rejects invalid phone/PIN and accepts valid Indian address');
 
   console.log('\n======================================================');
   console.log(` SECURITY RESULTS: ${passed} PASSED, ${failed} FAILED`);
