@@ -1,7 +1,7 @@
 /**
  * Vercel Serverless Function entry point for all /api/* routes.
- * Reuses the exact Express 5 app exported by server.ts without starting a standalone listener.
+ * Imports the Express 5 API app directly with explicit ESM resolution and zero Vite dev-server imports.
  */
-import app from '../server';
+import app from '../src/server/app.js';
 
 export default app;

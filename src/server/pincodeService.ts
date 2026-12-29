@@ -1,4 +1,4 @@
-import { PincodeInfo } from '../types';
+import { PincodeInfo } from '../types/index.js';
 
 interface PincodeRule {
   city: string;

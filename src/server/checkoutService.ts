@@ -1,10 +1,10 @@
 import crypto from 'crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { MASTER_PRODUCTS_CATALOG } from '../data/catalogData';
-import { getBpcProductByIdOrSku } from './bpcService';
-import { lookupPincode } from './pincodeService';
-import { ShippingAddress, Order, PaymentVerificationResult } from '../types';
+import { MASTER_PRODUCTS_CATALOG } from '../data/catalogData.js';
+import { getBpcProductByIdOrSku } from './bpcService.js';
+import { lookupPincode } from './pincodeService.js';
+import { ShippingAddress, Order, PaymentVerificationResult } from '../types/index.js';
 
 export interface CartCalculationItem {
   productId: string;

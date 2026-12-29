@@ -48,6 +48,9 @@ jobs:
       - name: Security regression tests
         run: npm run test:security
 
+      - name: Vercel serverless ESM regression tests
+        run: npm run test:serverless
+
       - name: Catalogue validation & mapping tests
         run: npm run validate:catalogue && npm run test:catalogue
 

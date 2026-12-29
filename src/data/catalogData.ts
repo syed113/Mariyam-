@@ -1,6 +1,6 @@
-import { Department, Product, ProductShade, PincodeInfo, Article, UserReview, Order, ProductQuestion } from '../types';
-import { getSubcategoryImages, HERO_ASSETS } from './visualAssets';
-import { LILIUM_PRODUCTS } from './liliumCatalogData';
+import { Department, Product, ProductShade, PincodeInfo, Article, UserReview, Order, ProductQuestion } from '../types/index.js';
+import { getSubcategoryImages, HERO_ASSETS } from './visualAssets.js';
+import { LILIUM_PRODUCTS } from './liliumCatalogData.js';
 
 // =================================================================
 // 1. PINCODE DATABASE (BENGALURU & BHOPAL FOCUS + MAJOR INDIAN CITIES)

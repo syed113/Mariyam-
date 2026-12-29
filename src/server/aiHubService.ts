@@ -26,7 +26,7 @@ import {
   VENDOR_TARGET_TRADES,
   VENDOR_INQUIRY_STATUSES,
   CONSENT_NOTICE_VERSION,
-} from '../types/aiHub';
+} from '../types/aiHub.js';
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100;

@@ -1,4 +1,4 @@
-import { Department, Product } from '../types';
+import { Department, Product } from '../types/index.js';
 
 export interface LiliumCatalogPage {
   page: number;

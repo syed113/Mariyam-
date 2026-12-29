@@ -4,15 +4,15 @@ import {
   BEAUTY_PERSONAL_CARE_CATALOG,
   BUSINESS_AUTH_DATE,
   validateBpcCatalog,
-} from '../data/beautyPersonalCareData';
+} from '../data/beautyPersonalCareData.js';
 import {
   BusinessAuthorizationRecord,
   Product,
   ProductImageSource,
   ProductShade,
   SupplierDocumentRef,
-} from '../types';
-import { logAuditAction } from './adminService';
+} from '../types/index.js';
+import { logAuditAction } from './adminService.js';
 
 function cloneCatalog(items: Product[]): Product[] {
   return JSON.parse(JSON.stringify(items)) as Product[];
