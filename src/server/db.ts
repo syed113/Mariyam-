@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
 
 let pool: Pool | null = null;
@@ -17,13 +18,17 @@ export function getPool(): Pool | null {
       process.env.DATABASE_SSL === 'true' ||
       (process.env.NODE_ENV === 'production' && !connectionString.includes('127.0.0.1') && !connectionString.includes('localhost'));
 
-    pool = new Pool({
+    const createdPool = new Pool({
       connectionString,
       max: parseInt(process.env.DATABASE_POOL_MAX || '10', 10),
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 5_000,
       ssl: useSsl ? { rejectUnauthorized: process.env.DATABASE_SSL_REJECT_UNAUTHORIZED !== 'false' } : undefined,
     });
+    createdPool.on('error', (err) => {
+      console.error('[Mariyam Maquillage DB] Idle pool client error:', err instanceof Error ? err.message : String(err));
+    });
+    pool = createdPool;
   }
   return pool;
 }
@@ -65,7 +70,7 @@ export async function runMigrations(): Promise<{ applied: string[]; skipped: boo
   }
 
   const cwdMigrations = path.resolve(process.cwd(), 'db', 'migrations');
-  const moduleDir = path.dirname(new URL(import.meta.url).pathname);
+  const moduleDir = path.dirname(fileURLToPath(import.meta.url));
   const relMigrations = path.resolve(moduleDir, '..', '..', 'db', 'migrations');
   const migrationsDir = fs.existsSync(cwdMigrations) ? cwdMigrations : relMigrations;
   if (!fs.existsSync(migrationsDir)) {

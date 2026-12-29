@@ -1,11 +1,11 @@
 # Release Blockers — Mariyam Maquillage
 
-Current Release Status: **CONDITIONALLY READY — PR #5 PENDING MERGE & VERCEL ENV SETUP** (Vercel serverless `/api/*` adapter, production payment guard, multi-instance HMAC signing, and Checkout/Account API wiring are implemented and verified locally; live `https://mariyam-phi.vercel.app/api/*` remains unverified until PR #5 deploys to Vercel, and production PostgreSQL / owner credentials remain **BLOCKED**).
+Current Release Status: **ISOLATED PREVIEW VERIFICATION PENDING PR #6 & VERCEL ENV SETUP** (Wave 6 fixed the `@vercel/node` Node 24 ESM startup crash locally and against PostgreSQL 16; production PostgreSQL / owner credentials remain **BLOCKED**).
 
 ## External Owner Credentials & Hosting (BLOCKED)
-1. **Vercel Backend Deployment (`api/index.ts` pending PR #5 merge & live verification)**
-   - Root cause of HTTP `404` on `/api/*` fixed in PR #5 (`api/index.ts` + `vercel.json` `/api/(.*)` rewrite + exported `createApiApp()` from `server.ts` + `/tmp/mm-data` read-only FS handling).
-   - **Action needed:** Merge PR #5 and verify `/api/health`, `/api/config/public`, and `/api/products` on the live Vercel deployment.
+1. **Vercel Backend Deployment (`api/index.ts` ESM crash fixed on `fix/vercel-serverless-esm`)**
+   - Wave 6 resolved the Node 24 `ERR_MODULE_NOT_FOUND` / `ERR_IMPORT_ATTRIBUTE_MISSING` startup crash (`api/index.ts` -> `src/server/app.js`, explicit `.js` imports, TS image manifest, `vite` excluded from trace, `test:serverless` `6/6` pass).
+   - **Action needed:** Verify the isolated Vercel Preview deployment for PR #6 (requires Vercel authentication if Preview Protection/SSO is active) and, once approved, merge PR #6 to update Production.
 2. **`DATABASE_URL` (Production PostgreSQL 14+/16+)**
    - Schema, lazy serverless migration runner, transactional stock locking, and multi-instance persistence are verified locally against PostgreSQL 16 (`23/23`), awaiting production Neon / Supabase / Cloud SQL provisioning in Vercel env vars.
 3. **`GEMINI_API_KEY`**

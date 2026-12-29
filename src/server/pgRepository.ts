@@ -1,9 +1,9 @@
 import crypto from 'node:crypto';
 import { PoolClient } from 'pg';
-import { dbQuery, withTransaction } from './db';
-import { MASTER_PRODUCTS_CATALOG } from '../data/catalogData';
-import { BEAUTY_PERSONAL_CARE_CATALOG } from '../data/beautyPersonalCareData';
-import { Order, Product, ShippingAddress } from '../types';
+import { dbQuery, withTransaction } from './db.js';
+import { MASTER_PRODUCTS_CATALOG } from '../data/catalogData.js';
+import { BEAUTY_PERSONAL_CARE_CATALOG } from '../data/beautyPersonalCareData.js';
+import { Order, Product, ShippingAddress } from '../types/index.js';
 
 function hashPassword(password: string, saltHex: string): string {
   return crypto.scryptSync(password, saltHex, 64).toString('hex');
@@ -42,8 +42,14 @@ function mapDbUser(row: Record<string, unknown>): DbUser {
 // ==========================================
 export async function seedCatalogIfEmpty(): Promise<{ productsSeeded: number }> {
   let productsSeeded = 0;
+  const expectedBaseline = MASTER_PRODUCTS_CATALOG.length + BEAUTY_PERSONAL_CARE_CATALOG.length;
 
   await withTransaction(async (client) => {
+    const existingCountRes = await client.query<{ cnt: number }>(`SELECT COUNT(*)::int AS cnt FROM products`);
+    if (Number(existingCountRes.rows[0]?.cnt || 0) >= expectedBaseline) {
+      return;
+    }
+
     const insertProduct = async (p: Product, source: 'main' | 'bpc') => {
       const price = source === 'bpc' ? (p.b2cPrice ?? p.price) : p.price;
       const mrp = p.mrp ?? 0;

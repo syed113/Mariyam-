@@ -238,5 +238,5 @@ export {
   LILIUM_FALLBACK_IMAGE,
   handleLiliumImageError,
   getLiliumPageEntry,
-} from './liliumCatalog';
+} from './liliumCatalog.js';
 

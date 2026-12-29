@@ -311,7 +311,15 @@ for (const k of skus) {
   };
 }
 
+const MANIFEST_TS_OUT = path.resolve('src/data/indiaCosmeticsImagesManifest.ts');
 fs.writeFileSync(MANIFEST_OUT, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+fs.writeFileSync(
+  MANIFEST_TS_OUT,
+  `// Auto-generated from src/data/indiaCosmeticsImages.json via scripts/import-india-cosmetics.mjs\n` +
+    `// Exported as a TypeScript module so both Vite browser builds and Vercel Node.js 24 native ESM load without JSON import attributes.\n` +
+    `export const INDIA_COSMETICS_IMAGE_MANIFEST: Record<string, unknown> = ${JSON.stringify(manifest, null, 2)};\n`,
+  'utf8'
+);
 
 console.log('=== INDIA COSMETICS IMAGE IMPORT COMPLETE ===');
 console.log('Mode:', dryRun ? 'DRY RUN' : 'APPLY');

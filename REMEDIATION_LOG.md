@@ -1,5 +1,20 @@
 # Remediation Log — Mariyam Maquillage
 
+## Wave 6 — Vercel Node 24.x ESM Function Invocation Fix (`fix/vercel-serverless-esm`, branched from `origin/main` `672cae0`)
+1. **Root Cause Established & Fixed (`FUNCTION_INVOCATION_FAILED` / exit code 1)**:
+   - Because `package.json` uses `"type": "module"` while root `tsconfig.json` uses `"module": "ESNext", "moduleResolution": "bundler"`, Vercel `@vercel/node` compiled `api/index.ts`, `server.ts`, `src/server/*.ts`, and `src/data/*.ts` individually with extensionless relative imports (`import app from '../server'`, etc.) and a bare JSON ESM import (`./indiaCosmeticsImages.json`), crashing Node 24 native ESM on cold start (`ERR_MODULE_NOT_FOUND`, followed by `ERR_IMPORT_ATTRIBUTE_MISSING`).
+   - Extracted the Express API router into [`src/server/app.ts`](src/server/app.ts) (`createApiApp` + default export) with zero `vite` or listener imports, kept `server.ts` as the local Vite dev / static `dist/` bootstrapper, and pointed `api/index.ts` directly to `../src/server/app.js` (cutting traced serverless files from `862` to `447` and removing `vite` devDependency from the Lambda trace).
+   - Added explicit `.js` / `index.js` extensions to all relative imports across `api/index.ts`, `server.ts`, `src/server/*.ts`, and `src/data/*.ts`.
+   - Generated [`src/data/indiaCosmeticsImagesManifest.ts`](src/data/indiaCosmeticsImagesManifest.ts) from `src/data/indiaCosmeticsImages.json` (and updated `scripts/import-india-cosmetics.mjs` + `src/data/beautyPersonalCareData.ts`) so Vite, `tsc` 5.2, and Node 24 native ESM load the 50-SKU BPC manifest cleanly without JSON import attributes.
+2. **Serverless Database & Error Handling Hardening**:
+   - `src/server/db.ts`: Switched `import.meta.url` path resolution to `fileURLToPath`, attached `pool.on('error', ...)` so idle serverless PostgreSQL disconnects never crash the Node process.
+   - `src/server/pgRepository.ts`: Fast-pathed `seedCatalogIfEmpty()` when baseline products are already present (1 `COUNT` query instead of 590 roundtrips).
+   - `src/server/app.ts`: Wrapped `/api/health`, `/api/auth/me`, and `/api/orders/me` DB calls in `try/catch` so unavailable DB states always return controlled JSON.
+3. **Regression Coverage & CI**:
+   - Added `tests/vercel-serverless.runner.ts` (`npm run test:serverless`) and wired it into `.github/workflows/ci.yml`. Verified `@vercel/node`-equivalent TypeScript output running in native `node` without `tsx` across no-DB, unreachable-DB, and live PostgreSQL 16 scenarios (`6/6` pass).
+
+---
+
 ## Wave 5 — Vercel Serverless Backend Cutover & Real API Integration (`fix/vercel-backend-api`, branched from `origin/main` `21d60b1`)
 1. **Vercel `/api/*` 404 Root Cause Fix**:
    - `server.ts`: Extracted and exported `createApiApp()` (plus `export default defaultApp;`), guarded `startServer()` / `app.listen()` behind `isDirectEntry && !process.env.VERCEL`, added lazy cached `ensureDatabaseInitialized()` middleware for warm serverless containers, added `process.env.VERCEL_URL` to CORS origins, and enhanced `/api/health` with `runtime`, `razorpayConfigured`, and `storageMode`.

@@ -5,7 +5,7 @@ import {
   LILIUM_PRODUCTS,
   liliumPageUrl,
   liliumThumbUrl,
-} from './liliumCatalogData';
+} from './liliumCatalogData.js';
 
 export interface LiliumAssetManifestEntry {
   page: number;

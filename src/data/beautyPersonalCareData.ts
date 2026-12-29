@@ -4,8 +4,8 @@ import {
   Product,
   ProductImageSource,
   SupplierDocumentRef,
-} from '../types';
-import rawManifest from './indiaCosmeticsImages.json';
+} from '../types/index.js';
+import { INDIA_COSMETICS_IMAGE_MANIFEST } from './indiaCosmeticsImagesManifest.js';
 
 export const BPC_COLLECTION_NAME = 'Beauty & Personal Care';
 
@@ -55,7 +55,7 @@ interface ManifestEntry {
   }[];
 }
 
-const IMAGE_MANIFEST = rawManifest as Record<string, ManifestEntry>;
+const IMAGE_MANIFEST = INDIA_COSMETICS_IMAGE_MANIFEST as Record<string, ManifestEntry>;
 
 interface RateSheetRow {
   sku: string;

@@ -1,4 +1,4 @@
-import { MASTER_PRODUCTS_CATALOG } from '../data/catalogData';
+import { MASTER_PRODUCTS_CATALOG } from '../data/catalogData.js';
 import {
   Product,
   Order,
@@ -8,7 +8,7 @@ import {
   BulkImportReport,
   BulkImportRow,
   UserRole,
-} from '../types';
+} from '../types/index.js';
 
 // In-memory server state with initial seeds
 const serverProducts: Product[] = [...MASTER_PRODUCTS_CATALOG];

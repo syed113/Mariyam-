@@ -1,6 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
-import { VERIFIED_CONSUMER_CATALOG } from '../data/catalogData';
-import { Product } from '../types';
+import { VERIFIED_CONSUMER_CATALOG } from '../data/catalogData.js';
+import { Product } from '../types/index.js';
 
 let genAI: GoogleGenAI | null = null;
 
