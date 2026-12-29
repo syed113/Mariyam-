@@ -156,10 +156,19 @@ async function run() {
         const { port } = srv.address();
         const base = 'http://127.0.0.1:' + port;
 
-        const health = await (await fetch(base + '/api/health')).json();
+        const healthRes = await fetch(base + '/api/health');
+        assert.equal(healthRes.headers.get('x-powered-by'), null);
+        const health = await healthRes.json();
         assert.equal(health.status, 'healthy');
         assert.equal(health.runtime, 'vercel-serverless');
         assert.equal(health.storageMode, 'ephemeral-serverless');
+
+        const webhookRes = await fetch(base + '/api/webhooks/razorpay', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ event: 'payment.captured' }),
+        });
+        assert.equal(webhookRes.status, 503);
 
         const cfg = await (await fetch(base + '/api/config/public')).json();
         assert.equal(cfg.databaseConfigured, false);

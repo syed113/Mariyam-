@@ -12,14 +12,28 @@ import {
   runMigrations,
 } from '../src/server/db';
 import {
+  addUserWishlistItemInDb,
+  cancelOrderInDbTransactional,
+  changePasswordInDb,
+  claimWebhookEventInDb,
   createOrderInDbTransactional,
+  createUserAddressInDb,
+  getBeautyProfileFromDb,
+  getOrderDetailForUserFromDb,
   getUserBySessionToken,
+  getUserCartFromDb,
   listOrdersForUserFromDb,
+  listUserAddressesFromDb,
+  listUserWishlistFromDb,
   loginUserInDb,
   recordPaymentVerificationInDb,
   registerUserInDb,
+  replaceUserCartInDb,
   revokeSessionInDb,
   seedCatalogIfEmpty,
+  updateOrderStatusByAdminInDb,
+  updateUserProfileInDb,
+  upsertBeautyProfileInDb,
 } from '../src/server/pgRepository';
 
 let passed = 0;
@@ -48,8 +62,13 @@ async function run() {
   // 1. Idempotent migrations (run TWICE)
   const mig1 = await runMigrations();
   const mig2 = await runMigrations();
-  check(mig1.applied.includes('001_ai_hub_schema.sql') && mig1.applied.includes('002_commerce_schema.sql'), 'Migrations 001 & 002 applied');
-  check(mig2.applied.length === 2, 'Re-running migrations 001 & 002 is idempotent');
+  check(
+    mig1.applied.includes('001_ai_hub_schema.sql') &&
+      mig1.applied.includes('002_commerce_schema.sql') &&
+      mig1.applied.includes('003_production_hardening.sql'),
+    'Migrations 001, 002 & 003 applied'
+  );
+  check(mig2.applied.length === 3, 'Re-running migrations 001, 002 & 003 is idempotent');
 
   // 2. Idempotent catalog seeding & BPC Draft isolation
   const seed1 = await seedCatalogIfEmpty();
@@ -271,9 +290,157 @@ async function run() {
     await secondInstancePool.end();
   }
 
-  // Cleanup test order/race product (leave core seed intact; consent_logs stays append-only!)
+  // 11. Duplicate payment verification must NOT double-credit loyalty points, and stale failure must NOT downgrade Paid
+  const ptsBeforeDup = await dbQuery<{ reward_points: number }>(`SELECT reward_points FROM users WHERE id = $1`, [reg.user.id]);
+  const dupPayId = `pay_dup_${Date.now()}`;
+  await recordPaymentVerificationInDb({
+    orderId: idemOrder.orderId,
+    gateway: 'Razorpay',
+    gatewayOrderId: `order_dup_${Date.now()}`,
+    gatewayPaymentId: dupPayId,
+    verified: true,
+    isSandbox: false,
+  });
+  await recordPaymentVerificationInDb({
+    orderId: idemOrder.orderId,
+    gateway: 'Razorpay',
+    gatewayOrderId: `order_dup_${Date.now()}`,
+    gatewayPaymentId: dupPayId,
+    verified: true,
+    isSandbox: false,
+  });
+  await recordPaymentVerificationInDb({
+    orderId: idemOrder.orderId,
+    gateway: 'Razorpay',
+    gatewayPaymentId: `pay_stale_fail_${Date.now()}`,
+    verified: false,
+    isSandbox: false,
+  });
+  const ptsAfterDup = await dbQuery<{ reward_points: number }>(`SELECT reward_points FROM users WHERE id = $1`, [reg.user.id]);
+  const orderStillPaid = await dbQuery<{ payment_status: string }>(`SELECT payment_status FROM orders WHERE id = $1`, [idemOrder.orderId]);
+  check(
+    Number(ptsAfterDup.rows[0].reward_points) === Number(ptsBeforeDup.rows[0].reward_points) &&
+      orderStillPaid.rows[0]?.payment_status === 'Paid',
+    'Duplicate payment verify does not double-credit loyalty points and stale failure never downgrades Paid'
+  );
+
+  // 12. Webhook event deduplication
+  const evtId = `evt_test_${Date.now()}`;
+  const claim1 = await claimWebhookEventInDb({ provider: 'razorpay', eventId: evtId, eventType: 'payment.captured', payloadHash: 'abc123' });
+  const claim2 = await claimWebhookEventInDb({ provider: 'razorpay', eventId: evtId, eventType: 'payment.captured', payloadHash: 'abc123' });
+  check(!claim1.duplicate && claim2.duplicate, 'Webhook event deduplication blocks duplicate event delivery');
+
+  // 13. Cross-customer IDOR protection (second customer cannot read or cancel customer 1 order)
+  const reg2 = await registerUserInDb({
+    email: `other-${Date.now()}@example.com`,
+    password: 'OtherPassword!123',
+    name: 'Other Customer',
+  });
+  assert(reg2.ok);
+  const crossRead = await getOrderDetailForUserFromDb(idemOrder.orderId, reg2.user.id);
+  const crossCancel = await cancelOrderInDbTransactional({
+    orderIdOrNumber: idemOrder.orderId,
+    userId: reg2.user.id,
+    actor: reg2.user.email,
+  });
+  check(crossRead === null && !crossCancel.ok && crossCancel.status === 404, 'Customer 2 cannot read or cancel Customer 1 orders (IDOR blocked)');
+
+  // 14. Profile update, address CRUD, cart, wishlist, beauty profile & password change session revocation
+  const profUpd = await updateUserProfileInDb(reg.user.id, { name: 'Ananya V.', phone: '+919845088888' });
+  check(profUpd.ok && profUpd.user.name === 'Ananya V.', 'Customer profile update persists');
+
+  const savedAddr = await createUserAddressInDb(reg.user.id, {
+    fullName: 'Ananya V.',
+    phone: '+919845088888',
+    addressLine1: '100 Feet Road, Indiranagar',
+    city: 'Bengaluru',
+    state: 'Karnataka',
+    postalCode: '560038',
+    country: 'India',
+    isDefault: true,
+  });
+  const addrList1 = await listUserAddressesFromDb(reg.user.id);
+  const addrList2 = await listUserAddressesFromDb(reg2.user.id);
+  check(Boolean(savedAddr.id) && addrList1.length === 1 && addrList2.length === 0, 'Saved address isolated per customer account');
+
+  const cartSaved = await replaceUserCartInDb(reg.user.id, [{ productId: 'mm-prod-1', quantity: 2 }, { productId: 'IND-COS-001', quantity: 1 }]);
+  const cartLoaded = await getUserCartFromDb(reg.user.id);
+  check(cartSaved.ok && cartLoaded.length === 1 && Number(cartLoaded[0].quantity) === 2, 'Persistent DB cart excludes Draft BPC SKUs and retains verified SKU');
+
+  await addUserWishlistItemInDb(reg.user.id, 'mm-prod-1');
+  const wish = await listUserWishlistFromDb(reg.user.id);
+  check(wish.includes('mm-prod-1'), 'Persistent DB wishlist stores item');
+
+  await upsertBeautyProfileInDb(reg.user.id, { skinType: 'Combination', undertone: 'warm', concerns: ['Hydration'] });
+  const bp = await getBeautyProfileFromDb(reg.user.id);
+  check(bp?.undertone === 'warm', 'Persistent beauty profile saved to PostgreSQL');
+
+  const pwLogin = await loginUserInDb({ email, password: 'StrongPassword!123' });
+  assert(pwLogin.ok);
+  const pwChange = await changePasswordInDb({ userId: reg.user.id, currentPassword: 'StrongPassword!123', newPassword: 'RotatedPassword!456' });
+  assert(pwChange.ok);
+  const oldSessCheck = await getUserBySessionToken(pwLogin.sessionToken);
+  const newSessCheck = await getUserBySessionToken(pwChange.sessionToken);
+  check(oldSessCheck === null && newSessCheck !== null, 'Password change revokes old sessions and issues a new active session');
+
+  // 15. Cancellation restores stock atomically & admin transition guard rejects invalid jumps
+  const cancelProdId = `db-cancel-${Date.now()}`;
+  const cancelSku = `MM-CNCL-${crypto.randomInt(10000, 99999)}`;
+  await dbQuery(
+    `INSERT INTO products (id, sku, slug, catalog_source, name, brand, department, price_inr, mrp_inr, stock_count, stock_known, in_stock, publish_status)
+     VALUES ($1,$2,$3,'main','Cancel Restore Test','Mariyam','Skincare',999,1299,5,TRUE,TRUE,'Published')`,
+    [cancelProdId, cancelSku, cancelSku.toLowerCase()]
+  );
+  await dbQuery(
+    `INSERT INTO warehouse_inventory (product_id, sku, central, bengaluru, bhopal, low_stock_threshold)
+     VALUES ($1,$2,5,0,0,1)`,
+    [cancelProdId, cancelSku]
+  );
+  const cancellableOrder = await createOrderInDbTransactional({
+    userId: reg.user.id,
+    idempotencyKey: `cancel-test-${cancelProdId}`,
+    items: [{ productId: cancelProdId, quantity: 2 }],
+    shippingAddress: {
+      fullName: 'Ananya V.',
+      phone: '+919845088888',
+      addressLine1: '100ft Rd Indiranagar',
+      city: 'Bengaluru',
+      state: 'Karnataka',
+      postalCode: '560038',
+      country: 'India',
+    },
+    paymentMethod: 'Cash on Delivery',
+    subtotal: 1998,
+    shipping: 0,
+    discount: 0,
+    tax: 305,
+    total: 1998,
+    city: 'Bengaluru',
+    pincode: '560038',
+    courierName: 'Delhivery Express',
+    estimatedDelivery: 'Tomorrow',
+  });
+  assert(cancellableOrder.ok);
+  const cancelRes = await cancelOrderInDbTransactional({
+    orderIdOrNumber: cancellableOrder.orderId,
+    userId: reg.user.id,
+    reason: 'Ordered wrong shade',
+    actor: reg.user.email,
+  });
+  const stockRestored = await dbQuery<{ stock_count: number }>(`SELECT stock_count FROM products WHERE id = $1`, [cancelProdId]);
+  const badJump = await updateOrderStatusByAdminInDb({
+    orderIdOrNumber: cancellableOrder.orderId,
+    nextStatus: 'Shipped',
+    actor: 'admin-test',
+  });
+  check(
+    cancelRes.ok && cancelRes.restoredUnits === 2 && Number(stockRestored.rows[0].stock_count) === 5 && !badJump.ok && badJump.status === 409,
+    'Order cancellation restores stock atomically and blocks illegal status jump (Cancelled -> Shipped)'
+  );
+
+  // Cleanup check: count orders for user
   const ordersForUser = await listOrdersForUserFromDb(reg.user.id);
-  check(ordersForUser.length === 3, `Authenticated user order history returns all 3 orders (got ${ordersForUser.length})`);
+  check(ordersForUser.length === 4, `Authenticated user order history returns all 4 orders (got ${ordersForUser.length})`);
   await closeDatabasePool();
 
   console.log('\n======================================================');
