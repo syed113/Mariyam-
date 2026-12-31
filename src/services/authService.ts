@@ -35,42 +35,35 @@ export const DEMO_ACCOUNTS: { email: string; name: string; role: UserRole; phone
   },
 ];
 
+function createNeutralGuestUser(): AppUser {
+  return {
+    id: 'guest',
+    email: '',
+    name: 'Guest Customer',
+    phone: '',
+    role: 'customer',
+    rewardPoints: 0,
+    loyaltyTier: 'Glow',
+    createdAt: '',
+    addresses: [],
+  };
+}
+
 export function getCurrentUser(): AppUser {
   const saved = localStorage.getItem(STORAGE_KEY);
   if (saved) {
     try {
-      return JSON.parse(saved);
+      const parsed = JSON.parse(saved) as AppUser;
+      if (parsed && parsed.email !== 'aanya.sen@example.com' && parsed.id !== 'usr-customer-1') {
+        return parsed;
+      }
+      localStorage.removeItem(STORAGE_KEY);
     } catch {
-      // ignore
+      localStorage.removeItem(STORAGE_KEY);
     }
   }
 
-  // Default initial guest/customer user
-  const defaultUser: AppUser = {
-    id: 'usr-customer-1',
-    email: 'aanya.sen@example.com',
-    name: 'Aanya Sen',
-    phone: '+91 98450 12345',
-    role: 'customer',
-    rewardPoints: 450,
-    loyaltyTier: 'Luxe',
-    createdAt: '2026-01-15T09:30:00Z',
-    addresses: [
-      {
-        fullName: 'Aanya Sen',
-        phone: '+91 98450 12345',
-        addressLine1: 'Villa 14, Palm Meadows, Indiranagar',
-        city: 'Bengaluru',
-        state: 'Karnataka',
-        postalCode: '560038',
-        country: 'India',
-        isDefault: true,
-      },
-    ],
-  };
-
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(defaultUser));
-  return defaultUser;
+  return createNeutralGuestUser();
 }
 
 export function setCurrentUser(user: AppUser): void {

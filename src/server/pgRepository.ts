@@ -45,23 +45,59 @@ function mapDbUser(row: Record<string, unknown>): DbUser {
 }
 
 // ==========================================
-// SEEDING (idempotent — never overwrites user edits)
+// SEEDING (explicit, authorized, idempotent — never overwrites user edits)
 // ==========================================
-export async function seedCatalogIfEmpty(): Promise<{ productsSeeded: number }> {
+const SEED_LOCK_NS = 1296917313; // 'MMIG'
+const SEED_LOCK_ID = 2;
+
+export interface SeedCatalogOptions {
+  /** Must be explicitly true; prevents accidental automatic seeding from HTTP routes or scripts. */
+  authorized?: boolean;
+  /** Defaults to false: a non-empty (partially populated) products table is NEVER treated as empty. */
+  allowPartialInsert?: boolean;
+}
+
+export interface SeedCatalogResult {
+  productsSeeded: number;
+  skipped: boolean;
+  reason?: 'explicit_authorization_required' | 'catalog_not_empty';
+  existingCount?: number;
+}
+
+export async function seedCatalogIfEmpty(options: SeedCatalogOptions = {}): Promise<SeedCatalogResult> {
+  if (options.authorized !== true) {
+    return {
+      productsSeeded: 0,
+      skipped: true,
+      reason: 'explicit_authorization_required',
+    };
+  }
+
   let productsSeeded = 0;
-  const expectedBaseline = MASTER_PRODUCTS_CATALOG.length + BEAUTY_PERSONAL_CARE_CATALOG.length;
+  let skipped = false;
+  let reason: SeedCatalogResult['reason'];
+  let existingCount = 0;
 
   await withTransaction(async (client) => {
+    await client.query('SELECT pg_advisory_xact_lock($1, $2)', [SEED_LOCK_NS, SEED_LOCK_ID]);
+
     const existingCountRes = await client.query<{ cnt: number }>(`SELECT COUNT(*)::int AS cnt FROM products`);
-    if (Number(existingCountRes.rows[0]?.cnt || 0) >= expectedBaseline) {
+    existingCount = Number(existingCountRes.rows[0]?.cnt || 0);
+    if (existingCount > 0 && options.allowPartialInsert !== true) {
+      skipped = true;
+      reason = 'catalog_not_empty';
       return;
     }
 
     const insertProduct = async (p: Product, source: 'main' | 'bpc') => {
+      const isQuarantined = p.catalogAuditStatus === 'Quarantined Synthetic';
       const price = source === 'bpc' ? (p.b2cPrice ?? p.price) : p.price;
       const mrp = p.mrp ?? 0;
-      const publishStatus = p.publishStatus || (source === 'bpc' ? 'Draft' : 'Published');
-      const stockKnown = source === 'bpc' ? Boolean(p.stockKnown) : true;
+      const publishStatus =
+        source === 'bpc' || isQuarantined ? 'Draft' : p.publishStatus || 'Published';
+      const stockKnown = source === 'bpc' ? Boolean(p.stockKnown) : !isQuarantined;
+      const safeStockCount = isQuarantined ? 0 : Math.max(0, Math.floor(Number(p.stockCount || 0)));
+      const inStock = source === 'bpc' || isQuarantined ? false : Boolean(p.inStock) && safeStockCount > 0;
       const res = await client.query(
         `INSERT INTO products (
           id, sku, slug, catalog_source, name, brand, department, subcategory,
@@ -69,7 +105,7 @@ export async function seedCatalogIfEmpty(): Promise<{ productsSeeded: number }> 
           publish_status, catalog_audit_status, variant_verification_status,
           image_rights_status, metadata
         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19::jsonb)
-        ON CONFLICT (id) DO NOTHING`,
+        ON CONFLICT DO NOTHING`,
         [
           p.id,
           p.sku,
@@ -82,9 +118,9 @@ export async function seedCatalogIfEmpty(): Promise<{ productsSeeded: number }> 
           Number.isFinite(Number(price)) ? Number(price) : 0,
           p.b2bPrice !== undefined && Number.isFinite(Number(p.b2bPrice)) ? Number(p.b2bPrice) : null,
           Number.isFinite(Number(mrp)) ? Number(mrp) : 0,
-          Math.max(0, Math.floor(Number(p.stockCount || 0))),
+          safeStockCount,
           stockKnown,
-          Boolean(p.inStock) && Number(p.stockCount || 0) > 0,
+          inStock,
           publishStatus,
           p.catalogAuditStatus || null,
           p.variantVerificationStatus || null,
@@ -94,14 +130,13 @@ export async function seedCatalogIfEmpty(): Promise<{ productsSeeded: number }> 
       );
       if ((res.rowCount || 0) > 0) {
         productsSeeded++;
-        const total = Math.max(0, Math.floor(Number(p.stockCount || 0)));
-        const central = Math.round(total * 0.6);
-        const bengaluru = Math.round(total * 0.25);
-        const bhopal = Math.max(0, total - central - bengaluru);
+        const central = Math.round(safeStockCount * 0.6);
+        const bengaluru = Math.round(safeStockCount * 0.25);
+        const bhopal = Math.max(0, safeStockCount - central - bengaluru);
         await client.query(
           `INSERT INTO warehouse_inventory (product_id, sku, central, bengaluru, bhopal, low_stock_threshold)
            VALUES ($1,$2,$3,$4,$5,15)
-           ON CONFLICT (product_id) DO NOTHING`,
+           ON CONFLICT DO NOTHING`,
           [p.id, p.sku, central, bengaluru, bhopal]
         );
       }
@@ -115,7 +150,7 @@ export async function seedCatalogIfEmpty(): Promise<{ productsSeeded: number }> 
     }
   });
 
-  return { productsSeeded };
+  return { productsSeeded, skipped, reason, existingCount };
 }
 
 // ==========================================

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import {
   Product,
   ProductShade,
@@ -12,7 +12,7 @@ import {
   WarehouseStock,
   AuditLog,
 } from '../types';
-import { INITIAL_PRODUCTS, INITIAL_ORDERS } from '../data/initialCatalog';
+import { INITIAL_PRODUCTS } from '../data/initialCatalog';
 import { LILIUM_PRICE_REV } from '../data/liliumCatalogData';
 import { getCurrentUser, loginWithDemoRole, logoutUser } from '../services/authService';
 
@@ -22,8 +22,25 @@ interface UserProfile {
   phone: string;
   address: ShippingAddress;
   rewardPoints: number;
-  loyaltyTier: 'Silver Member' | 'Gold VIP' | 'Atelier Platinum';
+  loyaltyTier: 'Glow' | 'Luxe' | 'Elite';
 }
+
+const EMPTY_USER_PROFILE: UserProfile = {
+  name: '',
+  email: '',
+  phone: '',
+  address: {
+    fullName: '',
+    phone: '',
+    addressLine1: '',
+    city: '',
+    state: '',
+    postalCode: '',
+    country: 'India',
+  },
+  rewardPoints: 0,
+  loyaltyTier: 'Glow',
+};
 
 interface PromoCode {
   code: string;
@@ -122,6 +139,8 @@ interface StoreContextType {
   removeFromCart: (itemId: string) => void;
   clearCart: () => void;
   toggleWishlist: (productId: string) => void;
+  replaceWishlistFromServer: (productIds: string[]) => void;
+  resetCustomerLocalState: () => void;
   isWishlisted: (productId: string) => boolean;
   saveBeautyProfile: (profile: BeautyProfile) => void;
   updateUserProfile: (profile: Partial<UserProfile>) => void;
@@ -256,60 +275,100 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     return saved ? JSON.parse(saved) : [];
   });
 
-  // Load wishlist
+  // Load wishlist (never seed demo products)
   const [wishlist, setWishlist] = useState<string[]>(() => {
+    if (sessionStorage.getItem('mm_customer_token')) return [];
     const saved = localStorage.getItem('mm_wishlist');
-    return saved ? JSON.parse(saved) : ['mm-prod-1', 'mm-prod-3'];
+    if (!saved) return [];
+    try {
+      const parsed = JSON.parse(saved);
+      if (!Array.isArray(parsed)) return [];
+      const clean = parsed.filter((id): id is string => typeof id === 'string');
+      if (clean.length === 2 && clean[0] === 'mm-prod-1' && clean[1] === 'mm-prod-3') {
+        localStorage.removeItem('mm_wishlist');
+        return [];
+      }
+      return clean;
+    } catch {
+      return [];
+    }
   });
 
-  // Load orders
+  // Load orders (never seed demo order MM-IN-98412)
   const [orders, setOrders] = useState<Order[]>(() => {
+    if (sessionStorage.getItem('mm_customer_token')) return [];
     const saved = localStorage.getItem('mm_orders');
-    return saved ? JSON.parse(saved) : INITIAL_ORDERS;
+    if (!saved) return [];
+    try {
+      const parsed = JSON.parse(saved);
+      if (!Array.isArray(parsed)) return [];
+      const filtered = parsed.filter((o: Order) => !(o?.id === 'ord-in-101' && o?.orderNumber === 'MM-IN-98412'));
+      if (filtered.length !== parsed.length) {
+        localStorage.setItem('mm_orders', JSON.stringify(filtered));
+      }
+      return filtered;
+    } catch {
+      return [];
+    }
   });
 
-  // Load user profile
+  // Load user profile (never seed fake Aanya Sen / 450 pts / Gold VIP)
   const [user, setUser] = useState<UserProfile>(() => {
     const saved = localStorage.getItem('mm_user');
-    return saved
-      ? JSON.parse(saved)
-      : {
-          name: 'Aanya Sen',
-          email: 'aanya.sen@example.com',
-          phone: '+91 98450 12345',
-          address: {
-            fullName: 'Aanya Sen',
-            phone: '+91 98450 12345',
-            addressLine1: 'Villa 14, Palm Meadows, Indiranagar',
-            city: 'Bengaluru',
-            state: 'Karnataka',
-            postalCode: '560038',
-            country: 'India',
-          },
-          rewardPoints: 450,
-          loyaltyTier: 'Gold VIP',
-        };
+    if (!saved) return EMPTY_USER_PROFILE;
+    try {
+      const parsed = JSON.parse(saved) as Partial<Omit<UserProfile, 'loyaltyTier'>> & { loyaltyTier?: string };
+      if (
+        !parsed ||
+        parsed.email === 'aanya.sen@example.com' ||
+        (parsed.rewardPoints === 450 && (parsed.loyaltyTier === 'Gold VIP' || parsed.loyaltyTier === 'Luxe'))
+      ) {
+        localStorage.removeItem('mm_user');
+        return EMPTY_USER_PROFILE;
+      }
+      const validTier: UserProfile['loyaltyTier'] =
+        parsed.loyaltyTier === 'Elite' || parsed.loyaltyTier === 'Luxe' ? parsed.loyaltyTier : 'Glow';
+      return {
+        name: typeof parsed.name === 'string' ? parsed.name : '',
+        email: typeof parsed.email === 'string' ? parsed.email : '',
+        phone: typeof parsed.phone === 'string' ? parsed.phone : '',
+        address: parsed.address || EMPTY_USER_PROFILE.address,
+        rewardPoints: Number.isFinite(Number(parsed.rewardPoints)) ? Number(parsed.rewardPoints) : 0,
+        loyaltyTier: validTier,
+      };
+    } catch {
+      localStorage.removeItem('mm_user');
+      return EMPTY_USER_PROFILE;
+    }
   });
 
-  // Load beauty profile
+  // Load beauty profile (never seed a fake diagnostic profile)
   const [beautyProfile, setBeautyProfile] = useState<BeautyProfile | null>(() => {
+    if (sessionStorage.getItem('mm_customer_token')) return null;
     const saved = localStorage.getItem('mm_beauty_profile');
-    return saved
-      ? JSON.parse(saved)
-      : {
-          skinType: 'Combination',
-          skinTone: 'Medium',
-          undertone: 'warm',
-          concerns: ['Hydration', 'Dark Spots', 'Uneven Tone'],
-          makeupExperience: 'Intermediate',
-          preferredStyle: 'Natural Dewy',
-          budgetRange: '₹1,000 – ₹2,500',
-          hairType: 'Wavy',
-          hairConcerns: ['Frizz Control', 'Shine'],
-          fragrancePreferences: ['Warm Florals', 'Amber Woods'],
-          recommendedProductIds: ['mm-prod-1', 'mm-prod-2', 'mm-prod-3', 'mm-prod-5'],
-        };
+    if (!saved) return null;
+    try {
+      return JSON.parse(saved) as BeautyProfile;
+    } catch {
+      localStorage.removeItem('mm_beauty_profile');
+      return null;
+    }
   });
+
+  // Keep Navbar wishlist badge synchronized with authenticated Postgres account
+  useEffect(() => {
+    const token = sessionStorage.getItem('mm_customer_token');
+    if (!token) return;
+    fetch('/api/wishlist', { headers: { Authorization: `Bearer ${token}` } })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const data = (await res.json()) as { productIds?: unknown };
+        if (Array.isArray(data.productIds)) {
+          setWishlist(data.productIds.filter((id): id is string => typeof id === 'string'));
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   // Location / City state
   const [selectedCity, setSelectedCity] = useState<string>(() => {
@@ -642,6 +701,8 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   useEffect(() => {
     if (beautyProfile) {
       localStorage.setItem('mm_beauty_profile', JSON.stringify(beautyProfile));
+    } else {
+      localStorage.removeItem('mm_beauty_profile');
     }
   }, [beautyProfile]);
 
@@ -715,18 +776,66 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setAppliedPromo(null);
   };
 
-  // Wishlist
+  // Wishlist (synced to Postgres when a live customer session token exists)
   const toggleWishlist = (productId: string) => {
+    const token = sessionStorage.getItem('mm_customer_token');
+    const wasWishlisted = wishlist.includes(productId);
     setWishlist((prev) =>
       prev.includes(productId) ? prev.filter((id) => id !== productId) : [...prev, productId]
     );
+    if (token) {
+      fetch(`/api/wishlist/${encodeURIComponent(productId)}`, {
+        method: wasWishlisted ? 'DELETE' : 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      })
+        .then((res) => {
+          if (!res.ok) {
+            // Revert optimistic update on server failure
+            setWishlist((prev) =>
+              wasWishlisted
+                ? Array.from(new Set([...prev, productId]))
+                : prev.filter((id) => id !== productId)
+            );
+          }
+        })
+        .catch(() => {
+          setWishlist((prev) =>
+            wasWishlisted
+              ? Array.from(new Set([...prev, productId]))
+              : prev.filter((id) => id !== productId)
+          );
+        });
+    }
   };
+
+  const replaceWishlistFromServer = useCallback((productIds: string[]) => {
+    setWishlist(productIds);
+  }, []);
+
+  const resetCustomerLocalState = useCallback(() => {
+    setWishlist([]);
+    setOrders([]);
+    setBeautyProfile(null);
+    setUser(EMPTY_USER_PROFILE);
+    localStorage.removeItem('mm_user');
+    localStorage.removeItem('mm_orders');
+    localStorage.removeItem('mm_wishlist');
+    localStorage.removeItem('mm_beauty_profile');
+  }, []);
 
   const isWishlisted = (productId: string) => wishlist.includes(productId);
 
-  // Beauty profile
+  // Beauty profile (synced to Postgres when authenticated)
   const saveBeautyProfile = (profile: BeautyProfile) => {
     setBeautyProfile(profile);
+    const token = sessionStorage.getItem('mm_customer_token');
+    if (token) {
+      fetch('/api/profile/beauty', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify(profile),
+      }).catch(() => {});
+    }
   };
 
   const updateUserProfile = (updated: Partial<UserProfile>) => {
@@ -830,9 +939,9 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
     setOrders((prev) => [newOrder, ...prev]);
 
-    // Award rewards points: 1 point per ₹10 spent (preview local tracking only)
-    if (isCod) {
-      const earnedPoints = Math.round(cartTotal / 10);
+    // Server PostgreSQL loyalty_ledger is authoritative; never fabricate client-side points for live orders
+    if (isCod && !isPgPersisted) {
+      const earnedPoints = Math.max(10, Math.floor(cartTotal / 50));
       setUser((prev) => ({
         ...prev,
         rewardPoints: prev.rewardPoints + earnedPoints,
@@ -912,6 +1021,8 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         removeFromCart,
         clearCart,
         toggleWishlist,
+        replaceWishlistFromServer,
+        resetCustomerLocalState,
         isWishlisted,
         saveBeautyProfile,
         updateUserProfile,

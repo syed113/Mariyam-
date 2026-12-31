@@ -19,9 +19,11 @@ import { VERIFIED_CONSUMER_CATALOG } from '../data/catalogData.js';
 import { Product } from '../types/index.js';
 import {
   checkDatabaseHealth,
+  classifyDatabaseError,
   isDatabaseConfigured,
   runMigrations,
 } from './db.js';
+import { getDatabaseInitPolicy, resolveDeploymentEnvironment } from './envPolicy.js';
 import {
   addUserWishlistItemInDb,
   cancelOrderInDbTransactional,
@@ -52,7 +54,6 @@ import {
   removeUserWishlistItemInDb,
   replaceUserCartInDb,
   revokeSessionInDb,
-  seedCatalogIfEmpty,
   updateOrderStatusByAdminInDb,
   updateUserAddressInDb,
   updateUserProfileInDb,
@@ -112,8 +113,6 @@ import {
   updateAdminVendorInquiry,
 } from './aiHubService.js';
 
-const isProduction = process.env.NODE_ENV === 'production';
-
 function paramString(value: string | string[] | undefined): string {
   return Array.isArray(value) ? (value[0] || '') : (value || '');
 }
@@ -129,27 +128,69 @@ function sanitizePublicProduct(product: Product): Product {
   return publicProduct;
 }
 
-let dbInitPromise: Promise<void> | null = null;
-export async function ensureDatabaseInitialized(): Promise<void> {
-  if (!isDatabaseConfigured()) return;
-  if (!dbInitPromise) {
+export interface DatabaseInitResult {
+  ran: boolean;
+  reason: string;
+  applied?: string[];
+  alreadyApplied?: string[];
+}
+
+let dbInitPromise: Promise<DatabaseInitResult> | null = null;
+let dbInitCacheKey: string | null = null;
+
+export function resetDatabaseInitStateForTests(): void {
+  dbInitPromise = null;
+  dbInitCacheKey = null;
+}
+
+export async function ensureDatabaseInitialized(): Promise<DatabaseInitResult> {
+  if (!isDatabaseConfigured()) {
+    return { ran: false, reason: 'database_not_configured' };
+  }
+
+  const policy = getDatabaseInitPolicy();
+  if (!policy.autoMigrate) {
+    return {
+      ran: false,
+      reason: policy.environment === 'ambiguous' ? 'ambiguous_environment_blocked' : 'auto_init_disabled',
+    };
+  }
+
+  const urlDigest = crypto
+    .createHash('sha256')
+    .update((process.env.DATABASE_URL || '').trim(), 'utf8')
+    .digest('hex')
+    .slice(0, 12);
+  const key = `${policy.environment}:${urlDigest}`;
+
+  if (!dbInitPromise || dbInitCacheKey !== key) {
+    dbInitCacheKey = key;
     dbInitPromise = (async () => {
       const mig = await runMigrations();
-      const seeded = await seedCatalogIfEmpty();
       console.log(
-        `[Mariyam Maquillage DB] Connected. Migrations verified (${mig.applied.length}). Products seeded: ${seeded.productsSeeded}.`
+        `[Mariyam Maquillage DB] Connected (env=${policy.environment}). Migrations applied=${mig.applied.length}, alreadyApplied=${mig.alreadyApplied.length}. Auto-seed=disabled.`
       );
+      return {
+        ran: true,
+        reason: 'migrations_verified',
+        applied: mig.applied,
+        alreadyApplied: mig.alreadyApplied,
+      };
     })().catch((err) => {
       dbInitPromise = null;
-      console.error('[Mariyam Maquillage DB] Lazy init error:', err);
+      dbInitCacheKey = null;
+      const classified = classifyDatabaseError(err);
+      console.error(`[Mariyam Maquillage DB] Lazy init error: code=${classified.errorCode}`);
       throw err;
     });
   }
-  await dbInitPromise;
+  return dbInitPromise;
 }
 
 export function createApiApp(): express.Express {
   const app = express();
+  const envInfo = resolveDeploymentEnvironment();
+  const isStrictEnv = envInfo.isStrictSecurity;
 
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
@@ -171,7 +212,7 @@ export function createApiApp(): express.Express {
     cors((req, callback) => {
       const rawOrigin = req.headers.origin;
       const origin = Array.isArray(rawOrigin) ? rawOrigin[0] : rawOrigin;
-      if (!origin || !isProduction) {
+      if (!origin || !isStrictEnv) {
         callback(null, {
           origin: true,
           credentials: false,
@@ -248,7 +289,7 @@ export function createApiApp(): express.Express {
   const authRegisterRateLimit = createRateLimiter({ bucket: 'customer_auth_register', maxRequests: 10, windowMs: 15 * 60 * 1000 });
   const passwordResetRateLimit = createRateLimiter({ bucket: 'customer_password_reset', maxRequests: 5, windowMs: 15 * 60 * 1000 });
   const errorPayload = (message: string, err?: unknown) =>
-    isProduction
+    isStrictEnv
       ? { error: message }
       : { error: message, details: err instanceof Error ? err.message : undefined };
 
@@ -256,7 +297,8 @@ export function createApiApp(): express.Express {
   // API ROUTES
   // ==========================================
 
-  // Lazy DB initialization for serverless runtimes (only attempts when DATABASE_URL is set)
+  // Lazy DB migration guard for non-production runtimes only.
+  // Production and ambiguous environments NEVER auto-migrate; NO environment auto-seeds on HTTP requests.
   app.use(
     [
       '/api/auth',
@@ -280,11 +322,13 @@ export function createApiApp(): express.Express {
     }
   );
 
-  // Health & Environment info (never crashes if database check fails)
+  // Health & Environment info (strictly read-only; never runs migrations or seeding)
   app.get('/api/health', async (_req: Request, res: Response) => {
-    const isServerless = Boolean(process.env.VERCEL);
+    const liveEnvInfo = resolveDeploymentEnvironment();
+    const initPolicy = getDatabaseInitPolicy();
+    const isServerless = liveEnvInfo.isVercel;
     const keyMode = checkRazorpayKeyMode();
-    let dbHealth: { configured: boolean; connected: boolean; migrationsApplied: boolean; migrationsCount?: number; error?: string };
+    let dbHealth: Awaited<ReturnType<typeof checkDatabaseHealth>>;
     try {
       dbHealth = await checkDatabaseHealth();
     } catch {
@@ -299,8 +343,14 @@ export function createApiApp(): express.Express {
       status: 'healthy',
       brand: 'Mariyam Maquillage',
       tagline: 'Your Beauty, Your Power!',
-      environment: process.env.NODE_ENV || 'development',
+      environment: liveEnvInfo.environment,
+      environmentSource: liveEnvInfo.source,
       runtime: isServerless ? 'vercel-serverless' : 'node-server',
+      databaseInitPolicy: {
+        autoMigrate: initPolicy.autoMigrate,
+        autoSeed: initPolicy.autoSeed,
+        failClosed: initPolicy.failClosed,
+      },
       geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
       razorpayConfigured: keyMode.configured,
       razorpayMode: !keyMode.configured ? 'disabled' : keyMode.isTestKey ? 'test' : keyMode.livePaymentsEnabled ? 'live' : 'live-locked',
@@ -320,16 +370,18 @@ export function createApiApp(): express.Express {
 
   // Public runtime flags (non-secret) so frontend displays honest backend/payment mode
   app.get('/api/config/public', (_req: Request, res: Response) => {
+    const liveEnvInfo = resolveDeploymentEnvironment();
     const keyMode = checkRazorpayKeyMode();
     const paymentsEnabled = keyMode.configured && keyMode.livePaymentsEnabled;
     res.json({
+      environment: liveEnvInfo.environment,
       databaseConfigured: isDatabaseConfigured(),
       geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
       razorpayConfigured: keyMode.configured,
       razorpayMode: !keyMode.configured ? 'disabled' : keyMode.isTestKey ? 'test' : paymentsEnabled ? 'live' : 'live-locked',
       emailDeliveryConfigured: Boolean(process.env.RESEND_API_KEY || process.env.SMTP_URL),
       paymentsEnabled,
-      previewMode: !isDatabaseConfigured() || !keyMode.configured,
+      previewMode: liveEnvInfo.environment === 'preview' || !isDatabaseConfigured() || !keyMode.configured,
       freeShippingThreshold: 999,
       flatShippingFee: 99,
       expressSurcharge: 150,
@@ -994,6 +1046,12 @@ export function createApiApp(): express.Express {
         });
       }
 
+      if (envInfo.isStrictSecurity || envInfo.isVercel) {
+        return res.status(503).json({
+          error: 'Order placement requires DATABASE_URL to be configured in this environment. Fallback file writes are disabled.',
+        });
+      }
+
       const { order, duplicate } = createOrderWithIdempotency({
         calculation: authoritativeCalc,
         shippingAddress: addrCheck.value,
@@ -1030,7 +1088,7 @@ export function createApiApp(): express.Express {
       const created = await createRazorpayOrderOnServer({
         orderNumber: String(order.order_number),
         amountInr: Number(order.total_inr),
-        notes: { orderNumber: String(order.order_number), environment: process.env.NODE_ENV || 'development' },
+        notes: { orderNumber: String(order.order_number), environment: resolveDeploymentEnvironment().environment },
       });
       if (!created.ok) {
         return res.status(created.status).json({ error: created.error });
@@ -1394,7 +1452,7 @@ export function createApiApp(): express.Express {
   });
 
   app.post('/api/admin/ai-hub/setup', authRateLimit, (req: Request, res: Response) => {
-    if (isProduction && process.env.ALLOW_RUNTIME_ADMIN_SETUP !== 'true') {
+    if (isStrictEnv && process.env.ALLOW_RUNTIME_ADMIN_SETUP !== 'true') {
       return res.status(403).json({
         error: 'Runtime admin setup is disabled in production. Configure ADMIN_HUB_KEY in your environment.',
       });

@@ -59,27 +59,156 @@ async function run() {
     process.exit(1);
   }
 
-  // 1. Idempotent migrations (run TWICE)
-  const mig1 = await runMigrations();
+  // 0. Pre-migration empty-DB safety gate (only executes on fresh DB without schema_migrations)
+  const existingMigCheck = await dbQuery<{ exists: boolean }>(
+    `SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'schema_migrations') AS exists`
+  );
+  if (!existingMigCheck.rows[0]?.exists) {
+    const http = await import('node:http');
+    const { createApiApp, resetDatabaseInitStateForTests } = await import('../src/server/app');
+    const prevVercel = process.env.VERCEL;
+    const prevVercelEnv = process.env.VERCEL_ENV;
+    const prevNodeEnv = process.env.NODE_ENV;
+
+    try {
+      const checkTablesCount = async () => {
+        const r = await dbQuery<{ cnt: number }>(
+          `SELECT COUNT(*)::int AS cnt FROM information_schema.tables WHERE table_schema = 'public'`
+        );
+        return Number(r.rows[0]?.cnt || 0);
+      };
+
+      // Production ordinary HTTP requests + health check must NEVER initialize or seed DB
+      process.env.VERCEL = '1';
+      process.env.VERCEL_ENV = 'production';
+      process.env.NODE_ENV = 'production';
+      resetDatabaseInitStateForTests();
+      const prodSrv = http.createServer(createApiApp());
+      await new Promise<void>((r) => prodSrv.listen(0, '127.0.0.1', () => r()));
+      const prodPort = (prodSrv.address() as { port: number }).port;
+      const prodBase = `http://127.0.0.1:${prodPort}`;
+
+      const prodHealth = await (await fetch(`${prodBase}/api/health`)).json();
+      await fetch(`${prodBase}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'nobody@example.com', password: 'WrongPassword123' }),
+      });
+      await fetch(`${prodBase}/api/orders/me`);
+      const tablesAfterProd = await checkTablesCount();
+      prodSrv.close();
+      check(
+        tablesAfterProd === 0 &&
+          prodHealth.environment === 'production' &&
+          prodHealth.databaseInitPolicy?.autoMigrate === false &&
+          prodHealth.databaseInitPolicy?.autoSeed === false &&
+          prodHealth.database?.migrationsApplied === false,
+        `Production HTTP requests & /api/health never create tables or seed DB (tables=${tablesAfterProd})`
+      );
+
+      // Ambiguous env (VERCEL=1 without VERCEL_ENV) must fail closed without creating tables
+      delete process.env.VERCEL_ENV;
+      resetDatabaseInitStateForTests();
+      const ambSrv = http.createServer(createApiApp());
+      await new Promise<void>((r) => ambSrv.listen(0, '127.0.0.1', () => r()));
+      const ambPort = (ambSrv.address() as { port: number }).port;
+      const ambBase = `http://127.0.0.1:${ambPort}`;
+      const ambHealth = await (await fetch(`${ambBase}/api/health`)).json();
+      await fetch(`${ambBase}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'nobody@example.com', password: 'WrongPassword123' }),
+      });
+      const tablesAfterAmb = await checkTablesCount();
+      ambSrv.close();
+      check(
+        tablesAfterAmb === 0 && ambHealth.environment === 'ambiguous' && ambHealth.databaseInitPolicy?.failClosed === true,
+        `Ambiguous environment fails closed without creating tables (tables=${tablesAfterAmb})`
+      );
+
+      // Preview /api/health check must stay read-only (never creates schema_migrations)
+      process.env.VERCEL_ENV = 'preview';
+      resetDatabaseInitStateForTests();
+      const prevSrv = http.createServer(createApiApp());
+      await new Promise<void>((r) => prevSrv.listen(0, '127.0.0.1', () => r()));
+      const prevPort = (prevSrv.address() as { port: number }).port;
+      const prevHealth = await (await fetch(`http://127.0.0.1:${prevPort}/api/health`)).json();
+      const tablesAfterPrevHealth = await checkTablesCount();
+      prevSrv.close();
+      check(
+        tablesAfterPrevHealth === 0 && prevHealth.environment === 'preview' && prevHealth.databaseInitPolicy?.autoSeed === false,
+        `Preview /api/health is strictly read-only and reports environment=preview (tables=${tablesAfterPrevHealth})`
+      );
+    } finally {
+      if (prevVercel === undefined) delete process.env.VERCEL;
+      else process.env.VERCEL = prevVercel;
+      if (prevVercelEnv === undefined) delete process.env.VERCEL_ENV;
+      else process.env.VERCEL_ENV = prevVercelEnv;
+      if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = prevNodeEnv;
+      resetDatabaseInitStateForTests();
+    }
+  }
+
+  // 1. Idempotent migrations + concurrent advisory-lock safety + skip-applied check
+  const migConcurrent = await Promise.all([runMigrations(), runMigrations(), runMigrations()]);
+  const totalNewlyApplied = migConcurrent.reduce((acc, r) => acc + r.applied.length, 0);
+  check(
+    totalNewlyApplied === 3 &&
+      migConcurrent.some((r) => r.applied.includes('001_ai_hub_schema.sql')) &&
+      migConcurrent.some((r) => r.applied.includes('002_commerce_schema.sql')) &&
+      migConcurrent.some((r) => r.applied.includes('003_production_hardening.sql')),
+    `Concurrent migrations 001, 002 & 003 serialize safely via advisory lock (total newly applied=${totalNewlyApplied})`
+  );
   const mig2 = await runMigrations();
   check(
-    mig1.applied.includes('001_ai_hub_schema.sql') &&
-      mig1.applied.includes('002_commerce_schema.sql') &&
-      mig1.applied.includes('003_production_hardening.sql'),
-    'Migrations 001, 002 & 003 applied'
+    mig2.applied.length === 0 && mig2.alreadyApplied.length === 3,
+    'Re-running migrations 001, 002 & 003 skips already-applied files idempotently'
   );
-  check(mig2.applied.length === 3, 'Re-running migrations 001, 002 & 003 is idempotent');
 
-  // 2. Idempotent catalog seeding & BPC Draft isolation
-  const seed1 = await seedCatalogIfEmpty();
-  const seed2 = await seedCatalogIfEmpty();
-  check(seed1.productsSeeded >= 590, `Initial seed populated ${seed1.productsSeeded} products (540 main + 50 BPC)`);
-  check(seed2.productsSeeded === 0, 'Re-seeding is idempotent (0 duplicates inserted)');
+  // 2. Explicit catalog seeding authorization, non-empty DB guard & BPC Draft/quarantine isolation
+  const unauthorizedSeed = await seedCatalogIfEmpty();
+  check(
+    unauthorizedSeed.skipped &&
+      unauthorizedSeed.productsSeeded === 0 &&
+      unauthorizedSeed.reason === 'explicit_authorization_required',
+    'seedCatalogIfEmpty refuses to seed without explicit authorization'
+  );
+
+  const seed1 = await seedCatalogIfEmpty({ authorized: true });
+  const seed2 = await seedCatalogIfEmpty({ authorized: true });
+  check(seed1.productsSeeded >= 590, `Explicit authorized seed populated ${seed1.productsSeeded} products (540 main + 50 BPC)`);
+  check(
+    seed2.skipped && seed2.productsSeeded === 0 && seed2.reason === 'catalog_not_empty',
+    'Re-seeding refuses non-empty database (0 duplicates inserted, existing rows protected)'
+  );
 
   const bpcDraftRes = await dbQuery<{ count: string }>(
     `SELECT COUNT(*)::text AS count FROM products WHERE catalog_source = 'bpc' AND publish_status = 'Draft'`
   );
   check(Number(bpcDraftRes.rows[0].count) === 50, 'All 50 BPC SKUs persisted as Draft in PostgreSQL');
+
+  const quarantinedPubRes = await dbQuery<{ count: string }>(
+    `SELECT COUNT(*)::text AS count FROM products WHERE catalog_audit_status = 'Quarantined Synthetic' AND publish_status <> 'Draft'`
+  );
+  const quarantinedStockRes = await dbQuery<{ count: string }>(
+    `SELECT COUNT(*)::text AS count FROM products WHERE catalog_audit_status = 'Quarantined Synthetic' AND (in_stock = TRUE OR stock_count > 0)`
+  );
+  check(
+    Number(quarantinedPubRes.rows[0].count) === 0 && Number(quarantinedStockRes.rows[0].count) === 0,
+    'All 440 Quarantined Synthetic SKUs persisted as Draft with in_stock=false and stock_count=0'
+  );
+
+  // 2b. Partial DB safety: even with allowPartialInsert=true, existing product edits are NEVER overwritten
+  const origPriceRes = await dbQuery<{ price_inr: string }>(`SELECT price_inr::text FROM products WHERE id = 'mm-prod-1'`);
+  await dbQuery(`UPDATE products SET price_inr = 1234.50 WHERE id = 'mm-prod-1'`);
+  const partialRes = await seedCatalogIfEmpty({ authorized: true, allowPartialInsert: true });
+  const preservedPrice = await dbQuery<{ price_inr: string }>(`SELECT price_inr::text FROM products WHERE id = 'mm-prod-1'`);
+  await dbQuery(`UPDATE products SET price_inr = $1 WHERE id = 'mm-prod-1'`, [origPriceRes.rows[0].price_inr]);
+  check(
+    partialRes.productsSeeded === 0 && Number(preservedPrice.rows[0].price_inr) === 1234.5,
+    'Explicit partial seed uses ON CONFLICT DO NOTHING and preserves existing product edits'
+  );
 
   // 3. Constraint check: publishing BPC with 0 MRP / unknown stock rejected by DB
   let bpcConstraintFailed = false;

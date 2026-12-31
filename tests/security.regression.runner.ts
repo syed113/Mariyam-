@@ -18,6 +18,8 @@ import {
   issueSessionToken,
   verifySessionToken,
 } from '../src/server/aiHubAuth';
+import { normalizeDatabaseUrl, classifyDatabaseError } from '../src/server/db';
+import { resolveDeploymentEnvironment, getDatabaseInitPolicy } from '../src/server/envPolicy';
 
 let passed = 0;
 let failed = 0;
@@ -169,6 +171,102 @@ async function run() {
   const badAddr = validateShippingAddress({ fullName: 'Aanya', phone: '123', addressLine1: 'MG Road', city: 'Bengaluru', state: 'Karnataka', postalCode: '000123' });
   const goodAddr = validateShippingAddress({ fullName: 'Aanya Sen', phone: '+91 98450 12345', addressLine1: '100 Feet Road, Indiranagar', city: 'Bengaluru', state: 'Karnataka', postalCode: '560038' });
   check(!badAddr.ok && goodAddr.ok, 'validateShippingAddress rejects invalid phone/PIN and accepts valid Indian address');
+
+  // 13. Neon / serverless DATABASE_URL normalization & secret-free error classification
+  const neonPooled = normalizeDatabaseUrl(
+    'postgresql://neondb_owner:secret123@ep-test-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require'
+  );
+  check(
+    neonPooled.valid && neonPooled.isPooledHost && neonPooled.hasSslMode && neonPooled.hasUrlSslParams && !neonPooled.wasWrappedOrQuoted,
+    'normalizeDatabaseUrl accepts pooled Neon URL with sslmode and channel_binding'
+  );
+  const psqlWrapped = normalizeDatabaseUrl(
+    "psql 'postgresql://neondb_owner:secret123@ep-test-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require'"
+  );
+  check(
+    psqlWrapped.valid && psqlWrapped.wasWrappedOrQuoted && !psqlWrapped.connectionString.startsWith('psql'),
+    'normalizeDatabaseUrl strips accidental psql command prefix and surrounding quotes'
+  );
+  const doubleQuoted = normalizeDatabaseUrl(
+    '"postgresql://neondb_owner:secret123@ep-test-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require"'
+  );
+  check(
+    doubleQuoted.valid && doubleQuoted.wasWrappedOrQuoted,
+    'normalizeDatabaseUrl strips accidental surrounding double quotes'
+  );
+  const brokenUrl = normalizeDatabaseUrl('not-a-valid-postgres-url');
+  check(!brokenUrl.valid, 'normalizeDatabaseUrl rejects invalid DATABASE_URL format');
+
+  const authErr = classifyDatabaseError({ code: '28P01', message: 'password authentication failed for user neondb_owner secret123' });
+  const dnsErr = classifyDatabaseError({ code: 'ENOTFOUND', message: 'getaddrinfo ENOTFOUND ep-secret-host.neon.tech' });
+  const sslErr = classifyDatabaseError({ code: 'SELF_SIGNED_CERT_IN_CHAIN', message: 'self-signed certificate in certificate chain' });
+  const paramErr = classifyDatabaseError({ code: '08P01', message: 'unsupported startup parameter: statement_timeout' });
+  check(
+    authErr.errorCode === 'AUTH_FAILED' &&
+      authErr.sqlState === '28P01' &&
+      dnsErr.errorCode === 'DNS_LOOKUP_FAILED' &&
+      sslErr.errorCode === 'SSL_HANDSHAKE_FAILED' &&
+      paramErr.errorCode === 'UNSUPPORTED_STARTUP_PARAM' &&
+      !JSON.stringify([authErr, dnsErr, sslErr, paramErr]).includes('secret'),
+    'classifyDatabaseError maps PG/TLS/DNS/param errors to safe codes without leaking secrets'
+  );
+
+  // 14. Environment-aware initialization policy (never rely on NODE_ENV alone; fail closed when ambiguous)
+  const previewInfo = resolveDeploymentEnvironment({ VERCEL: '1', VERCEL_ENV: 'preview', NODE_ENV: 'production' });
+  const previewPolicy = getDatabaseInitPolicy({ VERCEL: '1', VERCEL_ENV: 'preview', NODE_ENV: 'production' });
+  check(
+    previewInfo.environment === 'preview' &&
+      previewInfo.source === 'vercel_env' &&
+      previewPolicy.autoMigrate === true &&
+      previewPolicy.autoSeed === false &&
+      previewPolicy.failClosed === false,
+    'Vercel Preview (NODE_ENV=production + VERCEL_ENV=preview) resolves as preview with autoMigrate=true, autoSeed=false'
+  );
+
+  const prodInfo = resolveDeploymentEnvironment({ VERCEL: '1', VERCEL_ENV: 'production', NODE_ENV: 'production' });
+  const prodPolicy = getDatabaseInitPolicy({ VERCEL: '1', VERCEL_ENV: 'production', NODE_ENV: 'production' });
+  check(
+    prodInfo.environment === 'production' &&
+      prodPolicy.autoMigrate === false &&
+      prodPolicy.autoSeed === false &&
+      prodPolicy.failClosed === false,
+    'Vercel Production disables automatic migrations and automatic catalogue seeding'
+  );
+
+  const nodeProdPolicy = getDatabaseInitPolicy({ NODE_ENV: 'production' });
+  check(
+    nodeProdPolicy.environment === 'production' && nodeProdPolicy.autoMigrate === false && nodeProdPolicy.autoSeed === false,
+    'Non-Vercel NODE_ENV=production disables automatic migrations and automatic seeding'
+  );
+
+  const missingVercelEnv = getDatabaseInitPolicy({ VERCEL: '1', NODE_ENV: 'production' });
+  const conflictingEnv = getDatabaseInitPolicy({ VERCEL: '1', VERCEL_ENV: 'preview', APP_ENV: 'production' });
+  const unknownNodeEnv = getDatabaseInitPolicy({ NODE_ENV: 'staging' });
+  const conflictingNodeApp = getDatabaseInitPolicy({ NODE_ENV: 'production', APP_ENV: 'development' });
+  check(
+    missingVercelEnv.environment === 'ambiguous' &&
+      missingVercelEnv.failClosed &&
+      !missingVercelEnv.autoMigrate &&
+      !missingVercelEnv.autoSeed &&
+      conflictingEnv.environment === 'ambiguous' &&
+      conflictingEnv.failClosed &&
+      unknownNodeEnv.environment === 'ambiguous' &&
+      unknownNodeEnv.failClosed &&
+      conflictingNodeApp.environment === 'ambiguous' &&
+      conflictingNodeApp.failClosed,
+    'Ambiguous or conflicting deployment environment signals fail closed with autoMigrate=false and autoSeed=false'
+  );
+
+  const disabledPreview = getDatabaseInitPolicy({
+    VERCEL: '1',
+    VERCEL_ENV: 'preview',
+    NODE_ENV: 'production',
+    DISABLE_AUTO_MIGRATIONS: 'true',
+  });
+  check(
+    disabledPreview.environment === 'preview' && !disabledPreview.autoMigrate && !disabledPreview.autoSeed,
+    'DISABLE_AUTO_MIGRATIONS=true disables automatic migrations even in Preview'
+  );
 
   console.log('\n======================================================');
   console.log(` SECURITY RESULTS: ${passed} PASSED, ${failed} FAILED`);
