@@ -19,6 +19,7 @@ import { VERIFIED_CONSUMER_CATALOG } from '../data/catalogData.js';
 import { Product } from '../types/index.js';
 import {
   checkDatabaseHealth,
+  classifyDatabaseError,
   isDatabaseConfigured,
   runMigrations,
 } from './db.js';
@@ -141,7 +142,8 @@ export async function ensureDatabaseInitialized(): Promise<void> {
       );
     })().catch((err) => {
       dbInitPromise = null;
-      console.error('[Mariyam Maquillage DB] Lazy init error:', err);
+      const classified = classifyDatabaseError(err);
+      console.error(`[Mariyam Maquillage DB] Lazy init error: code=${classified.errorCode}`);
       throw err;
     });
   }
@@ -284,7 +286,7 @@ export function createApiApp(): express.Express {
   app.get('/api/health', async (_req: Request, res: Response) => {
     const isServerless = Boolean(process.env.VERCEL);
     const keyMode = checkRazorpayKeyMode();
-    let dbHealth: { configured: boolean; connected: boolean; migrationsApplied: boolean; migrationsCount?: number; error?: string };
+    let dbHealth: Awaited<ReturnType<typeof checkDatabaseHealth>>;
     try {
       dbHealth = await checkDatabaseHealth();
     } catch {

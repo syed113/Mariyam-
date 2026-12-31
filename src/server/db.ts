@@ -10,29 +10,178 @@ export function isDatabaseConfigured(): boolean {
   return Boolean((process.env.DATABASE_URL || '').trim());
 }
 
+export interface NormalizedDatabaseUrl {
+  valid: boolean;
+  connectionString: string;
+  wasWrappedOrQuoted: boolean;
+  isPooledHost: boolean;
+  hasSslMode: boolean;
+  hasUrlSslParams: boolean;
+  isLocalHost: boolean;
+}
+
+export function normalizeDatabaseUrl(raw: string): NormalizedDatabaseUrl {
+  let candidate = (raw || '').trim();
+  let wasWrappedOrQuoted = false;
+
+  if (/^DATABASE_URL\s*=/i.test(candidate)) {
+    candidate = candidate.replace(/^DATABASE_URL\s*=\s*/i, '').trim();
+    wasWrappedOrQuoted = true;
+  }
+
+  if (/^psql\s+/i.test(candidate)) {
+    candidate = candidate.replace(/^psql\s+/i, '').trim();
+    wasWrappedOrQuoted = true;
+  }
+
+  if (
+    (candidate.startsWith('"') && candidate.endsWith('"') && candidate.length >= 2) ||
+    (candidate.startsWith("'") && candidate.endsWith("'") && candidate.length >= 2)
+  ) {
+    candidate = candidate.slice(1, -1).trim();
+    wasWrappedOrQuoted = true;
+  }
+
+  if (!candidate) {
+    return {
+      valid: false,
+      connectionString: '',
+      wasWrappedOrQuoted,
+      isPooledHost: false,
+      hasSslMode: false,
+      hasUrlSslParams: false,
+      isLocalHost: false,
+    };
+  }
+
+  try {
+    const parsed = new URL(candidate);
+    const validProtocol = parsed.protocol === 'postgres:' || parsed.protocol === 'postgresql:';
+    const host = (parsed.hostname || '').trim().toLowerCase();
+    const validHost = Boolean(host) && host !== 'base';
+    const hasSslMode = parsed.searchParams.has('sslmode');
+    const hasUrlSslParams =
+      hasSslMode ||
+      parsed.searchParams.has('sslrootcert') ||
+      parsed.searchParams.has('sslcert') ||
+      parsed.searchParams.has('sslkey');
+
+    return {
+      valid: validProtocol && validHost,
+      connectionString: candidate,
+      wasWrappedOrQuoted,
+      isPooledHost: host.includes('-pooler'),
+      hasSslMode,
+      hasUrlSslParams,
+      isLocalHost: host === '127.0.0.1' || host === 'localhost' || host === '::1',
+    };
+  } catch {
+    return {
+      valid: false,
+      connectionString: candidate,
+      wasWrappedOrQuoted,
+      isPooledHost: false,
+      hasSslMode: false,
+      hasUrlSslParams: false,
+      isLocalHost: false,
+    };
+  }
+}
+
+export function classifyDatabaseError(err: unknown): { errorCode: string; sqlState?: string } {
+  const errObj = (err && typeof err === 'object' ? err : {}) as { code?: unknown; message?: unknown };
+  const code = typeof errObj.code === 'string' ? errObj.code.trim() : '';
+  const msg = typeof errObj.message === 'string' ? errObj.message.toLowerCase() : '';
+  const sqlState = /^[0-9A-Z]{5}$/.test(code) ? code : undefined;
+
+  if (code === 'INVALID_URL_FORMAT') return { errorCode: 'INVALID_URL_FORMAT' };
+  if (code === '28P01' || code === '28000' || msg.includes('password authentication failed')) {
+    return { errorCode: 'AUTH_FAILED', sqlState };
+  }
+  if (code === '3D000' || (msg.includes('database') && msg.includes('does not exist'))) {
+    return { errorCode: 'DATABASE_NOT_FOUND', sqlState };
+  }
+  if (code === '42501') {
+    return { errorCode: 'PERMISSION_DENIED', sqlState };
+  }
+  if (code === '53300' || code === '53400' || msg.includes('too many clients') || msg.includes('no more connections')) {
+    return { errorCode: 'TOO_MANY_CONNECTIONS', sqlState };
+  }
+  if (code === '08P01' || msg.includes('unsupported startup parameter')) {
+    return { errorCode: 'UNSUPPORTED_STARTUP_PARAM', sqlState };
+  }
+  if (
+    code.startsWith('ERR_TLS_') ||
+    code.startsWith('CERT_') ||
+    code === 'DEPTH_ZERO_SELF_SIGNED_CERT' ||
+    code === 'SELF_SIGNED_CERT_IN_CHAIN' ||
+    code === 'UNABLE_TO_VERIFY_LEAF_SIGNATURE' ||
+    code === 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY' ||
+    msg.includes('ssl') ||
+    msg.includes('certificate') ||
+    msg.includes('no encryption')
+  ) {
+    return { errorCode: 'SSL_HANDSHAKE_FAILED', sqlState };
+  }
+  if (code === 'ENOTFOUND' || code === 'EAI_AGAIN' || msg.includes('getaddrinfo')) {
+    return { errorCode: 'DNS_LOOKUP_FAILED', sqlState };
+  }
+  if (code === 'ECONNREFUSED') {
+    return { errorCode: 'CONNECTION_REFUSED', sqlState };
+  }
+  if (code === 'ECONNRESET' || code === 'EPIPE' || code === '57P01' || code === '57P02' || code === '57P03') {
+    return { errorCode: 'CONNECTION_RESET', sqlState };
+  }
+  if (
+    code === 'ETIMEDOUT' ||
+    msg.includes('connection timeout') ||
+    msg.includes('query read timeout') ||
+    msg.includes('timed out')
+  ) {
+    return { errorCode: 'TIMEOUT', sqlState };
+  }
+  if (msg.includes('endpoint is disabled') || msg.includes('compute node') || msg.includes('sni')) {
+    return { errorCode: 'ENDPOINT_OR_COMPUTE_ERROR', sqlState };
+  }
+  if (sqlState) {
+    return { errorCode: `PG_${sqlState}`, sqlState };
+  }
+  return { errorCode: 'DB_CONNECT_ERROR' };
+}
+
 export function getPool(): Pool | null {
   if (!isDatabaseConfigured()) return null;
   if (!pool) {
-    const connectionString = (process.env.DATABASE_URL || '').trim();
+    const normalized = normalizeDatabaseUrl(process.env.DATABASE_URL || '');
+    if (!normalized.valid) {
+      const invalidErr = Object.assign(new Error('Invalid DATABASE_URL format.'), { code: 'INVALID_URL_FORMAT' });
+      throw invalidErr;
+    }
+
     const isServerless = Boolean(process.env.VERCEL);
     const useSsl =
       process.env.DATABASE_SSL === 'true' ||
-      (process.env.NODE_ENV === 'production' && !connectionString.includes('127.0.0.1') && !connectionString.includes('localhost'));
+      (process.env.NODE_ENV === 'production' && !normalized.isLocalHost);
 
     const defaultMax = isServerless ? '3' : '10';
     const parsedMax = parseInt(process.env.DATABASE_POOL_MAX || defaultMax, 10);
     const safeMax = Number.isFinite(parsedMax) && parsedMax > 0 ? Math.min(parsedMax, 50) : Number(defaultMax);
 
     const createdPool = new Pool({
-      connectionString,
+      connectionString: normalized.connectionString,
       max: safeMax,
       idleTimeoutMillis: isServerless ? 15_000 : 30_000,
-      connectionTimeoutMillis: 8_000,
-      statement_timeout: 10_000,
-      ssl: useSsl ? { rejectUnauthorized: process.env.DATABASE_SSL_REJECT_UNAUTHORIZED !== 'false' } : undefined,
+      connectionTimeoutMillis: 12_000,
+      query_timeout: 10_000,
+      ssl: normalized.hasUrlSslParams
+        ? undefined
+        : useSsl
+        ? { rejectUnauthorized: process.env.DATABASE_SSL_REJECT_UNAUTHORIZED !== 'false' }
+        : undefined,
     });
     createdPool.on('error', (err) => {
-      console.error('[Mariyam Maquillage DB] Idle pool client error:', err instanceof Error ? err.message : String(err));
+      const classified = classifyDatabaseError(err);
+      console.error(`[Mariyam Maquillage DB] Idle pool client error: code=${classified.errorCode}`);
     });
     pool = createdPool;
   }
@@ -117,10 +266,34 @@ export async function checkDatabaseHealth(): Promise<{
   connected: boolean;
   migrationsApplied: boolean;
   migrationsCount?: number;
+  urlFormatValid?: boolean;
+  wasWrappedOrQuoted?: boolean;
+  isPooledHost?: boolean;
+  hasSslMode?: boolean;
+  errorCode?: string;
+  sqlState?: string;
   error?: string;
 }> {
   if (!isDatabaseConfigured()) {
     return { configured: false, connected: false, migrationsApplied: false };
+  }
+  const normalized = normalizeDatabaseUrl(process.env.DATABASE_URL || '');
+  const meta = {
+    urlFormatValid: normalized.valid,
+    wasWrappedOrQuoted: normalized.wasWrappedOrQuoted,
+    isPooledHost: normalized.isPooledHost,
+    hasSslMode: normalized.hasSslMode,
+  };
+  if (!normalized.valid) {
+    console.error(`[Mariyam Maquillage DB] Health check failed: code=INVALID_URL_FORMAT wrapped=${normalized.wasWrappedOrQuoted}`);
+    return {
+      configured: true,
+      connected: false,
+      migrationsApplied: false,
+      ...meta,
+      errorCode: 'INVALID_URL_FORMAT',
+      error: process.env.NODE_ENV === 'production' ? 'Database unreachable' : 'Invalid DATABASE_URL format.',
+    };
   }
   try {
     await dbQuery('SELECT 1');
@@ -133,12 +306,21 @@ export async function checkDatabaseHealth(): Promise<{
     } catch {
       migrationsApplied = false;
     }
-    return { configured: true, connected: true, migrationsApplied, migrationsCount };
+    return { configured: true, connected: true, migrationsApplied, migrationsCount, ...meta };
   } catch (err) {
+    const classified = classifyDatabaseError(err);
+    console.error(
+      `[Mariyam Maquillage DB] Health check failed: code=${classified.errorCode}` +
+        (classified.sqlState ? ` sqlState=${classified.sqlState}` : '') +
+        ` pooled=${normalized.isPooledHost} sslmode=${normalized.hasSslMode} wrapped=${normalized.wasWrappedOrQuoted}`
+    );
     return {
       configured: true,
       connected: false,
       migrationsApplied: initialized,
+      ...meta,
+      errorCode: classified.errorCode,
+      ...(classified.sqlState ? { sqlState: classified.sqlState } : {}),
       error: process.env.NODE_ENV === 'production' ? 'Database unreachable' : (err instanceof Error ? err.message : String(err)),
     };
   }

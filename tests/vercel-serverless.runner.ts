@@ -255,6 +255,9 @@ async function run() {
         assert.equal(health.storageMode, 'postgres-degraded');
         assert.equal(health.database.configured, true);
         assert.equal(health.database.connected, false);
+        assert.equal(health.database.urlFormatValid, true);
+        assert.equal(health.database.errorCode, 'CONNECTION_REFUSED');
+        assert.equal(JSON.stringify(health).includes('pass@'), false);
 
         const prodsRes = await fetch(base + '/api/products');
         assert.equal(prodsRes.status, 200);
