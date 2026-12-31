@@ -106,10 +106,12 @@ export function calculateCheckout(req: CalculationRequest): CalculationResult {
       continue;
     }
 
-    // Explicitly block Draft / Archived / unpublished Beauty & Personal Care items
+    // Explicitly block Draft / Archived / unpublished items across ALL catalogs
     if (
-      catalogSource === 'bpc' &&
-      (product.publishStatus !== 'Published' || !product.isPublished)
+      product.publishStatus === 'Draft' ||
+      product.publishStatus === 'Archived' ||
+      product.isPublished === false ||
+      (catalogSource === 'bpc' && (product.publishStatus !== 'Published' || !product.isPublished))
     ) {
       errors.push(`Item "${product.name}" (${product.sku}) is currently unpublished and cannot be ordered.`);
       continue;
@@ -485,14 +487,18 @@ export function markOrderPaymentVerified(orderId: string, verified: boolean): Or
   const needle = String(orderId || '').trim();
   const target = ordersStore.find((o) => o.id === needle || o.orderNumber === needle);
   if (!target) return null;
+  if (target.paymentMethod === 'Cash on Delivery') return null;
+  if (target.status === 'Cancelled' || target.status === 'Refunded') return null;
   if (verified) {
-    target.status = 'Confirmed';
-    target.paymentStatus = 'Paid';
-    if (target.trackingSteps?.[0]) {
-      target.trackingSteps[0].completed = true;
-      target.trackingSteps[0].title = 'Order Confirmed & Payment Verified';
+    if (target.paymentStatus !== 'Paid') {
+      target.status = 'Confirmed';
+      target.paymentStatus = 'Paid';
+      if (target.trackingSteps?.[0]) {
+        target.trackingSteps[0].completed = true;
+        target.trackingSteps[0].title = 'Order Confirmed & Payment Verified';
+      }
     }
-  } else {
+  } else if (target.paymentStatus !== 'Paid') {
     target.paymentStatus = 'Failed';
   }
   persistOrdersStore();
@@ -665,6 +671,49 @@ export function checkRazorpayKeyMode(): {
     isLiveKey: keyId.startsWith('rzp_live_'),
     isTestKey: keyId.startsWith('rzp_test_'),
     livePaymentsEnabled: process.env.ENABLE_LIVE_PAYMENTS === 'true',
+  };
+}
+
+export interface CheckoutPaymentPolicy {
+  onlinePaymentsEnabled: boolean;
+  codEnabled: boolean;
+  checkoutEnabled: boolean;
+  razorpayConfigured: boolean;
+  razorpayMode: 'disabled' | 'test' | 'live' | 'live-locked';
+  livePaymentsEnabled: boolean;
+  paymentMethods: {
+    card: boolean;
+    upiNetbanking: boolean;
+    cod: boolean;
+  };
+}
+
+export function getCheckoutPaymentPolicy(): CheckoutPaymentPolicy {
+  const keyMode = checkRazorpayKeyMode();
+  const razorpayMode: CheckoutPaymentPolicy['razorpayMode'] = !keyMode.configured
+    ? 'disabled'
+    : keyMode.isTestKey
+    ? 'test'
+    : keyMode.livePaymentsEnabled
+    ? 'live'
+    : 'live-locked';
+  const onlinePaymentsEnabled =
+    keyMode.configured && (keyMode.isTestKey || (keyMode.isLiveKey && keyMode.livePaymentsEnabled));
+  // Cash on Delivery is disabled by default until explicitly enabled via ENABLE_COD=true.
+  const codEnabled = process.env.ENABLE_COD === 'true';
+
+  return {
+    onlinePaymentsEnabled,
+    codEnabled,
+    checkoutEnabled: onlinePaymentsEnabled || codEnabled,
+    razorpayConfigured: keyMode.configured,
+    razorpayMode,
+    livePaymentsEnabled: keyMode.livePaymentsEnabled,
+    paymentMethods: {
+      card: onlinePaymentsEnabled,
+      upiNetbanking: onlinePaymentsEnabled,
+      cod: codEnabled,
+    },
   };
 }
 
