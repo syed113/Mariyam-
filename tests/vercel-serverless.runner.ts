@@ -134,11 +134,12 @@ async function run() {
       'api/index.ts closure excludes vite devDependency'
     );
 
-    // Scenario A: Vercel Production runtime without optional DB / Gemini / Razorpay secrets
+    // Scenario A: Vercel Preview runtime without optional DB / Gemini / Razorpay secrets
     const noSecretsOut = runNativeNodeProbe(
       outRoot,
       {
         VERCEL: '1',
+        VERCEL_ENV: 'preview',
         NODE_ENV: 'production',
         DATABASE_URL: undefined,
         GEMINI_API_KEY: undefined,
@@ -160,6 +161,10 @@ async function run() {
         assert.equal(healthRes.headers.get('x-powered-by'), null);
         const health = await healthRes.json();
         assert.equal(health.status, 'healthy');
+        assert.equal(health.environment, 'preview');
+        assert.equal(health.environmentSource, 'vercel_env');
+        assert.equal(health.databaseInitPolicy.autoMigrate, true);
+        assert.equal(health.databaseInitPolicy.autoSeed, false);
         assert.equal(health.runtime, 'vercel-serverless');
         assert.equal(health.storageMode, 'ephemeral-serverless');
 
@@ -171,6 +176,7 @@ async function run() {
         assert.equal(webhookRes.status, 503);
 
         const cfg = await (await fetch(base + '/api/config/public')).json();
+        assert.equal(cfg.environment, 'preview');
         assert.equal(cfg.databaseConfigured, false);
         assert.equal(cfg.paymentsEnabled, false);
         assert.equal(cfg.previewMode, true);
@@ -206,6 +212,26 @@ async function run() {
         });
         assert.equal(couponLow.status, 400);
 
+        // Missing DATABASE_URL must refuse fallback file writes on checkout create-order
+        const noDbOrder = await fetch(base + '/api/checkout/create-order', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            items: [{ productId: 'mm-prod-1', quantity: 1 }],
+            paymentMethod: 'Cash on Delivery',
+            shippingAddress: {
+              fullName: 'Test Buyer',
+              phone: '+919845099999',
+              addressLine1: '100 Feet Road, Indiranagar',
+              city: 'Bengaluru',
+              state: 'Karnataka',
+              postalCode: '560038',
+              country: 'India',
+            },
+          }),
+        });
+        assert.equal(noDbOrder.status, 503);
+
         const payVerify = await fetch(base + '/api/payment/verify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -227,13 +253,14 @@ async function run() {
         console.log('SCENARIO_A_OK');
       `
     );
-    check(noSecretsOut.includes('SCENARIO_A_OK'), 'Native Node ESM handler serves all public endpoints cleanly without DATABASE_URL or payment secrets');
+    check(noSecretsOut.includes('SCENARIO_A_OK'), 'Preview ESM handler reports environment=preview, blocks auto-seed & checkout file fallback without DATABASE_URL');
 
-    // Scenario B: Vercel Production runtime with unreachable DATABASE_URL returns degraded JSON, never crashes
+    // Scenario B: Vercel Production runtime with unreachable DATABASE_URL disables auto-init & returns degraded JSON
     const degradedOut = runNativeNodeProbe(
       outRoot,
       {
         VERCEL: '1',
+        VERCEL_ENV: 'production',
         NODE_ENV: 'production',
         DATABASE_URL: 'postgresql://user:pass@127.0.0.1:59999/unavailable',
         GEMINI_API_KEY: undefined,
@@ -252,6 +279,9 @@ async function run() {
         const healthRes = await fetch(base + '/api/health');
         assert.equal(healthRes.status, 200);
         const health = await healthRes.json();
+        assert.equal(health.environment, 'production');
+        assert.equal(health.databaseInitPolicy.autoMigrate, false);
+        assert.equal(health.databaseInitPolicy.autoSeed, false);
         assert.equal(health.storageMode, 'postgres-degraded');
         assert.equal(health.database.configured, true);
         assert.equal(health.database.connected, false);
@@ -276,14 +306,48 @@ async function run() {
         console.log('SCENARIO_B_OK');
       `
     );
-    check(degradedOut.includes('SCENARIO_B_OK'), 'Native Node ESM handler survives unreachable DATABASE_URL with clean JSON responses');
+    check(degradedOut.includes('SCENARIO_B_OK'), 'Production ESM handler disables auto-init/auto-seed and survives unreachable DATABASE_URL cleanly');
 
-    // Scenario C (when DATABASE_URL is available in CI or test environment): verify full Postgres persistence via compiled ESM entrypoint
+    // Scenario B2: Ambiguous Vercel runtime (VERCEL=1 without VERCEL_ENV) fails closed
+    const ambiguousOut = runNativeNodeProbe(
+      outRoot,
+      {
+        VERCEL: '1',
+        VERCEL_ENV: undefined,
+        APP_ENV: undefined,
+        MARIYAM_ENV: undefined,
+        NODE_ENV: 'production',
+        DATABASE_URL: undefined,
+      },
+      `
+        import assert from 'node:assert/strict';
+        import http from 'node:http';
+        import app from './api/index.js';
+
+        const srv = http.createServer(app);
+        await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+        const { port } = srv.address();
+        const base = 'http://127.0.0.1:' + port;
+
+        const health = await (await fetch(base + '/api/health')).json();
+        assert.equal(health.environment, 'ambiguous');
+        assert.equal(health.databaseInitPolicy.autoMigrate, false);
+        assert.equal(health.databaseInitPolicy.autoSeed, false);
+        assert.equal(health.databaseInitPolicy.failClosed, true);
+
+        srv.close();
+        console.log('SCENARIO_AMBIGUOUS_OK');
+      `
+    );
+    check(ambiguousOut.includes('SCENARIO_AMBIGUOUS_OK'), 'Ambiguous Vercel runtime (missing VERCEL_ENV) fails closed with autoMigrate=false and autoSeed=false');
+
+    // Scenario C (when DATABASE_URL is available in CI or test environment): verify Preview Postgres persistence via compiled ESM entrypoint
     if ((process.env.DATABASE_URL || '').trim()) {
       const dbOut = runNativeNodeProbe(
         outRoot,
         {
           VERCEL: '1',
+          VERCEL_ENV: 'preview',
           NODE_ENV: 'production',
           RAZORPAY_KEY_ID: undefined,
           RAZORPAY_KEY_SECRET: undefined,
@@ -302,9 +366,13 @@ async function run() {
 
           const health = await (await fetch(base + '/api/health')).json();
           assert.equal(health.status, 'healthy');
+          assert.equal(health.environment, 'preview');
+          assert.equal(health.databaseInitPolicy.autoMigrate, true);
+          assert.equal(health.databaseInitPolicy.autoSeed, false);
           assert.equal(health.storageMode, 'postgres');
 
           const cfg = await (await fetch(base + '/api/config/public')).json();
+          assert.equal(cfg.environment, 'preview');
           assert.equal(cfg.databaseConfigured, true);
           assert.equal(cfg.paymentsEnabled, false);
 
@@ -329,7 +397,7 @@ async function run() {
           console.log('SCENARIO_C_OK');
         `
       );
-      check(dbOut.includes('SCENARIO_C_OK'), 'Native Node ESM handler executes migrations, catalog seed, and Postgres auth end-to-end');
+      check(dbOut.includes('SCENARIO_C_OK'), 'Preview ESM handler executes migrations (no auto-seed) and Postgres auth end-to-end');
     } else {
       console.log('  - Skipping Scenario C (DATABASE_URL not set in current shell)');
     }

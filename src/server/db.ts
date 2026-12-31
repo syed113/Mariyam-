@@ -1,10 +1,16 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
+import { resolveDeploymentEnvironment } from './envPolicy.js';
+
+// Deterministic 32-bit advisory lock keys for Neon PgBouncer transaction-pooling safety ('MMIG').
+const MIGRATION_LOCK_NS = 1296917313;
+const MIGRATION_LOCK_ID = 1;
 
 let pool: Pool | null = null;
-let initialized = false;
+let poolConnectionKey: string | null = null;
 
 export function isDatabaseConfigured(): boolean {
   return Boolean((process.env.DATABASE_URL || '').trim());
@@ -151,17 +157,24 @@ export function classifyDatabaseError(err: unknown): { errorCode: string; sqlSta
 
 export function getPool(): Pool | null {
   if (!isDatabaseConfigured()) return null;
+  const normalized = normalizeDatabaseUrl(process.env.DATABASE_URL || '');
+  if (!normalized.valid) {
+    const invalidErr = Object.assign(new Error('Invalid DATABASE_URL format.'), { code: 'INVALID_URL_FORMAT' });
+    throw invalidErr;
+  }
+  const currentKey = crypto.createHash('sha256').update(normalized.connectionString, 'utf8').digest('hex');
+  if (pool && poolConnectionKey && poolConnectionKey !== currentKey) {
+    throw Object.assign(
+      new Error('DATABASE_URL changed while an active pool is open; refusing to mix database targets.'),
+      { code: 'DATABASE_TARGET_MISMATCH' }
+    );
+  }
   if (!pool) {
-    const normalized = normalizeDatabaseUrl(process.env.DATABASE_URL || '');
-    if (!normalized.valid) {
-      const invalidErr = Object.assign(new Error('Invalid DATABASE_URL format.'), { code: 'INVALID_URL_FORMAT' });
-      throw invalidErr;
-    }
-
-    const isServerless = Boolean(process.env.VERCEL);
+    const envInfo = resolveDeploymentEnvironment();
+    const isServerless = envInfo.isVercel;
     const useSsl =
       process.env.DATABASE_SSL === 'true' ||
-      (process.env.NODE_ENV === 'production' && !normalized.isLocalHost);
+      (envInfo.isStrictSecurity && !normalized.isLocalHost);
 
     const defaultMax = isServerless ? '3' : '10';
     const parsedMax = parseInt(process.env.DATABASE_POOL_MAX || defaultMax, 10);
@@ -184,6 +197,7 @@ export function getPool(): Pool | null {
       console.error(`[Mariyam Maquillage DB] Idle pool client error: code=${classified.errorCode}`);
     });
     pool = createdPool;
+    poolConnectionKey = currentKey;
   }
   return pool;
 }
@@ -218,10 +232,10 @@ export async function withTransaction<T>(fn: (client: PoolClient) => Promise<T>)
   }
 }
 
-export async function runMigrations(): Promise<{ applied: string[]; skipped: boolean }> {
+export async function runMigrations(): Promise<{ applied: string[]; alreadyApplied: string[]; skipped: boolean }> {
   const activePool = getPool();
   if (!activePool) {
-    return { applied: [], skipped: true };
+    return { applied: [], alreadyApplied: [], skipped: true };
   }
 
   const cwdMigrations = path.resolve(process.cwd(), 'db', 'migrations');
@@ -229,7 +243,7 @@ export async function runMigrations(): Promise<{ applied: string[]; skipped: boo
   const relMigrations = path.resolve(moduleDir, '..', '..', 'db', 'migrations');
   const migrationsDir = fs.existsSync(cwdMigrations) ? cwdMigrations : relMigrations;
   if (!fs.existsSync(migrationsDir)) {
-    return { applied: [], skipped: false };
+    return { applied: [], alreadyApplied: [], skipped: false };
   }
 
   const files = fs
@@ -238,27 +252,53 @@ export async function runMigrations(): Promise<{ applied: string[]; skipped: boo
     .sort();
 
   const applied: string[] = [];
+  const alreadyApplied: string[] = [];
+
   await withTransaction(async (client) => {
+    // Transaction-scoped advisory lock serializes concurrent serverless cold starts
+    // and remains safe under Neon PgBouncer transaction pooling.
+    await client.query('SELECT pg_advisory_xact_lock($1, $2)', [MIGRATION_LOCK_NS, MIGRATION_LOCK_ID]);
+
     await client.query(`
       CREATE TABLE IF NOT EXISTS schema_migrations (
         filename VARCHAR(160) PRIMARY KEY,
-        applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        checksum_sha256 VARCHAR(64)
       );
     `);
+    // Safe additive upgrade for databases migrated before checksum tracking existed.
+    await client.query(`ALTER TABLE schema_migrations ADD COLUMN IF NOT EXISTS checksum_sha256 VARCHAR(64);`);
+
+    const existingRes = await client.query<{ filename: string; checksum_sha256: string | null }>(
+      `SELECT filename, checksum_sha256 FROM schema_migrations`
+    );
+    const existingMap = new Map<string, string | null>(
+      existingRes.rows.map((row) => [row.filename, row.checksum_sha256])
+    );
 
     for (const file of files) {
       const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
+      const checksum = crypto.createHash('sha256').update(sql, 'utf8').digest('hex');
+
+      if (existingMap.has(file)) {
+        const recordedChecksum = existingMap.get(file);
+        if (recordedChecksum && recordedChecksum !== checksum) {
+          throw new Error(`Migration checksum mismatch detected for ${file}. Aborting safely.`);
+        }
+        alreadyApplied.push(file);
+        continue;
+      }
+
       await client.query(sql);
       await client.query(
-        `INSERT INTO schema_migrations (filename) VALUES ($1) ON CONFLICT (filename) DO NOTHING`,
-        [file]
+        `INSERT INTO schema_migrations (filename, checksum_sha256) VALUES ($1, $2) ON CONFLICT (filename) DO NOTHING`,
+        [file, checksum]
       );
       applied.push(file);
     }
   });
 
-  initialized = true;
-  return { applied, skipped: false };
+  return { applied, alreadyApplied, skipped: false };
 }
 
 export async function checkDatabaseHealth(): Promise<{
@@ -277,6 +317,7 @@ export async function checkDatabaseHealth(): Promise<{
   if (!isDatabaseConfigured()) {
     return { configured: false, connected: false, migrationsApplied: false };
   }
+  const envInfo = resolveDeploymentEnvironment();
   const normalized = normalizeDatabaseUrl(process.env.DATABASE_URL || '');
   const meta = {
     urlFormatValid: normalized.valid,
@@ -292,13 +333,13 @@ export async function checkDatabaseHealth(): Promise<{
       migrationsApplied: false,
       ...meta,
       errorCode: 'INVALID_URL_FORMAT',
-      error: process.env.NODE_ENV === 'production' ? 'Database unreachable' : 'Invalid DATABASE_URL format.',
+      error: envInfo.isStrictSecurity ? 'Database unreachable' : 'Invalid DATABASE_URL format.',
     };
   }
   try {
     await dbQuery('SELECT 1');
     let migrationsCount: number | undefined;
-    let migrationsApplied = initialized;
+    let migrationsApplied = false;
     try {
       const migRes = await dbQuery<{ cnt: number }>(`SELECT COUNT(*)::int AS cnt FROM schema_migrations`);
       migrationsCount = Number(migRes.rows[0]?.cnt || 0);
@@ -317,11 +358,11 @@ export async function checkDatabaseHealth(): Promise<{
     return {
       configured: true,
       connected: false,
-      migrationsApplied: initialized,
+      migrationsApplied: false,
       ...meta,
       errorCode: classified.errorCode,
       ...(classified.sqlState ? { sqlState: classified.sqlState } : {}),
-      error: process.env.NODE_ENV === 'production' ? 'Database unreachable' : (err instanceof Error ? err.message : String(err)),
+      error: envInfo.isStrictSecurity ? 'Database unreachable' : (err instanceof Error ? err.message : String(err)),
     };
   }
 }
@@ -330,6 +371,6 @@ export async function closeDatabasePool(): Promise<void> {
   if (pool) {
     await pool.end();
     pool = null;
-    initialized = false;
+    poolConnectionKey = null;
   }
 }

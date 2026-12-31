@@ -2,10 +2,11 @@ import express, { Request, Response } from 'express';
 import path from 'path';
 import { createApiApp, ensureDatabaseInitialized } from './src/server/app.js';
 import { isDatabaseConfigured } from './src/server/db.js';
+import { resolveDeploymentEnvironment } from './src/server/envPolicy.js';
 
 export { createApiApp };
 
-const isProduction = process.env.NODE_ENV === 'production';
+const envInfo = resolveDeploymentEnvironment();
 const PORT = parseInt(process.env.PORT || '3000', 10);
 
 const defaultApp = createApiApp();
@@ -17,7 +18,7 @@ async function startServer() {
   // ==========================================
   // FRONTEND INTEGRATION (Vite dev or Static dist)
   // ==========================================
-  if (!isProduction) {
+  if (envInfo.environment === 'development' || envInfo.environment === 'test') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -37,10 +38,15 @@ async function startServer() {
 
   if (isDatabaseConfigured()) {
     try {
-      await ensureDatabaseInitialized();
+      const initResult = await ensureDatabaseInitialized();
+      if (!initResult.ran) {
+        console.log(
+          `[Mariyam Maquillage DB] Boot auto-init skipped (env=${envInfo.environment}, reason=${initResult.reason}).`
+        );
+      }
     } catch (err) {
-      console.error('[Mariyam Maquillage DB] Migration/seed error on boot:', err);
-      if (isProduction && process.env.ALLOW_DEGRADED_DB_BOOT !== 'true') {
+      console.error('[Mariyam Maquillage DB] Migration error on boot:', err instanceof Error ? err.message : 'error');
+      if (envInfo.isStrictSecurity && process.env.ALLOW_DEGRADED_DB_BOOT !== 'true') {
         throw err;
       }
     }
@@ -48,7 +54,7 @@ async function startServer() {
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(
-      `[Mariyam Maquillage Server] Running on http://0.0.0.0:${PORT} (env: ${process.env.NODE_ENV || 'development'}, db: ${isDatabaseConfigured() ? 'postgres' : 'file-fallback'})`
+      `[Mariyam Maquillage Server] Running on http://0.0.0.0:${PORT} (env: ${envInfo.environment}, db: ${isDatabaseConfigured() ? 'postgres' : 'file-fallback'})`
     );
   });
 }

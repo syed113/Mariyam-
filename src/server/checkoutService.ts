@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { resolveDeploymentEnvironment } from './envPolicy.js';
 import { MASTER_PRODUCTS_CATALOG } from '../data/catalogData.js';
 import { getBpcProductByIdOrSku } from './bpcService.js';
 import { lookupPincode } from './pincodeService.js';
@@ -559,8 +560,10 @@ export function verifyPaymentServer(req: {
     };
   }
 
-  // In production without Razorpay secrets, never mark real orders as Paid unless explicitly allowed for sandbox testing
-  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_SANDBOX_PAYMENTS !== 'true') {
+  // In production, preview, or ambiguous environments without Razorpay secrets,
+  // never mark orders as Paid unless explicitly allowed for sandbox testing.
+  const envInfo = resolveDeploymentEnvironment();
+  if (envInfo.isStrictSecurity && process.env.ALLOW_SANDBOX_PAYMENTS !== 'true') {
     return {
       verified: false,
       orderId: req.orderId,
