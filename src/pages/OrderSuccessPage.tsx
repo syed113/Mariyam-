@@ -91,10 +91,18 @@ export const OrderSuccessPage: React.FC = () => {
               : 'Order Recorded · Payment Pending'}
           </Typography>
           <Typography variant="h3" sx={{ fontWeight: 800, color: '#1a1a1a', my: 1 }}>
-            Thank You For Your Order
+            {currentOrder.paymentStatus === 'Paid'
+              ? 'Thank You For Your Order'
+              : currentOrder.paymentStatus === 'Pending COD'
+              ? 'Order Recorded — Cash on Delivery'
+              : 'Order Saved — Payment Not Completed'}
           </Typography>
           <Typography variant="body1" sx={{ color: '#666', maxWidth: 600, mx: 'auto' }}>
-            Your artisanal beauty formulation has been reserved in our climate-controlled fulfillment atelier.
+            {currentOrder.paymentStatus === 'Paid'
+              ? 'Your payment was verified by the server and your order is confirmed for fulfilment.'
+              : currentOrder.paymentStatus === 'Pending COD'
+              ? 'No online payment was taken. Payment will be collected upon delivery once confirmed.'
+              : 'No payment has been charged for this order.'}
           </Typography>
 
           <Box sx={{ display: 'inline-flex', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center', gap: 2, mt: 3, p: 1.5, bgcolor: '#FAF8F5', borderRadius: 2 }}>
@@ -219,7 +227,7 @@ export const OrderSuccessPage: React.FC = () => {
               )}
 
               <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-                <Typography variant="body2" sx={{ color: '#666' }}>Express Shipping</Typography>
+                <Typography variant="body2" sx={{ color: '#666' }}>Shipping</Typography>
                 <Typography variant="body2" sx={{ fontWeight: 600 }}>
                   {currentOrder.shippingCost === 0 ? 'Complimentary' : formatCurrency(currentOrder.shippingCost)}
                 </Typography>
@@ -228,7 +236,13 @@ export const OrderSuccessPage: React.FC = () => {
               <Divider sx={{ my: 1.5 }} />
 
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>Total Paid</Typography>
+                <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>
+                  {currentOrder.paymentStatus === 'Paid'
+                    ? 'Total Paid'
+                    : currentOrder.paymentStatus === 'Pending COD'
+                    ? 'Total Payable on Delivery'
+                    : 'Total Due (Not Charged)'}
+                </Typography>
                 <Typography variant="h5" sx={{ fontWeight: 800, color: '#8C4852' }}>
                   {formatCurrency(currentOrder.total)}
                 </Typography>

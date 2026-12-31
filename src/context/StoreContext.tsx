@@ -842,7 +842,7 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setUser((prev) => ({ ...prev, ...updated }));
   };
 
-  // Create order (preview mode: never marks non-COD orders as Paid without live payment verification)
+  // Create order record strictly from a verified server response (never marks unpaid orders Paid or fabricates rewards)
   const createOrder = ({
     shippingAddress,
     paymentMethod,
@@ -855,17 +855,35 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     serverOrder?: {
       id?: string;
       orderNumber?: string;
+      subtotal?: number;
+      shipping?: number;
+      discount?: number;
       total?: number;
+      status?: Order['status'];
+      paymentStatus?: Order['paymentStatus'];
       persistedTo?: string;
     };
   }) => {
-    const randomSuffix = Math.floor(10000 + Math.random() * 90000);
-    const orderNumber = serverOrder?.orderNumber || `MM-IN-${randomSuffix}`;
+    const orderNumber = serverOrder?.orderNumber || `MM-IN-${Math.floor(100000 + Math.random() * 900000)}`;
     const expressSurcharge = shippingMethod === 'express' ? 150 : 0;
-    const effectiveShipping = cartShipping + expressSurcharge;
+    const effectiveSubtotal = typeof serverOrder?.subtotal === 'number' ? serverOrder.subtotal : cartSubtotal;
+    const effectiveShipping = typeof serverOrder?.shipping === 'number' ? serverOrder.shipping : cartShipping + expressSurcharge;
+    const effectiveDiscount = typeof serverOrder?.discount === 'number' ? serverOrder.discount : cartDiscount;
     const effectiveTotal = typeof serverOrder?.total === 'number' ? serverOrder.total : cartTotal + expressSurcharge;
     const isCod = paymentMethod === 'Cash on Delivery';
     const isPgPersisted = serverOrder?.persistedTo === 'postgres';
+    const resolvedPaymentStatus: Order['paymentStatus'] =
+      serverOrder?.paymentStatus === 'Paid' ||
+      serverOrder?.paymentStatus === 'Pending COD' ||
+      serverOrder?.paymentStatus === 'Failed' ||
+      serverOrder?.paymentStatus === 'Refunded' ||
+      serverOrder?.paymentStatus === 'Pending'
+        ? serverOrder.paymentStatus
+        : isCod
+        ? 'Pending COD'
+        : 'Pending';
+    const resolvedStatus: Order['status'] =
+      serverOrder?.status || (isCod ? 'Confirmed' : 'Pending Payment');
 
     const orderItems = cart.map((c) => ({
       productId: c.productId,
@@ -881,14 +899,14 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       id: serverOrder?.id || `ord-${Date.now()}`,
       orderNumber,
       date: new Date().toLocaleDateString('en-IN', { month: 'long', day: 'numeric', year: 'numeric' }),
-      status: isCod ? 'Confirmed' : 'Processing',
+      status: resolvedStatus,
       items: orderItems,
-      subtotal: cartSubtotal,
+      subtotal: effectiveSubtotal,
       shippingCost: effectiveShipping,
-      discount: cartDiscount,
+      discount: effectiveDiscount,
       total: effectiveTotal,
       paymentMethod,
-      paymentStatus: isCod ? 'Pending COD' : 'Pending',
+      paymentStatus: resolvedPaymentStatus,
       city: shippingAddress.city || selectedCity || 'Bengaluru',
       pincode: shippingAddress.postalCode || selectedPincode || '560038',
       shippingAddress,
@@ -903,18 +921,16 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         {
           title: isPgPersisted
             ? isCod
-              ? 'Order Saved (COD Pending)'
-              : 'Order Saved (Payment Pending)'
+              ? 'Order Saved — Awaiting COD Confirmation'
+              : 'Order Saved — Awaiting Payment Verification'
             : isCod
-            ? 'Preview Order Recorded (COD Pending)'
-            : 'Preview Order Recorded (Payment Pending)',
+            ? 'Order Recorded — Awaiting COD Confirmation'
+            : 'Order Recorded — Awaiting Payment Verification',
           date: 'Just now',
           completed: true,
-          description: isPgPersisted
-            ? 'Validated server-side and persisted to PostgreSQL.'
-            : isCod
-            ? 'Recorded in browser preview mode. Live backend dispatch activates after production deployment.'
-            : 'Recorded in browser preview mode. No real payment was charged.',
+          description: isCod
+            ? 'Not prepaid. Payable upon delivery once confirmed.'
+            : 'Not charged yet. Awaiting server-side payment verification.',
         },
         {
           title: `Atelier Packing at ${selectedCity} Fulfilment Hub`,
@@ -938,16 +954,7 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     };
 
     setOrders((prev) => [newOrder, ...prev]);
-
-    // Server PostgreSQL loyalty_ledger is authoritative; never fabricate client-side points for live orders
-    if (isCod && !isPgPersisted) {
-      const earnedPoints = Math.max(10, Math.floor(cartTotal / 50));
-      setUser((prev) => ({
-        ...prev,
-        rewardPoints: prev.rewardPoints + earnedPoints,
-      }));
-    }
-
+    // Loyalty points are awarded strictly server-side once payment is verified ('Paid').
     clearCart();
     return newOrder;
   };

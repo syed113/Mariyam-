@@ -665,7 +665,7 @@ export async function createOrderInDbTransactional(input: DbOrderInput): Promise
         if (p.catalog_audit_status === 'Quarantined Synthetic') {
           return { ok: false as const, status: 400, error: `Product "${p.name}" is quarantined and cannot be ordered.` };
         }
-        if (p.catalog_source === 'bpc' && p.publish_status !== 'Published') {
+        if (p.publish_status !== 'Published') {
           return { ok: false as const, status: 400, error: `Product "${p.name}" is unpublished and cannot be ordered.` };
         }
         const lockedPrice = Number(p.price_inr);
@@ -694,7 +694,8 @@ export async function createOrderInDbTransactional(input: DbOrderInput): Promise
         lockedSubtotal += Number(p.price_inr) * item.quantity;
       }
       const safeDiscount = Math.min(Math.max(0, input.discount), lockedSubtotal);
-      const lockedTotal = Math.max(0, lockedSubtotal - safeDiscount + input.shipping);
+      const safeShipping = Math.max(0, Number.isFinite(input.shipping) ? input.shipping : 0);
+      const lockedTotal = Math.max(0, lockedSubtotal - safeDiscount + safeShipping);
       const lockedTax = Math.round((lockedSubtotal * 18) / 118);
 
       // Decrement product & central warehouse stock atomically inside the same transaction
@@ -716,6 +717,7 @@ export async function createOrderInDbTransactional(input: DbOrderInput): Promise
       }
 
       const isCOD = input.paymentMethod === 'Cash on Delivery';
+      // COD orders are never marked prepaid ('Paid'). Online orders remain 'Pending Payment' until server signature verify.
       const initialStatus = isCOD ? 'Confirmed' : 'Pending Payment';
       const initialPaymentStatus = isCOD ? 'Pending COD' : 'Pending';
       const orderNumber = `MM-IN-${crypto.randomInt(100000, 1000000)}`;
@@ -723,11 +725,11 @@ export async function createOrderInDbTransactional(input: DbOrderInput): Promise
 
       const trackingSteps = [
         {
-          title: isCOD ? 'Order Confirmed (Cash on Delivery)' : 'Awaiting Payment Verification',
+          title: isCOD ? 'Awaiting COD Confirmation & Collection' : 'Awaiting Payment Verification',
           date: 'Just now',
           completed: isCOD,
           description: isCOD
-            ? 'Order confirmed. Payable upon delivery.'
+            ? 'Cash on Delivery order recorded. Not prepaid — payable upon delivery.'
             : 'Stock reserved while awaiting server payment signature verification.',
         },
         {
@@ -754,7 +756,7 @@ export async function createOrderInDbTransactional(input: DbOrderInput): Promise
           input.paymentMethod,
           initialPaymentStatus,
           lockedSubtotal,
-          input.shipping,
+          safeShipping,
           safeDiscount,
           lockedTax,
           lockedTotal,
@@ -796,14 +798,7 @@ export async function createOrderInDbTransactional(input: DbOrderInput): Promise
         );
       }
 
-      if (input.userId && isCOD) {
-        const pts = Math.max(10, Math.floor(lockedTotal / 50));
-        await client.query(`UPDATE users SET reward_points = reward_points + $2 WHERE id = $1`, [input.userId, pts]);
-        await client.query(
-          `INSERT INTO loyalty_ledger (user_id, order_id, points_delta, reason) VALUES ($1,$2,$3,$4)`,
-          [input.userId, orderId, pts, `Order ${orderNumber} placed`]
-        );
-      }
+      // Loyalty points are awarded only once payment is verified ('Paid'), never prematurely on uncollected COD orders.
 
       return {
         ok: true as const,
@@ -842,7 +837,9 @@ export async function linkRazorpayOrderIdInDb(orderId: string, razorpayOrderId: 
   return withTransaction(async (client) => {
     const res = await client.query(
       `UPDATE orders SET razorpay_order_id = $2
-       WHERE (id::text = $1 OR order_number = $1) AND status = 'Pending Payment'
+       WHERE (id::text = $1 OR order_number = $1)
+         AND status = 'Pending Payment'
+         AND payment_method <> 'Cash on Delivery'
        RETURNING id, total_inr`,
       [orderId, razorpayOrderId]
     );
@@ -872,14 +869,25 @@ export async function recordPaymentVerificationInDb(input: {
 }): Promise<boolean> {
   return withTransaction(async (client) => {
     const orderRes = await client.query(
-      `SELECT id, total_inr, user_id, order_number, status, payment_status
+      `SELECT id, total_inr, user_id, order_number, status, payment_method, payment_status
        FROM orders WHERE id::text = $1 OR order_number = $1 FOR UPDATE`,
       [input.orderId]
     );
     if (orderRes.rows.length === 0) return false;
     const orderRow = orderRes.rows[0];
     const orderUuid = String(orderRow.id);
+    const currentStatus = String(orderRow.status);
     const alreadyPaid = orderRow.payment_status === 'Paid';
+
+    // Strict server-side state machine:
+    // - COD orders must never be marked prepaid via online payment verification.
+    // - Cancelled/Refunded orders must never be resurrected as Confirmed/Paid.
+    if (orderRow.payment_method === 'Cash on Delivery') {
+      return false;
+    }
+    if (currentStatus === 'Cancelled' || currentStatus === 'Refunded') {
+      return false;
+    }
 
     const insertRes = await client.query(
       `INSERT INTO payment_records (
@@ -919,7 +927,7 @@ export async function recordPaymentVerificationInDb(input: {
           );
         }
       }
-    } else if (!alreadyPaid && (orderRow.payment_status === 'Pending' || orderRow.payment_status === 'Failed')) {
+    } else if (!alreadyPaid && currentStatus === 'Pending Payment' && (orderRow.payment_status === 'Pending' || orderRow.payment_status === 'Failed')) {
       await client.query(`UPDATE orders SET payment_status = 'Failed' WHERE id = $1`, [orderUuid]);
     }
     return true;

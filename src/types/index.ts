@@ -248,7 +248,7 @@ export interface Order {
   id: string;
   orderNumber: string;
   date: string;
-  status: 'Confirmed' | 'Processing' | 'Shipped' | 'Out for Delivery' | 'Delivered' | 'Cancelled';
+  status: 'Pending Payment' | 'Confirmed' | 'Processing' | 'Shipped' | 'Out for Delivery' | 'Delivered' | 'Cancelled' | 'Refunded';
   items: OrderItem[];
   subtotal: number;
   shippingCost: number;

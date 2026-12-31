@@ -59,6 +59,11 @@ jobs:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/mariyam_test
         run: npm run test:db
 
+      - name: Checkout safety audit tests
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/mariyam_test
+        run: npm run test:checkout-safety
+
       - name: Unit tests (Vitest)
         run: npx vitest run
 

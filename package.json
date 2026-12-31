@@ -14,6 +14,7 @@
     "test:db": "tsx tests/db.integration.runner.ts",
     "test:serverless": "tsx tests/vercel-serverless.runner.ts",
     "test:catalogue": "tsx tests/catalogue-audit.runner.ts",
+    "test:checkout-safety": "tsx tests/checkout-safety.runner.ts",
     "validate:catalogue": "tsx scripts/validate-catalogue.ts",
     "db:migrate": "tsx scripts/db-migrate.ts",
     "db:seed": "tsx scripts/db-seed.ts",

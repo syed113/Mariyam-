@@ -8,6 +8,7 @@ import {
   checkRazorpayKeyMode,
   createOrderWithIdempotency,
   createRazorpayOrderOnServer,
+  getCheckoutPaymentPolicy,
   getPersistedOrders,
   markOrderPaymentVerified,
   validatePromoCode,
@@ -371,17 +372,20 @@ export function createApiApp(): express.Express {
   // Public runtime flags (non-secret) so frontend displays honest backend/payment mode
   app.get('/api/config/public', (_req: Request, res: Response) => {
     const liveEnvInfo = resolveDeploymentEnvironment();
-    const keyMode = checkRazorpayKeyMode();
-    const paymentsEnabled = keyMode.configured && keyMode.livePaymentsEnabled;
+    const policy = getCheckoutPaymentPolicy();
     res.json({
       environment: liveEnvInfo.environment,
       databaseConfigured: isDatabaseConfigured(),
       geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
-      razorpayConfigured: keyMode.configured,
-      razorpayMode: !keyMode.configured ? 'disabled' : keyMode.isTestKey ? 'test' : paymentsEnabled ? 'live' : 'live-locked',
+      razorpayConfigured: policy.razorpayConfigured,
+      razorpayMode: policy.razorpayMode,
       emailDeliveryConfigured: Boolean(process.env.RESEND_API_KEY || process.env.SMTP_URL),
-      paymentsEnabled,
-      previewMode: liveEnvInfo.environment === 'preview' || !isDatabaseConfigured() || !keyMode.configured,
+      paymentsEnabled: policy.onlinePaymentsEnabled,
+      onlinePaymentsEnabled: policy.onlinePaymentsEnabled,
+      codEnabled: policy.codEnabled,
+      checkoutEnabled: policy.checkoutEnabled,
+      paymentMethods: policy.paymentMethods,
+      previewMode: liveEnvInfo.environment === 'preview' || !isDatabaseConfigured() || !policy.onlinePaymentsEnabled,
       freeShippingThreshold: 999,
       flatShippingFee: 99,
       expressSurcharge: 150,
@@ -961,35 +965,77 @@ export function createApiApp(): express.Express {
     }
   });
 
-  // Secure Order Creation (always recomputes prices, stock & draft checks server-side)
+  // Secure Order Creation (always recomputes prices, stock, delivery, and payment policy server-side)
   app.post('/api/checkout/create-order', publicApiRateLimit, async (req: Request, res: Response) => {
     try {
-      const { calculation, items, promoCode, deliveryMethod, shippingAddress, paymentMethod, city, pincode } = req.body;
+      const body = (req.body || {}) as Record<string, unknown>;
+      // Never accept raw card PAN, expiry, or CVC fields on our servers.
+      const forbiddenCardKeys = ['cardNumber', 'cardExpiry', 'cardCvc', 'cvc', 'cvv', 'card', 'pan', 'securityCode'];
+      for (const key of forbiddenCardKeys) {
+        if (Object.prototype.hasOwnProperty.call(body, key) && body[key] !== undefined) {
+          return res.status(400).json({
+            error: 'Raw card details are never accepted or stored by this server.',
+            code: 'RAW_CARD_DATA_REJECTED',
+          });
+        }
+      }
+
+      const { calculation, items, promoCode, deliveryMethod, shippingAddress, paymentMethod, city, pincode } = body;
       if ((!calculation && !Array.isArray(items)) || !shippingAddress || !paymentMethod) {
         return res.status(400).json({ error: 'Missing required order placement payload.' });
       }
+      const allowedMethods = new Set(['UPI', 'UPI / Netbanking', 'Credit/Debit Card', 'Net Banking', 'Cash on Delivery', 'Razorpay']);
+      if (typeof paymentMethod !== 'string' || !allowedMethods.has(paymentMethod)) {
+        return res.status(400).json({ error: 'Unsupported payment method.', code: 'UNSUPPORTED_PAYMENT_METHOD' });
+      }
+
+      // Enforce payment / COD availability policy BEFORE any DB order insert or stock deduction.
+      const paymentPolicy = getCheckoutPaymentPolicy();
+      const isCod = paymentMethod === 'Cash on Delivery';
+      if (isCod && !paymentPolicy.codEnabled) {
+        return res.status(503).json({
+          error: 'Cash on Delivery is currently disabled in this environment. No order has been created and nothing has been charged.',
+          code: 'COD_DISABLED',
+        });
+      }
+      if (!isCod && !paymentPolicy.onlinePaymentsEnabled) {
+        return res.status(503).json({
+          error: 'Online payments are currently disabled in this preview environment. No card, UPI, or bank account can be charged and no order has been created.',
+          code: 'PAYMENTS_DISABLED',
+        });
+      }
+
       const addrCheck = validateShippingAddress(shippingAddress);
       if (!addrCheck.ok) {
         return res.status(400).json({ error: addrCheck.error });
       }
-      const allowedMethods = new Set(['UPI', 'UPI / Netbanking', 'Credit/Debit Card', 'Net Banking', 'Cash on Delivery', 'Razorpay']);
-      if (typeof paymentMethod !== 'string' || !allowedMethods.has(paymentMethod)) {
-        return res.status(400).json({ error: 'Invalid payment method.' });
-      }
+
+      // Strictly strip any client-submitted prices, discounts, shipping, totals, or payment statuses.
       const rawItems = Array.isArray(items)
-        ? items
-        : Array.isArray(calculation?.verifiedItems)
-        ? calculation.verifiedItems.map((i: { productId: string; quantity: number; shadeId?: string }) => ({
-            productId: i.productId,
-            quantity: i.quantity,
-            shadeId: i.shadeId,
+        ? items.map((i: { productId?: unknown; quantity?: unknown; shadeId?: unknown }) => ({
+            productId: typeof i?.productId === 'string' ? i.productId : '',
+            quantity: Number(i?.quantity),
+            shadeId: typeof i?.shadeId === 'string' ? i.shadeId : undefined,
+          }))
+        : Array.isArray((calculation as { verifiedItems?: unknown })?.verifiedItems)
+        ? ((calculation as { verifiedItems: Array<{ productId?: unknown; quantity?: unknown; shadeId?: unknown }> }).verifiedItems).map((i) => ({
+            productId: typeof i?.productId === 'string' ? i.productId : '',
+            quantity: Number(i?.quantity),
+            shadeId: typeof i?.shadeId === 'string' ? i.shadeId : undefined,
           }))
         : [];
+      const resolvedPin = typeof pincode === 'string' && pincode.trim() ? pincode.trim() : addrCheck.value.postalCode;
+      const resolvedCity = typeof city === 'string' && city.trim() ? city.trim() : addrCheck.value.city;
       const authoritativeCalc = calculateCheckout({
         items: rawItems,
-        promoCode: typeof promoCode === 'string' ? promoCode : calculation?.appliedCoupon?.code,
-        pincode: typeof pincode === 'string' ? pincode : addrCheck.value.postalCode,
-        city: typeof city === 'string' ? city : addrCheck.value.city,
+        promoCode:
+          typeof promoCode === 'string'
+            ? promoCode
+            : typeof (calculation as { appliedCoupon?: { code?: unknown } })?.appliedCoupon?.code === 'string'
+            ? (calculation as { appliedCoupon: { code: string } }).appliedCoupon.code
+            : undefined,
+        pincode: resolvedPin,
+        city: resolvedCity,
         deliveryMethod: deliveryMethod === 'express' ? 'express' : 'standard',
       });
       if (!authoritativeCalc.valid || authoritativeCalc.verifiedItems.length === 0) {
@@ -998,15 +1044,20 @@ export function createApiApp(): express.Express {
           errors: authoritativeCalc.errors,
         });
       }
+      if (!authoritativeCalc.pincodeDetails.serviceable) {
+        return res.status(400).json({ error: 'Delivery is not currently serviceable for this PIN code.' });
+      }
+      if (isCod && !authoritativeCalc.pincodeDetails.codAvailable) {
+        return res.status(400).json({ error: 'Cash on Delivery is not available for this PIN code.' });
+      }
+
       const headerKey = req.header('Idempotency-Key');
-      const bodyKey = typeof req.body?.idempotencyKey === 'string' ? req.body.idempotencyKey : undefined;
+      const bodyKey = typeof body.idempotencyKey === 'string' ? body.idempotencyKey : undefined;
       const idempotencyKey = (headerKey || bodyKey || '').trim().slice(0, 128) || undefined;
 
       if (isDatabaseConfigured()) {
         const bearer = extractBearer(req);
         const sessionUser = bearer ? await getUserBySessionToken(bearer) : null;
-        const resolvedCity = typeof city === 'string' && city.trim() ? city.trim() : addrCheck.value.city;
-        const resolvedPin = typeof pincode === 'string' && pincode.trim() ? pincode.trim() : addrCheck.value.postalCode;
         const dbResult = await createOrderInDbTransactional({
           userId: sessionUser?.id || null,
           idempotencyKey,
@@ -1038,6 +1089,9 @@ export function createApiApp(): express.Express {
         return res.status(dbResult.duplicate ? 200 : 201).json({
           id: dbResult.orderId,
           orderNumber: dbResult.orderNumber,
+          subtotal: authoritativeCalc.subtotal,
+          shipping: authoritativeCalc.shipping,
+          discount: authoritativeCalc.discount,
           total: dbResult.total,
           status: dbResult.status,
           paymentStatus: dbResult.paymentStatus,
@@ -1082,6 +1136,9 @@ export function createApiApp(): express.Express {
       if (!order) {
         return res.status(404).json({ error: 'Order not found.' });
       }
+      if (order.payment_method === 'Cash on Delivery') {
+        return res.status(409).json({ error: 'Cannot create an online payment order for a Cash on Delivery order.' });
+      }
       if (order.status !== 'Pending Payment') {
         return res.status(409).json({ error: `Cannot create payment order for status "${String(order.status)}".` });
       }
@@ -1106,33 +1163,66 @@ export function createApiApp(): express.Express {
     }
   });
 
-  // Payment Verification (never marks orders Paid in production without valid Razorpay HMAC signature)
+  // Payment Verification (never marks orders Paid without authenticated owner + valid Razorpay HMAC signature)
   app.post('/api/payment/verify', publicApiRateLimit, async (req: Request, res: Response) => {
     try {
-      const result = verifyPaymentServer(req.body);
-      const isTestKey = (process.env.RAZORPAY_KEY_ID || '').startsWith('rzp_test_');
-      if (!result.isSandbox && isDatabaseConfigured() && req.body?.orderId) {
-        const orderRecord = await getOrderDetailForUserFromDb(String(req.body.orderId));
+      const paymentPolicy = getCheckoutPaymentPolicy();
+      if (envInfo.isStrictSecurity && !paymentPolicy.onlinePaymentsEnabled) {
+        return res.status(503).json({
+          verified: false,
+          code: 'PAYMENTS_DISABLED',
+          error: 'Online payment verification is disabled while Razorpay is not configured.',
+        });
+      }
+
+      if (isDatabaseConfigured()) {
+        const user = await requireCustomer(req, res);
+        if (!user) return;
+        const orderId = typeof req.body?.orderId === 'string' ? req.body.orderId.trim() : '';
+        if (!orderId) {
+          return res.status(400).json({ verified: false, error: 'orderId is required.' });
+        }
+        const orderRecord = await getOrderDetailForUserFromDb(orderId, user.id);
         if (!orderRecord) {
-          return res.status(404).json({ error: 'Order not found.' });
+          return res.status(404).json({ verified: false, error: 'Order not found.' });
+        }
+        if (orderRecord.payment_method === 'Cash on Delivery') {
+          return res.status(409).json({ verified: false, error: 'Cash on Delivery orders cannot be marked prepaid.' });
+        }
+        if (orderRecord.status === 'Cancelled' || orderRecord.status === 'Refunded') {
+          return res.status(409).json({ verified: false, error: `Cannot verify payment for a ${String(orderRecord.status)} order.` });
+        }
+        const result = verifyPaymentServer(req.body);
+        if (result.isSandbox) {
+          return res.status(503).json({
+            verified: false,
+            isSandbox: true,
+            code: 'PAYMENTS_DISABLED',
+            message: 'Simulated payment verification cannot mark orders as Paid.',
+          });
         }
         const expectedRzpOrderId = orderRecord.razorpay_order_id ? String(orderRecord.razorpay_order_id) : '';
         const providedRzpOrderId = typeof req.body?.razorpayOrderId === 'string' ? req.body.razorpayOrderId.trim() : '';
-        if (expectedRzpOrderId && providedRzpOrderId !== expectedRzpOrderId) {
-          return res.status(400).json({ error: 'Razorpay order ID does not match this order.' });
+        if (!expectedRzpOrderId || providedRzpOrderId !== expectedRzpOrderId) {
+          return res.status(400).json({ verified: false, error: 'Razorpay order ID does not match this order.' });
         }
-        if (result.verified || (expectedRzpOrderId && providedRzpOrderId === expectedRzpOrderId)) {
-          await recordPaymentVerificationInDb({
-            orderId: String(req.body.orderId),
-            gateway: String(result.gateway || req.body?.paymentMethod || 'Razorpay'),
-            gatewayOrderId: providedRzpOrderId || undefined,
-            gatewayPaymentId: result.paymentId || undefined,
-            verified: result.verified,
-            isSandbox: isTestKey,
-            rawMeta: { message: result.message },
-          });
+        const recorded = await recordPaymentVerificationInDb({
+          orderId: String(orderRecord.id),
+          gateway: String(result.gateway || req.body?.paymentMethod || 'Razorpay'),
+          gatewayOrderId: providedRzpOrderId,
+          gatewayPaymentId: result.paymentId || undefined,
+          verified: result.verified,
+          isSandbox: (process.env.RAZORPAY_KEY_ID || '').startsWith('rzp_test_'),
+          rawMeta: { message: result.message },
+        });
+        if (!recorded) {
+          return res.status(409).json({ verified: false, error: 'Order state does not permit payment verification.' });
         }
-      } else if (!result.isSandbox && req.body?.orderId && result.verified) {
+        return res.status(result.verified ? 200 : 400).json(result);
+      }
+
+      const result = verifyPaymentServer(req.body);
+      if (result.verified && !result.isSandbox && req.body?.orderId) {
         markOrderPaymentVerified(String(req.body.orderId), true);
       }
       const status = result.verified ? 200 : result.isSandbox ? 503 : 400;
